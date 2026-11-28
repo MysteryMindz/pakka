@@ -5,12 +5,15 @@ import { currentFact } from '@/domain/commands';
 import { extractImplantSize } from '@/domain/implant-extract';
 import { formatInstruction, parseInstruction, readInstruction } from '@/domain/instructions';
 import { compareTeachBack, readTeachBackAttempt } from '@/domain/teachback';
+import { demoAngioplastyRule, evaluateClaim } from '@/domain/claims';
 import type { VisitSnapshot } from '@/server/store';
 
 export default function DoctorWorkbench({ encounterId }: { encounterId: string }) {
   const [snapshot, setSnapshot] = useState<VisitSnapshot | null>(null);
   const [words, setWords] = useState('');
   const [instructionWords, setInstructionWords] = useState('');
+  const [doctorName, setDoctorName] = useState('');
+  const [registration, setRegistration] = useState('');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const proposal = extractImplantSize(words);
@@ -21,6 +24,7 @@ export default function DoctorWorkbench({ encounterId }: { encounterId: string }
   const attemptFact = snapshot ? currentFact(snapshot.encounter, 'teachback-attempt') : undefined;
   const attempt = attemptFact && instructionFact ? readTeachBackAttempt(attemptFact.value, attemptFact.source.exactText, instructionFact.revision) : null;
   const comparison = attempt && reviewedInstruction ? compareTeachBack(reviewedInstruction, attempt.text) : null;
+  const claimReady = snapshot ? evaluateClaim(snapshot.encounter, snapshot.attachments, demoAngioplastyRule).ready : false;
 
   const refresh = useCallback(async () => {
     const response = await fetch(`/api/visits/${encodeURIComponent(encounterId)}`, { cache: 'no-store' });
@@ -103,6 +107,25 @@ export default function DoctorWorkbench({ encounterId }: { encounterId: string }
     } finally { setBusy(false); }
   }
 
+  async function acknowledgeClaim() {
+    if (!snapshot || !claimReady) return;
+    setBusy(true); setMessage('');
+    try {
+      const response = await fetch(`/api/visits/${encodeURIComponent(encounterId)}/acknowledge`, {
+        method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ expectedRevision: snapshot.encounter.revision, actionId: crypto.randomUUID(), actorRole: 'doctor', typedName: doctorName, registration })
+      });
+      if (!response.ok) {
+        const detail = await response.json() as { error?: string };
+        if (response.status === 409) await refresh();
+        throw new Error(detail.error || 'Acknowledgment failed');
+      }
+      await refresh();
+      setMessage('Synthetic doctor acknowledgment saved for this record version.');
+    } catch (error) { setMessage(error instanceof Error ? error.message : 'Acknowledgment failed.'); }
+    finally { setBusy(false); }
+  }
+
   return (
     <section className="panel" aria-label="Doctor workbench">
       <label htmlFor="doctorWords"><strong>Doctor&apos;s exact words</strong></label>
@@ -142,6 +165,18 @@ export default function DoctorWorkbench({ encounterId }: { encounterId: string }
           {comparison.mismatches.length > 0 && <p>Different: {comparison.mismatches.join(', ')}</p>}
           {comparison.missing.length > 0 && <p>Missing: {comparison.missing.join(', ')}</p>}
         </> : <p>{attemptFact ? 'Earlier repeat-back is stale after an instruction change.' : 'No patient repeat-back has been saved.'}</p>}
+      </div>
+      <div className="fact-box" aria-live="polite">
+        <h2>Claim record sign-off</h2>
+        <p className="hint">Review the doctor&apos;s stent detail and the Mitra-reviewed label before acknowledging. This is a synthetic demo acknowledgment; the typed identity is not authenticated.</p>
+        <p>Claim acknowledgment: {snapshot?.outputs.claim_pack.status ?? 'not_created'}</p>
+        {claimReady ? <>
+          <label htmlFor="doctorName"><strong>Demo doctor name</strong></label>
+          <input id="doctorName" type="text" value={doctorName} onChange={event => setDoctorName(event.target.value)} />
+          <label htmlFor="registration"><strong>Demo registration number</strong></label>
+          <input id="registration" type="text" value={registration} onChange={event => setRegistration(event.target.value)} />
+          <button type="button" disabled={busy || !doctorName.trim() || !registration.trim() || snapshot?.outputs.claim_pack.status === 'current'} onClick={() => void acknowledgeClaim()}>Acknowledge prepared claim</button>
+        </> : <p>Checklist is incomplete or conflicted. Return to the Ayushman desk for the missing evidence.</p>}
       </div>
       {message && <p role="status">{message}</p>}
     </section>

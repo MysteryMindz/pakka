@@ -31,3 +31,4 @@ input[type="text"], input[type="file"] { display: block; width: 100%; margin: 10
 .status.proposed, .status.present_unreviewed { background: #fff1cd; color: #805b00; }
 .status.ready { background: #d7efe1; color: #0c5d3c; }
 .ready-banner { padding: 16px; border-radius: 10px; background: #d7efe1; color: #0c5d3c; font-weight: 700; }
+.download-link { display: inline-block; margin-top: 8px; padding: 12px 18px; border-radius: 10px; background: #144f40; color: #fff; font-weight: 700; text-decoration: none; }

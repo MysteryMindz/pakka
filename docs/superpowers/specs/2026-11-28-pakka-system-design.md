@@ -118,7 +118,7 @@ Each stage ends in a runnable release, tests, a browser journey, and updated doc
 | F9 Red-flag warning | Friend B9 | 3/6 | Warning and human handoff only; no unvalidated “emergency triage” claim; **not built**. |
 | F10 Nurse view | Friend B10 | 3 | Queue, assisted intake, vitals and alert acknowledgement; **not built**. |
 | F11 Doctor view | Friend B11 | 1–3 | **Partial:** synthetic implant-size dictation, source preview, proposal and explicit confirmation work in a browser; bridge and call-next remain. |
-| F12 Ayushman desk | Friend B12 and Round 1 | 2 | **Partial:** shared deterministic checklist, stored document bytes, human-entered label review, conflict/correction path, and removal work in Chrome. Sign-off, PDF, fuller package rules, and authenticated review remain. |
+| F12 Ayushman desk | Friend B12 and Round 1 | 2 | **Partial:** shared deterministic checklist, stored document bytes, human-entered label review, conflict/correction, synthetic doctor acknowledgment, and versioned PDF work in Chrome. Fuller official package rules, authenticated review, and multilingual PDF fonts remain. |
 | F13 Admin/demo | Friend B13 | 5 | **Partial:** synthetic reset exists; versioned KB/rooms/rules and admin view remain. |
 | P1 Shared versioned encounter | Proposed | 1 | **Partial:** synthetic facts persist across requests and a browser refresh; output invalidation exists, while full cross-role screens and signatures remain. |
 | P2 Source-linked correction graph | Proposed | 1–2 | **Partial:** exact source and fact revisions persist; dependent patient playback and claim-pack status can be marked stale. |

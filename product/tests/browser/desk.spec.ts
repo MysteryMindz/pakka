@@ -1,8 +1,10 @@
 import { expect, test } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+import { PDFDocument } from 'pdf-lib';
 
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/uXcAAAAASUVORK5CYII=', 'base64');
 
-test('Mitra reviews an actual sticker, sees a conflict, and clears it after doctor confirmation', async ({ page, request }) => {
+test('Mitra reviews an actual sticker, sees a conflict, and clears it after doctor confirmation', async ({ page, request }, testInfo) => {
   await page.goto('/case/SYN-IPD-001');
   await page.getByRole('button', { name: 'Reset synthetic case' }).click();
   await page.goto('/desk/SYN-IPD-001');
@@ -37,7 +39,24 @@ test('Mitra reviews an actual sticker, sees a conflict, and clears it after doct
   await expect(page.getByTestId('claim-stent-label')).toContainText('Ready');
   await expect(page.getByText('Locally ready for clinician acknowledgment')).toBeVisible();
 
+  await page.goto('/doctor/SYN-IPD-001');
+  await page.getByLabel('Demo doctor name').fill('Demo Doctor');
+  await page.getByLabel('Demo registration number').fill('DEMO-123');
+  await page.getByRole('button', { name: 'Acknowledge prepared claim' }).click();
+  await expect(page.getByText('Claim acknowledgment: current')).toBeVisible();
+  await page.goto('/desk/SYN-IPD-001');
+  const downloadEvent = page.waitForEvent('download');
+  await page.getByRole('link', { name: 'Download prepared PDF' }).click();
+  const download = await downloadEvent;
+  expect(download.suggestedFilename()).toMatch(/revision-\d+\.pdf$/);
+  await download.saveAs(testInfo.outputPath('pakka-claim-pack.pdf'));
+  const pdfBytes = readFileSync(await download.path());
+  expect(pdfBytes.subarray(0, 5).toString()).toBe('%PDF-');
+  expect((await PDFDocument.load(pdfBytes)).getPageCount()).toBeGreaterThan(0);
+
   await page.getByRole('button', { name: 'Remove label' }).click();
   await expect(page.getByTestId('claim-stent-label')).toContainText('Missing');
   await expect(page.getByText('Locally ready for clinician acknowledgment')).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Download prepared PDF' })).toHaveCount(0);
+  expect((await request.get('/api/visits/SYN-IPD-001/export')).status()).toBe(409);
 });

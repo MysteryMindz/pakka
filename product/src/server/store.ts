@@ -5,6 +5,7 @@ import { DatabaseSync } from 'node:sqlite';
 import type { Encounter, OutputKind } from '../domain/model';
 import { createEncounter } from '../domain/model';
 import type { AttachmentMeta } from '../domain/claims';
+import { demoAngioplastyRule, evaluateClaim } from '../domain/claims';
 
 export type OutputStatus = 'not_created' | 'current' | 'stale';
 export interface OutputState { status: OutputStatus; sourceRevision: number | null; }
@@ -19,8 +20,19 @@ export interface AuditEvent {
 export interface VisitSnapshot {
   encounter: Encounter;
   attachments: AttachmentMeta[];
+  acknowledgment: ClaimAcknowledgment | null;
   outputs: Record<OutputKind, OutputState>;
   events: AuditEvent[];
+}
+export interface ClaimAcknowledgment {
+  id: string;
+  revision: number;
+  sourceRevision: number;
+  typedName: string;
+  registration: string;
+  ruleVersion: string;
+  evidenceSha256: string;
+  at: string;
 }
 
 const outputKinds: OutputKind[] = ['patient_playback', 'teachback', 'claim_pack'];
@@ -85,6 +97,18 @@ export class VisitStore {
         PRIMARY KEY (encounter_id, id),
         FOREIGN KEY (encounter_id) REFERENCES encounters(id)
       );
+      CREATE TABLE IF NOT EXISTS claim_acknowledgments (
+        id TEXT PRIMARY KEY,
+        encounter_id TEXT NOT NULL,
+        revision INTEGER NOT NULL,
+        source_revision INTEGER NOT NULL,
+        typed_name TEXT NOT NULL,
+        registration TEXT NOT NULL,
+        rule_version TEXT NOT NULL,
+        evidence_sha256 TEXT NOT NULL,
+        at TEXT NOT NULL,
+        FOREIGN KEY (encounter_id) REFERENCES encounters(id)
+      );
     `);
   }
 
@@ -105,6 +129,7 @@ export class VisitStore {
       this.db.prepare('DELETE FROM audit_events WHERE encounter_id = ?').run(id);
       this.db.prepare('DELETE FROM outputs WHERE encounter_id = ?').run(id);
       this.db.prepare('DELETE FROM attachments WHERE encounter_id = ?').run(id);
+      this.db.prepare('DELETE FROM claim_acknowledgments WHERE encounter_id = ?').run(id);
       this.db.prepare('DELETE FROM encounters WHERE id = ?').run(id);
       this.db.prepare('INSERT INTO encounters (id, revision, payload) VALUES (?, ?, ?)')
         .run(id, 0, JSON.stringify(fresh));
@@ -127,9 +152,12 @@ export class VisitStore {
       { id: string; type: string; actor_role: string; fact_id: string | null; revision: number; at: string }[];
     const attachmentRows = this.db.prepare('SELECT id, name, mime, sha256, bytes, uploaded_revision, reviewed_value, reviewed_by, reviewed_at FROM attachments WHERE encounter_id = ? ORDER BY id').all(id) as
       { id: string; name: string; mime: string; sha256: string; bytes: number; uploaded_revision: number; reviewed_value: string | null; reviewed_by: string | null; reviewed_at: string | null }[];
+    const acknowledgmentRow = this.db.prepare('SELECT id, revision, source_revision, typed_name, registration, rule_version, evidence_sha256, at FROM claim_acknowledgments WHERE encounter_id = ? ORDER BY revision DESC LIMIT 1').get(id) as
+      { id: string; revision: number; source_revision: number; typed_name: string; registration: string; rule_version: string; evidence_sha256: string; at: string } | undefined;
     return {
       encounter: JSON.parse(row.payload) as Encounter,
       attachments: attachmentRows.map(item => ({ id: item.id, name: item.name, mime: item.mime, sha256: item.sha256, bytes: item.bytes, uploadedRevision: item.uploaded_revision, reviewedValue: item.reviewed_value, reviewedBy: item.reviewed_by, reviewedAt: item.reviewed_at })),
+      acknowledgment: acknowledgmentRow ? { id: acknowledgmentRow.id, revision: acknowledgmentRow.revision, sourceRevision: acknowledgmentRow.source_revision, typedName: acknowledgmentRow.typed_name, registration: acknowledgmentRow.registration, ruleVersion: acknowledgmentRow.rule_version, evidenceSha256: acknowledgmentRow.evidence_sha256, at: acknowledgmentRow.at } : null,
       outputs,
       events: events.map(event => ({ id: event.id, type: event.type, actorRole: event.actor_role, factId: event.fact_id, revision: event.revision, at: event.at }))
     };
@@ -169,6 +197,19 @@ export class VisitStore {
       const removed = this.db.prepare('DELETE FROM attachments WHERE encounter_id = ? AND id = ?').run(id, attachmentId);
       if (removed.changes === 0) throw new Error('Attachment not found');
       return { encounter: { ...encounter, revision: expectedRevision + 1 }, invalidated: ['claim_pack'] as OutputKind[] };
+    });
+  }
+
+  acknowledgePreparedRecord(id: string, expectedRevision: number, actionId: string, fingerprint: string, typedName: string, registration: string) {
+    return this.run(id, expectedRevision, actionId, fingerprint, 'doctor', null, 'claim.acknowledged', encounter => {
+      const attachments = this.get(id)?.attachments ?? [];
+      if (!evaluateClaim(encounter, attachments, demoAngioplastyRule).ready) throw new Error('Claim checklist is not ready for acknowledgment');
+      const evidence = attachments.find(item => item.id === demoAngioplastyRule.documentId);
+      if (!evidence?.reviewedValue) throw new Error('Reviewed document required');
+      this.db.prepare(`INSERT INTO claim_acknowledgments (id, encounter_id, revision, source_revision, typed_name, registration, rule_version, evidence_sha256, at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+        .run(randomUUID(), id, expectedRevision + 1, expectedRevision, typedName, registration, demoAngioplastyRule.version, evidence.sha256, new Date().toISOString());
+      return { encounter: { ...encounter, revision: expectedRevision + 1 }, invalidated: [], published: ['claim_pack'] as OutputKind[] };
     });
   }
 

@@ -3,7 +3,8 @@ import { createHash } from 'node:crypto';
 import { applyFactCommand, type ActorRole, type FactCommand } from '../domain/commands';
 import { currentFact } from '../domain/commands';
 import { readInstruction } from '../domain/instructions';
-import { canonicalImplantSize } from '../domain/claims';
+import { canonicalImplantSize, demoAngioplastyRule, evaluateClaim } from '../domain/claims';
+import { buildClaimPackPdf } from './exports';
 import type { Encounter, OutputKind } from '../domain/model';
 import { RevisionConflict, VisitStore, type VisitSnapshot } from './store';
 
@@ -26,6 +27,7 @@ export interface CommandResult {
 interface AttachmentAction { encounterId: string; expectedRevision: number; actionId: string; actorRole: ActorRole; id: string; }
 export interface UploadAttachmentInput extends AttachmentAction { name: string; mime: string; bytes: Uint8Array; }
 export interface ReviewAttachmentInput extends AttachmentAction { reviewedValue: string; reviewer: string; }
+export interface AcknowledgeInput { encounterId: string; expectedRevision: number; actionId: string; actorRole: ActorRole; typedName: string; registration: string; }
 
 function requireSyntheticMitra(input: AttachmentAction): void {
   if (!/^SYN-[A-Za-z0-9-]+$/.test(input.encounterId)) throw new Error('Attachments are available only for synthetic cases');
@@ -78,6 +80,29 @@ export class VisitService {
   removeAttachment(input: AttachmentAction): CommandResult {
     requireSyntheticMitra(input);
     return this.store.removeAttachment(input.encounterId, input.expectedRevision, input.actionId, JSON.stringify(input), input.id);
+  }
+
+  acknowledgePreparedRecord(input: AcknowledgeInput): CommandResult {
+    if (!/^SYN-[A-Za-z0-9-]+$/.test(input.encounterId)) throw new Error('Only synthetic cases may be acknowledged');
+    if (input.actorRole !== 'doctor') throw new Error('Doctor acknowledgment required');
+    if (!input.typedName.trim() || input.typedName.length > 80) throw new Error('Demo doctor name required');
+    if (!input.registration.trim() || input.registration.length > 80) throw new Error('Demo registration number required');
+    if (!input.actionId.trim()) throw new Error('Action ID required');
+    return this.store.acknowledgePreparedRecord(input.encounterId, input.expectedRevision, input.actionId,
+      JSON.stringify(input), input.typedName.trim(), input.registration.trim());
+  }
+
+  exportPreparedPack(id: string): Promise<{ bytes: Uint8Array; fileName: string }> {
+    const snapshot = this.store.get(id);
+    if (!snapshot || !/^SYN-[A-Za-z0-9-]+$/.test(id)) throw new Error('Synthetic visit not found');
+    const evidence = snapshot.attachments.find(item => item.id === demoAngioplastyRule.documentId);
+    if (snapshot.outputs.claim_pack.status !== 'current' || !snapshot.acknowledgment ||
+        snapshot.acknowledgment.ruleVersion !== demoAngioplastyRule.version ||
+        snapshot.acknowledgment.evidenceSha256 !== evidence?.sha256 ||
+        !evaluateClaim(snapshot.encounter, snapshot.attachments, demoAngioplastyRule).ready) {
+      throw new Error('Current doctor acknowledgment required before export');
+    }
+    return buildClaimPackPdf(snapshot).then(bytes => ({ bytes, fileName: `pakka-${id}-revision-${snapshot.acknowledgment!.revision}.pdf` }));
   }
 
   execute(envelope: CommandEnvelope): CommandResult {

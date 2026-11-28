@@ -94,6 +94,13 @@ export default function MitraDesk({ encounterId }: { encounterId: string }) {
         </div>)}
       </div>
       {checklist.ready ? <p className="ready-banner">Locally ready for clinician acknowledgment</p> : <p className="hint">The claim pack stays blocked until both items are ready.</p>}
+      {checklist.ready && snapshot?.outputs.claim_pack.status === 'current' ? <div className="fact-box">
+        <h2>Prepared record</h2>
+        <p>Doctor&apos;s synthetic acknowledgment: {snapshot.acknowledgment?.typedName} · revision {snapshot.acknowledgment?.revision}</p>
+        <a className="download-link" href={`/api/visits/${encodeURIComponent(encounterId)}/export`}>Download prepared PDF</a>
+        <p className="hint">The PDF is a local preparation record. It is not a government claim submission or approval.</p>
+        <p className="hint">This demo PDF uses an English/Roman-script font. Export stops if it cannot preserve the doctor&apos;s original script.</p>
+      </div> : checklist.ready && <p className="hint">A doctor must acknowledge this exact version before PDF export. <Link href={`/doctor/${encounterId}`}>Go to doctor sign-off</Link>.</p>}
     </> : <p>Loading the shared case…</p>}
 
     <div className="fact-box">
