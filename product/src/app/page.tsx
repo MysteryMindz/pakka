@@ -1,0 +1,18 @@
+export default function HomePage() {
+  return (
+    <main className="shell">
+      <div className="eyebrow">Synthetic demonstration · core build in progress</div>
+      <h1>Pakka</h1>
+      <p className="lead">A spoken answer should reach the right person, with its source and confirmation intact.</p>
+      <section aria-labelledby="core-heading" className="panel">
+        <h2 id="core-heading">The core journey</h2>
+        <ol>
+          <li>A doctor speaks and reviews the exact clinical words.</li>
+          <li>A patient hears only confirmed instructions and can repeat them back.</li>
+          <li>The claims desk sees the separate evidence it still needs.</li>
+        </ol>
+        <p className="note">This new application is being built beside the existing claims demo. No real patient or hospital data belongs here.</p>
+      </section>
+    </main>
+  );
+}

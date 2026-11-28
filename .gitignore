@@ -1,0 +1,10 @@
+product/node_modules/
+product/.next/
+product/.npm-cache/
+product/*.tsbuildinfo
+product/data/
+.npm-cache/
+.playwright-mcp/
+.env
+.env.*
+!.env.example

@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#122b32">
+  <title>Pakka — get the missing answer</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand"><span class="brand-mark">●</span> pakka<span class="brand-period">.</span></div>
+      <div class="topbar-right"><span class="demo-badge">SYNTHETIC DEMO</span><button id="resetButton" class="text-button" type="button">Reset case</button></div>
+    </header>
+
+    <main>
+      <section class="intro" aria-labelledby="title">
+        <div class="intro-copy">
+          <p class="eyebrow">PM-JAY · CLAIM PREPARATION</p>
+          <h1 id="title">Get the missing answer <em>before</em> the claim goes out.</h1>
+          <p class="intro-subtitle">A doctor can answer one question aloud. Pakka turns that answer into a checked claim record for the Ayushman Mitra.</p>
+        </div>
+        <div class="case-card" aria-label="Synthetic case summary">
+          <div class="case-card-header"><span>CASE 01 / 01</span><span class="case-id">SYN-ANG-001</span></div>
+          <h2>Ramesh <span>(fictional)</span></h2>
+          <p>72 years · Angioplasty with one stent</p>
+          <div class="case-footer"><span id="caseCountdown">Loading deadline…</span><span class="case-dot"></span></div>
+        </div>
+      </section>
+
+      <section class="workspace" aria-label="Claim workflow">
+        <div class="work-column">
+          <section class="panel note-panel" aria-labelledby="noteTitle">
+            <div class="panel-heading"><div><span class="step">01</span><h2 id="noteTitle">Doctor's note</h2></div><span class="panel-hint">Speak naturally, then review</span></div>
+            <p class="small-copy">Dictate with Wispr Flow into the box, or use the browser microphone. This case begins with a deliberately incomplete note.</p>
+            <label for="noteInput" class="field-label">Discharge note</label>
+            <textarea id="noteInput" rows="5" maxlength="4000" spellcheck="true"></textarea>
+            <div class="input-actions"><button id="noteMic" class="mic-button" type="button" aria-label="Dictate doctor's note"><span aria-hidden="true">◉</span> Dictate note</button><span id="noteVoiceStatus" class="voice-status" role="status">Wispr Flow also works in this field.</span></div>
+          </section>
+
+          <section class="panel question-panel" aria-labelledby="questionTitle">
+            <div class="panel-heading"><div><span class="step">02</span><h2 id="questionTitle">Ask the doctor</h2></div><span id="questionState" class="small-status">Missing detail</span></div>
+            <p class="question-label">PAKKA ASKS</p>
+            <blockquote>“Which stent brand and size did you use?”</blockquote>
+            <button id="speakQuestion" class="listen-button" type="button"><span aria-hidden="true">◖))</span> Play question aloud</button>
+            <label for="answerInput" class="field-label">Doctor's answer</label>
+            <textarea id="answerInput" rows="2" maxlength="600" placeholder="Try: Brand Xience, size 3 by 18 millimetres."></textarea>
+            <div class="input-actions"><button id="answerMic" class="mic-button" type="button" aria-label="Dictate doctor's answer"><span aria-hidden="true">◉</span> Dictate answer</button><button id="confirmAnswer" class="primary-button" type="button">Confirm exact text</button></div>
+            <p id="answerFeedback" class="input-feedback" role="status">The clinical item stays red until the doctor confirms the recorded words.</p>
+          </section>
+
+          <section class="panel document-panel" aria-labelledby="documentTitle">
+            <div class="panel-heading"><div><span class="step">03</span><h2 id="documentTitle">Attach the evidence</h2></div></div>
+            <p class="small-copy">A spoken answer cannot replace the stent carton or sticker. Attach a real file for this synthetic demo.</p>
+            <label for="stickerFile" class="upload-zone"><span class="upload-icon">＋</span><span><strong id="uploadLabel">Choose stent sticker</strong><small>PDF, PNG or JPEG · max 2 MB</small></span></label>
+            <input id="stickerFile" type="file" accept="application/pdf,image/png,image/jpeg" hidden>
+            <button id="removeFile" class="text-button remove-file" type="button" hidden>Remove attachment</button>
+            <p id="fileFeedback" class="input-feedback" role="status">Attachment presence is checked; document contents are not verified by this prototype.</p>
+          </section>
+        </div>
+
+        <div class="work-column result-column">
+          <section class="panel readiness-panel" aria-labelledby="readinessTitle">
+            <div class="panel-heading"><div><span class="step">LIVE</span><h2 id="readinessTitle">Claim readiness</h2></div><span id="readyCount" class="count-pill">0 / 5</span></div>
+            <p class="small-copy">Rule check runs in plain code. Each clinical field shows the exact sentence behind it.</p>
+            <div id="readinessList" class="readiness-list" aria-live="polite"></div>
+            <div class="rule-source"><strong>Rule source:</strong> <span id="ruleSource">Loading…</span><a id="ruleLink" href="#" target="_blank" rel="noopener noreferrer">View source ↗</a><small id="ruleScope"></small></div>
+          </section>
+
+          <section class="panel signoff-panel" aria-labelledby="signoffTitle">
+            <div class="panel-heading"><div><span class="step">04</span><h2 id="signoffTitle">Clinician sign-off</h2></div></div>
+            <p class="small-copy">Only the doctor can sign the prepared record. This does not submit or approve a government claim.</p>
+            <div class="input-grid"><label class="field-label">Doctor name<input id="clinicianInput" type="text" maxlength="100" placeholder="Dr. Asha Mehta"></label><label class="field-label">Registration number<input id="registrationInput" type="text" maxlength="50" placeholder="Demo registration"></label></div>
+            <button id="signButton" class="primary-button sign-button" type="button">Sign prepared record</button>
+            <p id="signoffFeedback" class="input-feedback" role="status">Complete the checks before sign-off.</p>
+            <button id="printButton" class="secondary-button" type="button" disabled>Print / save claim pack as PDF</button>
+          </section>
+
+          <section class="panel audit-panel" aria-labelledby="auditTitle">
+            <div class="panel-heading"><div><span class="step">LOG</span><h2 id="auditTitle">Audit trail</h2></div></div>
+            <ol id="auditList" class="audit-list"></ol>
+          </section>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer"><span>AI-assisted, clinician-verified — prototype wording only; no AI service is used in this keyless demo.</span><span>No patient data · no portal submission</span></footer>
+  </div>
+
+  <section id="printPack" class="print-pack" aria-label="Printable claim pack"></section>
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

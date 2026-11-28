@@ -1,0 +1,17 @@
+{
+  "id": "demo-angioplasty-one-stent",
+  "version": "prototype-2026-11-27",
+  "label": "Angioplasty · one stent",
+  "scope": "Illustrative subset for a synthetic demo; not a complete PM-JAY package rule",
+  "source": "NHA Health Benefit Package 2.2 manual, cardiology documentation section",
+  "sourceUrl": "https://nha.gov.in/img/resources/HBP-2.2-manual.pdf",
+  "requiredFields": [
+    { "id": "procedure", "label": "Procedure stated in note" },
+    { "id": "stentCount", "label": "One stent stated in note" },
+    { "id": "stentBrand", "label": "Stent brand confirmed by doctor" },
+    { "id": "stentSize", "label": "Stent size confirmed by doctor" }
+  ],
+  "requiredDocuments": [
+    { "id": "stentSticker", "label": "Stent carton or sticker" }
+  ]
+}
