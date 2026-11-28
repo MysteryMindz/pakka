@@ -23,7 +23,7 @@ export default async function CasePage({ params }: { params: Promise<{ id: strin
         ) : <p>No voice or staff facts have been added yet.</p>}
       </section>
       <ResetDemoButton />
-      <p className="note"><Link href={`/doctor/${id}`}>Doctor review</Link> · <Link href={`/patient/${id}`}>Patient playback</Link> · <Link href="/">Back to overview</Link> · This is synthetic data. No government claim is being submitted.</p>
+      <p className="note"><Link href={`/doctor/${id}`}>Doctor review</Link> · <Link href={`/patient/${id}`}>Patient playback</Link> · <Link href={`/desk/${id}`}>Ayushman desk</Link> · <Link href="/">Back to overview</Link> · This is synthetic data. No government claim is being submitted.</p>
     </main>
   );
 }

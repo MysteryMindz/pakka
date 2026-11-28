@@ -1,0 +1,124 @@
+'use client';
+
+import Link from 'next/link';
+import { useCallback, useEffect, useState } from 'react';
+import { demoAngioplastyRule, evaluateClaim, type ClaimItemStatus } from '@/domain/claims';
+import type { VisitSnapshot } from '@/server/store';
+
+const labels: Record<ClaimItemStatus, string> = {
+  missing: 'Missing', proposed: 'Needs doctor confirmation', conflict: 'Conflict',
+  present_unreviewed: 'Needs review', ready: 'Ready'
+};
+
+export default function MitraDesk({ encounterId }: { encounterId: string }) {
+  const [snapshot, setSnapshot] = useState<VisitSnapshot | null>(null);
+  const [file, setFile] = useState<File | null>(null);
+  const [reviewedValue, setReviewedValue] = useState('');
+  const [reviewer, setReviewer] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('');
+  const checklist = snapshot ? evaluateClaim(snapshot.encounter, snapshot.attachments, demoAngioplastyRule) : null;
+  const attachment = snapshot?.attachments.find(item => item.id === 'stent-label');
+
+  const refresh = useCallback(async () => {
+    const response = await fetch(`/api/visits/${encodeURIComponent(encounterId)}`, { cache: 'no-store' });
+    if (!response.ok) throw new Error('Could not load the shared case');
+    setSnapshot(await response.json() as VisitSnapshot);
+  }, [encounterId]);
+
+  useEffect(() => {
+    refresh().catch(() => setMessage('Could not load the case. Refresh this page.'));
+    const timer = window.setInterval(() => refresh().catch(() => {}), 4000);
+    return () => window.clearInterval(timer);
+  }, [refresh]);
+
+  async function finish(response: Response, success: string) {
+    if (!response.ok) {
+      const detail = await response.json() as { error?: string };
+      if (response.status === 409) await refresh();
+      throw new Error(detail.error || 'Action failed');
+    }
+    await refresh();
+    setMessage(success);
+  }
+
+  async function upload() {
+    if (!file || !snapshot) return;
+    setBusy(true); setMessage('');
+    try {
+      const body = new FormData();
+      body.set('expectedRevision', String(snapshot.encounter.revision));
+      body.set('actionId', crypto.randomUUID());
+      body.set('actorRole', 'mitra');
+      body.set('file', file);
+      await finish(await fetch(`/api/visits/${encodeURIComponent(encounterId)}/attachments`, { method: 'POST', body }), 'Document stored. Review the actual label before it can count.');
+      setFile(null);
+      setReviewedValue('');
+    } catch (error) { setMessage(error instanceof Error ? error.message : 'Upload failed.'); }
+    finally { setBusy(false); }
+  }
+
+  async function changeAttachment(action: 'review' | 'remove') {
+    if (!snapshot) return;
+    setBusy(true); setMessage('');
+    const base = `/api/visits/${encodeURIComponent(encounterId)}/attachments/stent-label`;
+    try {
+      const body = { expectedRevision: snapshot.encounter.revision, actionId: crypto.randomUUID(), actorRole: 'mitra',
+        ...(action === 'review' ? { reviewedValue, reviewer } : {}) };
+      const response = await fetch(action === 'review' ? `${base}/review` : base, {
+        method: action === 'review' ? 'POST' : 'DELETE', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body)
+      });
+      await finish(response, action === 'review' ? 'Label review saved. Check the resulting status.' : 'Document removed; this item is missing again.');
+    } catch (error) { setMessage(error instanceof Error ? error.message : 'Action failed.'); }
+    finally { setBusy(false); }
+  }
+
+  function askDoctorAloud() {
+    if (!('speechSynthesis' in window) || !('SpeechSynthesisUtterance' in window)) {
+      setMessage('Speech output is unavailable; use the question shown below.'); return;
+    }
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(demoAngioplastyRule.question);
+    utterance.lang = 'en-IN';
+    window.speechSynthesis.speak(utterance);
+  }
+
+  return <section className="panel" aria-label="Claim readiness checklist">
+    <p className="hint">{demoAngioplastyRule.label} · rule version {demoAngioplastyRule.version} · {demoAngioplastyRule.source}</p>
+    {checklist ? <>
+      <h2>Readiness</h2>
+      <div className="claim-list" aria-live="polite">
+        {checklist.items.map(item => <div key={item.id} data-testid={`claim-${item.id}`} className={`claim-item ${item.status}`}>
+          <strong>{item.label}</strong><span className={`status ${item.status}`}>{labels[item.status]}</span>
+          <p>{item.detail}</p>
+        </div>)}
+      </div>
+      {checklist.ready ? <p className="ready-banner">Locally ready for clinician acknowledgment</p> : <p className="hint">The claim pack stays blocked until both items are ready.</p>}
+    </> : <p>Loading the shared case…</p>}
+
+    <div className="fact-box">
+      <h2>Ask the doctor</h2>
+      <p>“{demoAngioplastyRule.question}”</p>
+      <button type="button" onClick={askDoctorAloud}>Speak this question</button>
+      <p className="hint">The doctor answers in the <Link href={`/doctor/${encounterId}`}>doctor view</Link> and confirms the text. Speaking “sticker attached” cannot add a file.</p>
+    </div>
+
+    <div className="fact-box">
+      <h2>Actual stent label</h2>
+      <label htmlFor="stentFile"><strong>Attach synthetic stent label</strong></label>
+      <input id="stentFile" type="file" accept=".png,.jpg,.jpeg,.pdf" onChange={event => setFile(event.target.files?.[0] ?? null)} />
+      <button type="button" disabled={!file || !snapshot || busy} onClick={() => void upload()}>Upload label</button>
+      {attachment && <>
+        <p>Stored file: <strong>{attachment.name}</strong> · {attachment.bytes} bytes · {attachment.reviewedValue ? `reviewed size ${attachment.reviewedValue}` : 'not reviewed'}</p>
+        <p><a href={`/api/visits/${encodeURIComponent(encounterId)}/attachments/stent-label`} target="_blank" rel="noopener noreferrer">View attached file</a></p>
+        <label htmlFor="labelSize"><strong>Size printed on label</strong></label>
+        <input id="labelSize" type="text" value={reviewedValue} onChange={event => setReviewedValue(event.target.value)} placeholder="3 by 18 mm" />
+        <label htmlFor="reviewerName"><strong>Demo reviewer name</strong></label>
+        <input id="reviewerName" type="text" value={reviewer} onChange={event => setReviewer(event.target.value)} placeholder="Demo Mitra" />
+        <button type="button" disabled={!reviewedValue.trim() || !reviewer.trim() || busy} onClick={() => void changeAttachment('review')}>Review label</button>
+        <button type="button" disabled={busy} onClick={() => void changeAttachment('remove')}>Remove label</button>
+      </>}
+    </div>
+    {message && <p role="status">{message}</p>}
+  </section>;
+}

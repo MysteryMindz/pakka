@@ -4,6 +4,7 @@ import { dirname, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import type { Encounter, OutputKind } from '../domain/model';
 import { createEncounter } from '../domain/model';
+import type { AttachmentMeta } from '../domain/claims';
 
 export type OutputStatus = 'not_created' | 'current' | 'stale';
 export interface OutputState { status: OutputStatus; sourceRevision: number | null; }
@@ -17,6 +18,7 @@ export interface AuditEvent {
 }
 export interface VisitSnapshot {
   encounter: Encounter;
+  attachments: AttachmentMeta[];
   outputs: Record<OutputKind, OutputState>;
   events: AuditEvent[];
 }
@@ -68,6 +70,21 @@ export class VisitStore {
         result_json TEXT NOT NULL,
         FOREIGN KEY (encounter_id) REFERENCES encounters(id)
       );
+      CREATE TABLE IF NOT EXISTS attachments (
+        encounter_id TEXT NOT NULL,
+        id TEXT NOT NULL,
+        name TEXT NOT NULL,
+        mime TEXT NOT NULL,
+        sha256 TEXT NOT NULL,
+        bytes INTEGER NOT NULL,
+        content BLOB NOT NULL,
+        uploaded_revision INTEGER NOT NULL,
+        reviewed_value TEXT,
+        reviewed_by TEXT,
+        reviewed_at TEXT,
+        PRIMARY KEY (encounter_id, id),
+        FOREIGN KEY (encounter_id) REFERENCES encounters(id)
+      );
     `);
   }
 
@@ -87,6 +104,7 @@ export class VisitStore {
       this.db.prepare('DELETE FROM actions WHERE encounter_id = ?').run(id);
       this.db.prepare('DELETE FROM audit_events WHERE encounter_id = ?').run(id);
       this.db.prepare('DELETE FROM outputs WHERE encounter_id = ?').run(id);
+      this.db.prepare('DELETE FROM attachments WHERE encounter_id = ?').run(id);
       this.db.prepare('DELETE FROM encounters WHERE id = ?').run(id);
       this.db.prepare('INSERT INTO encounters (id, revision, payload) VALUES (?, ?, ?)')
         .run(id, 0, JSON.stringify(fresh));
@@ -107,11 +125,51 @@ export class VisitStore {
     for (const item of outputRows) outputs[item.kind] = { status: item.status, sourceRevision: item.source_revision };
     const events = this.db.prepare('SELECT id, type, actor_role, fact_id, revision, at FROM audit_events WHERE encounter_id = ? ORDER BY rowid').all(id) as
       { id: string; type: string; actor_role: string; fact_id: string | null; revision: number; at: string }[];
+    const attachmentRows = this.db.prepare('SELECT id, name, mime, sha256, bytes, uploaded_revision, reviewed_value, reviewed_by, reviewed_at FROM attachments WHERE encounter_id = ? ORDER BY id').all(id) as
+      { id: string; name: string; mime: string; sha256: string; bytes: number; uploaded_revision: number; reviewed_value: string | null; reviewed_by: string | null; reviewed_at: string | null }[];
     return {
       encounter: JSON.parse(row.payload) as Encounter,
+      attachments: attachmentRows.map(item => ({ id: item.id, name: item.name, mime: item.mime, sha256: item.sha256, bytes: item.bytes, uploadedRevision: item.uploaded_revision, reviewedValue: item.reviewed_value, reviewedBy: item.reviewed_by, reviewedAt: item.reviewed_at })),
       outputs,
       events: events.map(event => ({ id: event.id, type: event.type, actorRole: event.actor_role, factId: event.fact_id, revision: event.revision, at: event.at }))
     };
+  }
+
+  getAttachment(encounterId: string, id: string): { meta: AttachmentMeta; bytes: Buffer } | null {
+    const meta = this.get(encounterId)?.attachments.find(item => item.id === id);
+    if (!meta) return null;
+    const row = this.db.prepare('SELECT content FROM attachments WHERE encounter_id = ? AND id = ?').get(encounterId, id) as { content: Uint8Array } | undefined;
+    return row ? { meta, bytes: Buffer.from(row.content) } : null;
+  }
+
+  uploadAttachment(id: string, expectedRevision: number, actionId: string, fingerprint: string, input: { attachmentId: string; name: string; mime: string; sha256: string; bytes: Uint8Array }) {
+    return this.run(id, expectedRevision, actionId, fingerprint, 'mitra', input.attachmentId, 'attachment.uploaded', encounter => {
+      this.db.prepare(`INSERT INTO attachments (encounter_id, id, name, mime, sha256, bytes, content, uploaded_revision, reviewed_value, reviewed_by, reviewed_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, NULL)
+        ON CONFLICT(encounter_id, id) DO UPDATE SET name = excluded.name, mime = excluded.mime, sha256 = excluded.sha256,
+          bytes = excluded.bytes, content = excluded.content, uploaded_revision = excluded.uploaded_revision,
+          reviewed_value = NULL, reviewed_by = NULL, reviewed_at = NULL`)
+        .run(id, input.attachmentId, input.name, input.mime, input.sha256, input.bytes.length, Buffer.from(input.bytes), expectedRevision + 1);
+      return { encounter: { ...encounter, revision: expectedRevision + 1 }, invalidated: ['claim_pack'] as OutputKind[] };
+    });
+  }
+
+  reviewAttachment(id: string, expectedRevision: number, actionId: string, fingerprint: string, input: { attachmentId: string; value: string; reviewer: string }) {
+    return this.run(id, expectedRevision, actionId, fingerprint, 'mitra', input.attachmentId, 'attachment.reviewed', encounter => {
+      const attachment = this.db.prepare('SELECT id FROM attachments WHERE encounter_id = ? AND id = ?').get(id, input.attachmentId);
+      if (!attachment) throw new Error('Attachment not found');
+      this.db.prepare('UPDATE attachments SET reviewed_value = ?, reviewed_by = ?, reviewed_at = ? WHERE encounter_id = ? AND id = ?')
+        .run(input.value, input.reviewer, new Date().toISOString(), id, input.attachmentId);
+      return { encounter: { ...encounter, revision: expectedRevision + 1 }, invalidated: ['claim_pack'] as OutputKind[] };
+    });
+  }
+
+  removeAttachment(id: string, expectedRevision: number, actionId: string, fingerprint: string, attachmentId: string) {
+    return this.run(id, expectedRevision, actionId, fingerprint, 'mitra', attachmentId, 'attachment.removed', encounter => {
+      const removed = this.db.prepare('DELETE FROM attachments WHERE encounter_id = ? AND id = ?').run(id, attachmentId);
+      if (removed.changes === 0) throw new Error('Attachment not found');
+      return { encounter: { ...encounter, revision: expectedRevision + 1 }, invalidated: ['claim_pack'] as OutputKind[] };
+    });
   }
 
   run<T extends { encounter: Encounter; invalidated: OutputKind[]; published?: OutputKind[] }>(

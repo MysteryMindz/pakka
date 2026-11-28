@@ -1,7 +1,9 @@
 import { resolve } from 'node:path';
+import { createHash } from 'node:crypto';
 import { applyFactCommand, type ActorRole, type FactCommand } from '../domain/commands';
 import { currentFact } from '../domain/commands';
 import { readInstruction } from '../domain/instructions';
+import { canonicalImplantSize } from '../domain/claims';
 import type { Encounter, OutputKind } from '../domain/model';
 import { RevisionConflict, VisitStore, type VisitSnapshot } from './store';
 
@@ -21,6 +23,27 @@ export interface CommandResult {
   eventId: string;
 }
 
+interface AttachmentAction { encounterId: string; expectedRevision: number; actionId: string; actorRole: ActorRole; id: string; }
+export interface UploadAttachmentInput extends AttachmentAction { name: string; mime: string; bytes: Uint8Array; }
+export interface ReviewAttachmentInput extends AttachmentAction { reviewedValue: string; reviewer: string; }
+
+function requireSyntheticMitra(input: AttachmentAction): void {
+  if (!/^SYN-[A-Za-z0-9-]+$/.test(input.encounterId)) throw new Error('Attachments are available only for synthetic cases');
+  if (input.actorRole !== 'mitra') throw new Error('A Mitra must manage claim documents');
+  if (input.id !== 'stent-label') throw new Error('Unsupported document type');
+  if (!input.actionId.trim()) throw new Error('Action ID required');
+}
+
+function checkedFile(name: string, mime: string, bytes: Uint8Array): void {
+  if (!/^[^\\/\u0000-\u001f]{1,128}$/.test(name)) throw new Error('Invalid file name');
+  if (bytes.length < 32 || bytes.length > 2 * 1024 * 1024) throw new Error('Document must be 32 bytes to 2 MB');
+  const buffer = Buffer.from(bytes);
+  const signature = mime === 'image/png' && name.toLowerCase().endsWith('.png') && buffer.subarray(0, 8).equals(Buffer.from('89504e470d0a1a0a', 'hex'));
+  const jpeg = mime === 'image/jpeg' && /\.jpe?g$/i.test(name) && buffer.subarray(0, 3).equals(Buffer.from('ffd8ff', 'hex'));
+  const pdf = mime === 'application/pdf' && name.toLowerCase().endsWith('.pdf') && buffer.subarray(0, 5).toString() === '%PDF-';
+  if (!signature && !jpeg && !pdf) throw new Error('Only PNG, JPEG, or PDF documents with matching file content are allowed');
+}
+
 export class VisitService {
   private readonly store: VisitStore;
 
@@ -31,7 +54,31 @@ export class VisitService {
   close(): void { this.store.close(); }
   create(encounter: Encounter): void { this.store.create(encounter); }
   get(id: string): VisitSnapshot | null { return this.store.get(id); }
+  getAttachment(id: string, attachmentId: string) { return this.store.getAttachment(id, attachmentId); }
   resetSyntheticCase(id: string): VisitSnapshot { return this.store.resetSyntheticCase(id); }
+
+  uploadAttachment(input: UploadAttachmentInput): CommandResult {
+    requireSyntheticMitra(input);
+    checkedFile(input.name, input.mime, input.bytes);
+    const hash = createHash('sha256').update(input.bytes).digest('hex');
+    return this.store.uploadAttachment(input.encounterId, input.expectedRevision, input.actionId,
+      JSON.stringify({ ...input, bytes: undefined, sha256: hash }),
+      { attachmentId: input.id, name: input.name, mime: input.mime, sha256: hash, bytes: input.bytes });
+  }
+
+  reviewAttachment(input: ReviewAttachmentInput): CommandResult {
+    requireSyntheticMitra(input);
+    const size = canonicalImplantSize(input.reviewedValue);
+    if (!size) throw new Error('Enter the size printed on the label, such as 3 × 18 mm');
+    if (!input.reviewer.trim() || input.reviewer.length > 80) throw new Error('A demo reviewer name is required');
+    return this.store.reviewAttachment(input.encounterId, input.expectedRevision, input.actionId,
+      JSON.stringify({ ...input, reviewedValue: size }), { attachmentId: input.id, value: size, reviewer: input.reviewer.trim() });
+  }
+
+  removeAttachment(input: AttachmentAction): CommandResult {
+    requireSyntheticMitra(input);
+    return this.store.removeAttachment(input.encounterId, input.expectedRevision, input.actionId, JSON.stringify(input), input.id);
+  }
 
   execute(envelope: CommandEnvelope): CommandResult {
     if (envelope.actorRole !== envelope.command.actorRole) throw new Error('Actor role mismatch');

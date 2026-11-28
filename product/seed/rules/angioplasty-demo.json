@@ -1,0 +1,9 @@
+{
+  "id": "angioplasty-one-stent-demo",
+  "version": "synthetic-1",
+  "label": "Angioplasty with one stent",
+  "source": "Illustrative demo checklist, not an official PM-JAY rule",
+  "implantFactId": "implant-size",
+  "documentId": "stent-label",
+  "question": "Which stent size was placed?"
+}
