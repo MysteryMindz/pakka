@@ -23,6 +23,7 @@ The [core runbook](product/docs/core-runbook.md) gives the exact doctor → pati
 ## What works now
 
 - Shared synthetic inpatient visit in SQLite with revisions, source words, audit events, duplicate-action protection, and stale-tab rejection.
+- English voice-led synthetic OPD registration with read-back/correction, spoken number handling, a limited danger-phrase warning, and an idempotent department token. A staff-controlled demo queue updates the patient token page and a name-free public board.
 - Doctor proposal and confirmation of a narrow implant-size fact and fictional medication instruction.
 - English browser playback and patient repeat-back with a doctor-visible discrepancy; typed fallback when speech APIs are missing.
 - A separate illustrative claims checklist, uploaded document bytes, human-entered document review, and a blocked conflict when note and label disagree.

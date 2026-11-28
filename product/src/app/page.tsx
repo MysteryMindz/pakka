@@ -16,6 +16,12 @@ export default function HomePage() {
         <p className="note">This new application is being built beside the existing claims demo. No real patient or hospital data belongs here.</p>
         <Link href="/case/SYN-IPD-001">Open the shared synthetic case →</Link>
       </section>
+      <section className="panel" aria-labelledby="arrival-heading">
+        <h2 id="arrival-heading">Hospital arrival</h2>
+        <p>Speak through a synthetic OPD registration, review each captured answer, and receive an illustrative department token.</p>
+        <Link href="/h/demo-ggh/register">Start voice registration →</Link>
+        <p><Link href="/nurse">Open nurse queue</Link> · <Link href="/board">Open public token board</Link></p>
+      </section>
     </main>
   );
 }

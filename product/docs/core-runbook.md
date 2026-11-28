@@ -18,6 +18,15 @@ For local development with Node.js 24.15+, run `npm ci` and `npm run dev` from `
 
 The single Playwright test `tests/browser/core-journey.spec.ts` exercises this cross-role path with synthetic text input. It does not verify real audio, Wispr performance, translation, or clinical accuracy.
 
+## Rehearse hospital arrival
+
+1. Open `/h/demo-ggh/register`. Use the microphone if the browser supports recognition, or type the synthetic answers `Ramesh Nayak`, `45`, `male`, `98410 23456`, `Ganjam Odisha`, `Fever`, `3 days`. Spoken English digits such as “nine eight four one zero two three four five six” are also accepted for the mobile field.
+2. Review the exact words under each field. Use **Change** to correct one field, then hear the read-back and confirm. The phone number is read digit by digit. The result is a synthetic OPD token, not a real hospital registration or claim.
+3. Open `/nurse` in another tab and call the next `GM` token. The patient's token page updates; `/board` shows only the token and waiting count.
+4. For the limited warning demo, start another registration and enter `I have chest pain` as the problem. The page blocks token issuance and directs the person to emergency staff. No automatic dispatch or diagnostic conclusion occurs.
+
+`POST /api/demo/reset-registrations` clears only synthetic OPD registrations and their demo queue. The browser tests use it to get a repeatable token sequence.
+
 ## Reset and verify
 
 Run `node scripts/reset-demo.mjs` from `product/` to reset a local server. Pass a local origin such as `http://127.0.0.1:3001` as an optional argument. The app also has a reset button.
@@ -27,5 +36,7 @@ From `product/`, run `npm test`, `npm run typecheck`, `npm run build`, and `npm 
 ## Limits and fallback
 
 The checklist is illustrative and does not represent an official state-specific PM-JAY rule. No authenticated roles, AI model, government portal, phone, or hospital integration is active. The app must be used with fictional records only. The PDF currently supports Roman-script text; unsupported scripts return an explicit error.
+
+The arrival flow currently uses English only. Browser speech APIs are optional and were simulated in tests; multilingual phrase review, real audio testing, authenticated staff, nurse warning inbox, and a real queue feed remain later work.
 
 The previous single-page claims demo remains runnable with `docker compose --profile legacy up --build legacy` on port 3002, or with `npm start` at the repository root.

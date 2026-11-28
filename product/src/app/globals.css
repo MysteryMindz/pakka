@@ -32,3 +32,14 @@ input[type="text"], input[type="file"] { display: block; width: 100%; margin: 10
 .status.ready { background: #d7efe1; color: #0c5d3c; }
 .ready-banner { padding: 16px; border-radius: 10px; background: #d7efe1; color: #0c5d3c; font-weight: 700; }
 .download-link { display: inline-block; margin-top: 8px; padding: 12px 18px; border-radius: 10px; background: #144f40; color: #fff; font-weight: 700; text-decoration: none; }
+.field-label { display: block; margin-top: 24px; font-weight: 700; }
+.registration-list { padding-left: 24px; }
+.registration-list li { padding: 12px 0; border-bottom: 1px solid #e1e8e2; }
+.registration-list small { display: block; margin-top: 4px; color: #486059; }
+.secondary-button { margin: 8px 0 0; padding: 7px 10px; background: #e8f0eb; color: #164a3e; font-size: .85rem; }
+.danger-warning { margin-top: 20px; padding: 18px; border: 2px solid #9d2727; border-radius: 10px; background: #fff0ee; color: #772020; font-weight: 700; }
+select { display: block; margin: 10px 0 18px; padding: 12px; border: 1px solid #a8bdb2; border-radius: 10px; background: #fff; color: inherit; font: inherit; }
+.board-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; }
+.board-card { padding: 18px; border: 1px solid #c4d2c9; border-radius: 12px; background: #f4f8f5; }
+.board-card h2 { margin-top: 0; }
+.board-card strong { font-size: 1.5rem; }
