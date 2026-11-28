@@ -1,3 +1,5 @@
+import Link from 'next/link';
+
 export default function HomePage() {
   return (
     <main className="shell">
@@ -12,6 +14,7 @@ export default function HomePage() {
           <li>The claims desk sees the separate evidence it still needs.</li>
         </ol>
         <p className="note">This new application is being built beside the existing claims demo. No real patient or hospital data belongs here.</p>
+        <Link href="/case/SYN-IPD-001">Open the shared synthetic case →</Link>
       </section>
     </main>
   );

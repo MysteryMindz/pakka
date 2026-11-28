@@ -9,3 +9,12 @@ h1 { margin: 12px 0 10px; font-size: clamp(3.4rem, 11vw, 6.5rem); letter-spacing
 .panel h2 { margin-top: 0; }
 .panel li { margin: 12px 0; line-height: 1.45; }
 .note { margin-bottom: 0; padding-top: 18px; border-top: 1px solid #e1e8e2; color: #486059; line-height: 1.45; }
+button { margin-top: 18px; padding: 12px 18px; border: 0; border-radius: 10px; background: #144f40; color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
+button:disabled { opacity: .55; cursor: wait; }
+textarea { display: block; width: 100%; margin-top: 10px; padding: 14px; border: 1px solid #a8bdb2; border-radius: 10px; font: inherit; line-height: 1.5; resize: vertical; }
+.hint { color: #486059; line-height: 1.5; }
+.fact-box { margin-top: 28px; padding-top: 18px; border-top: 1px solid #e1e8e2; }
+.fact-box h2 { font-size: 1.15rem; }
+.status { display: inline-block; padding: 4px 8px; border-radius: 6px; font-size: .78rem; font-weight: 700; text-transform: uppercase; }
+.status.proposed { background: #fff1cd; color: #805b00; }
+.status.confirmed { background: #d7efe1; color: #0c5d3c; }

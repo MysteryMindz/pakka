@@ -1,0 +1,84 @@
+'use client';
+
+import { useCallback, useEffect, useState } from 'react';
+import { currentFact } from '@/domain/commands';
+import { extractImplantSize } from '@/domain/implant-extract';
+import type { VisitSnapshot } from '@/server/store';
+
+export default function DoctorWorkbench({ encounterId }: { encounterId: string }) {
+  const [snapshot, setSnapshot] = useState<VisitSnapshot | null>(null);
+  const [words, setWords] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('');
+  const proposal = extractImplantSize(words);
+  const current = snapshot ? currentFact(snapshot.encounter, 'implant-size') : undefined;
+
+  const refresh = useCallback(async () => {
+    const response = await fetch(`/api/visits/${encodeURIComponent(encounterId)}`, { cache: 'no-store' });
+    if (!response.ok) throw new Error('Could not load the shared record');
+    setSnapshot(await response.json() as VisitSnapshot);
+  }, [encounterId]);
+
+  useEffect(() => {
+    refresh().catch(() => setMessage('Could not load the shared record. Refresh the page.'));
+    const timer = window.setInterval(() => refresh().catch(() => {}), 4000);
+    return () => window.clearInterval(timer);
+  }, [refresh]);
+
+  async function send(command: Record<string, unknown>) {
+    if (!snapshot) return;
+    setBusy(true);
+    setMessage('');
+    try {
+      const response = await fetch(`/api/visits/${encodeURIComponent(encounterId)}/commands`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          encounterId, expectedRevision: snapshot.encounter.revision, actionId: crypto.randomUUID(),
+          actorRole: 'doctor', command: { ...command, actorRole: 'doctor' }
+        })
+      });
+      if (!response.ok) {
+        const detail = await response.json() as { error?: string };
+        if (response.status === 409) await refresh();
+        throw new Error(detail.error || 'Could not save');
+      }
+      await refresh();
+      setMessage('Saved to the shared synthetic record.');
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'Could not save.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function saveProposal() {
+    if (!proposal) return;
+    void send({
+      type: current ? 'correct' : 'propose',
+      factId: 'implant-size',
+      ...(current ? {} : { kind: 'implant_detail' }),
+      value: proposal.value,
+      source: { kind: 'staff_turn', id: crypto.randomUUID(), exactText: proposal.source }
+    });
+  }
+
+  return (
+    <section className="panel" aria-label="Doctor workbench">
+      <label htmlFor="doctorWords"><strong>Doctor&apos;s exact words</strong></label>
+      <p className="hint">Dictate with Wispr Flow or type. For this synthetic parser, say “We placed a 3 by 18 mm stent.” It does not infer missing details.</p>
+      <textarea id="doctorWords" value={words} onChange={event => setWords(event.target.value)} rows={4} placeholder="Dictate the implant detail" />
+      {proposal ? <p>Proposed size from these words: <strong>{proposal.value}</strong></p> : <p className="hint">No explicit, certain stent size found. Nothing will be added.</p>}
+      <button type="button" disabled={!proposal || !snapshot || busy} onClick={saveProposal}>Save proposed fact</button>
+      <div className="fact-box" aria-live="polite">
+        <h2>Current implant detail</h2>
+        {current ? <>
+          <p><strong>{current.value}</strong> · <span className={`status ${current.status}`}>{current.status === 'confirmed' ? 'Confirmed' : 'Proposed'}</span></p>
+          <p className="hint">Source: “{current.source.exactText || current.source.id}” · revision {current.revision}</p>
+          {current.status === 'proposed' && <button type="button" disabled={busy} onClick={() => void send({ type: 'confirm', factId: current.id })}>Confirm implant detail</button>}
+        </> : <p>No implant detail is on record yet.</p>}
+      </div>
+      {message && <p role="status">{message}</p>}
+    </section>
+  );
+}

@@ -3,3 +3,5 @@ node_modules/
 *.tsbuildinfo
 data/
 .npm-cache/
+test-results/
+playwright-report/

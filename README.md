@@ -1,5 +1,7 @@
 # Pakka — get the missing answer before the claim goes out
 
+> **New staged product build:** [`product/README.md`](product/README.md) documents the modular TypeScript successor. The root app below remains the working synthetic claims demo until the new core journey reaches parity. The [system design](docs/superpowers/specs/2026-11-28-pakka-system-design.md) credits the friend-supplied whole-hospital concept and maps its complete feature set.
+
 Pakka is a **synthetic, keyless Round 2 prototype** for the Scaler × Wispr Flow hackathon. It demonstrates one PM-JAY angioplasty claim preparation loop: a doctor dictates a note, the app detects missing clinical details, asks one question aloud, checks the confirmed answer against a small rulebook, requires a stent sticker file, and gates clinician sign-off before a printable claim record is available.
 
 This is a claim **preparation** tool. It does not submit claims, decide approval, verify uploaded document contents, or connect to the government portal. All displayed patient details are fictional.

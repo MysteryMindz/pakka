@@ -3,6 +3,8 @@ product/.next/
 product/.npm-cache/
 product/*.tsbuildinfo
 product/data/
+product/test-results/
+product/playwright-report/
 .npm-cache/
 .playwright-mcp/
 .env

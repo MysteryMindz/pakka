@@ -191,9 +191,11 @@ The exact command union is introduced by the task that first uses each command. 
 
 Each later plan must give exact files, interfaces, tests, and a browser path after its prerequisite stage works; creating speculative files for those stages now would make changes harder, not easier.
 
-## Self-review and execution state
+## Self-review and execution state (28 November 2026)
 
 - All friend-plan feature groups B1–B13 appear in the design traceability table and a later stage. Tasks 1–10 implement the source-linked core and claim/teach-back handoff only.
 - The current code remains runnable until Task 10. The five old tests passed before this plan was written.
 - No doctor, nurse, Mitra, hospital, or bilingual clinical reviewer has tested the new product. Their absence limits claims, not the ability to build a synthetic prototype.
-- No code, package install, Docker run, or Git commit is asserted by this document. Each task changes status only after its own verification.
+- A new pinned Next.js application and local Git baseline now exist. Tasks 1–5 have working implementation slices: a keyless main screen, synthetic OPD/IPD domain boundary, source-linked proposals/confirmation, SQLite persistence with revisions/idempotency, HTTP routes, and a shared case view. Task 6 has a narrow synthetic implant-size doctor flow, not the full care-plan instruction flow. Tasks 7–10 remain open.
+- Verification at this checkpoint: new product unit/service/HTTP tests **15/15**, old app tests **5/5**, new app TypeScript check and production build passed; one Playwright doctor proposal/confirmation browser journey passed before the final test-runner configuration change. The old Docker setup remains the default; new Docker and clean-clone verification have not run.
+- The checkboxes above remain the intended stepwise acceptance criteria; this progress note does not mark a whole task complete where its full browser or integration gate is still outstanding.

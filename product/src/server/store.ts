@@ -1,0 +1,168 @@
+import { randomUUID } from 'node:crypto';
+import { mkdirSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import type { Encounter, OutputKind } from '../domain/model';
+import { createEncounter } from '../domain/model';
+
+export type OutputStatus = 'not_created' | 'current' | 'stale';
+export interface OutputState { status: OutputStatus; sourceRevision: number | null; }
+export interface AuditEvent {
+  id: string;
+  type: string;
+  actorRole: string;
+  factId: string | null;
+  revision: number;
+  at: string;
+}
+export interface VisitSnapshot {
+  encounter: Encounter;
+  outputs: Record<OutputKind, OutputState>;
+  events: AuditEvent[];
+}
+
+const outputKinds: OutputKind[] = ['patient_playback', 'teachback', 'claim_pack'];
+
+export class RevisionConflict extends Error {
+  constructor(public readonly currentRevision: number) {
+    super(`Stale visit revision; current revision is ${currentRevision}`);
+    this.name = 'RevisionConflict';
+  }
+}
+
+export class VisitStore {
+  private readonly db: DatabaseSync;
+
+  constructor(path: string) {
+    if (path !== ':memory:') mkdirSync(dirname(resolve(path)), { recursive: true });
+    this.db = new DatabaseSync(path);
+    this.db.exec(`
+      PRAGMA foreign_keys = ON;
+      CREATE TABLE IF NOT EXISTS encounters (
+        id TEXT PRIMARY KEY,
+        revision INTEGER NOT NULL,
+        payload TEXT NOT NULL
+      );
+      CREATE TABLE IF NOT EXISTS outputs (
+        encounter_id TEXT NOT NULL,
+        kind TEXT NOT NULL,
+        status TEXT NOT NULL,
+        source_revision INTEGER,
+        PRIMARY KEY (encounter_id, kind),
+        FOREIGN KEY (encounter_id) REFERENCES encounters(id)
+      );
+      CREATE TABLE IF NOT EXISTS audit_events (
+        id TEXT PRIMARY KEY,
+        encounter_id TEXT NOT NULL,
+        type TEXT NOT NULL,
+        actor_role TEXT NOT NULL,
+        fact_id TEXT,
+        revision INTEGER NOT NULL,
+        at TEXT NOT NULL,
+        FOREIGN KEY (encounter_id) REFERENCES encounters(id)
+      );
+      CREATE TABLE IF NOT EXISTS actions (
+        action_id TEXT PRIMARY KEY,
+        encounter_id TEXT NOT NULL,
+        fingerprint TEXT NOT NULL,
+        result_json TEXT NOT NULL,
+        FOREIGN KEY (encounter_id) REFERENCES encounters(id)
+      );
+    `);
+  }
+
+  close(): void { this.db.close(); }
+
+  create(encounter: Encounter): void {
+    this.db.prepare('INSERT INTO encounters (id, revision, payload) VALUES (?, ?, ?)')
+      .run(encounter.id, encounter.revision, JSON.stringify(encounter));
+  }
+
+  resetSyntheticCase(id: string): VisitSnapshot {
+    if (!/^SYN-[A-Za-z0-9-]+$/.test(id)) throw new Error('Only synthetic cases may be reset');
+    const kind = this.get(id)?.encounter.kind ?? 'inpatient';
+    const fresh = createEncounter(id, kind);
+    this.db.exec('BEGIN IMMEDIATE');
+    try {
+      this.db.prepare('DELETE FROM actions WHERE encounter_id = ?').run(id);
+      this.db.prepare('DELETE FROM audit_events WHERE encounter_id = ?').run(id);
+      this.db.prepare('DELETE FROM outputs WHERE encounter_id = ?').run(id);
+      this.db.prepare('DELETE FROM encounters WHERE id = ?').run(id);
+      this.db.prepare('INSERT INTO encounters (id, revision, payload) VALUES (?, ?, ?)')
+        .run(id, 0, JSON.stringify(fresh));
+      this.db.exec('COMMIT');
+    } catch (error) {
+      this.db.exec('ROLLBACK');
+      throw error;
+    }
+    return this.get(id)!;
+  }
+
+  get(id: string): VisitSnapshot | null {
+    const row = this.db.prepare('SELECT payload FROM encounters WHERE id = ?').get(id) as { payload: string } | undefined;
+    if (!row) return null;
+    const outputRows = this.db.prepare('SELECT kind, status, source_revision FROM outputs WHERE encounter_id = ?').all(id) as
+      { kind: OutputKind; status: OutputStatus; source_revision: number | null }[];
+    const outputs = Object.fromEntries(outputKinds.map(kind => [kind, { status: 'not_created', sourceRevision: null }])) as VisitSnapshot['outputs'];
+    for (const item of outputRows) outputs[item.kind] = { status: item.status, sourceRevision: item.source_revision };
+    const events = this.db.prepare('SELECT id, type, actor_role, fact_id, revision, at FROM audit_events WHERE encounter_id = ? ORDER BY rowid').all(id) as
+      { id: string; type: string; actor_role: string; fact_id: string | null; revision: number; at: string }[];
+    return {
+      encounter: JSON.parse(row.payload) as Encounter,
+      outputs,
+      events: events.map(event => ({ id: event.id, type: event.type, actorRole: event.actor_role, factId: event.fact_id, revision: event.revision, at: event.at }))
+    };
+  }
+
+  run<T extends { encounter: Encounter; invalidated: OutputKind[]; published?: OutputKind[] }>(
+    id: string,
+    expectedRevision: number,
+    actionId: string,
+    fingerprint: string,
+    actorRole: string,
+    factId: string | null,
+    eventType: string,
+    update: (encounter: Encounter) => T
+  ): T & { eventId: string } {
+    this.db.exec('BEGIN IMMEDIATE');
+    try {
+      const prior = this.db.prepare('SELECT fingerprint, result_json FROM actions WHERE action_id = ?').get(actionId) as
+        { fingerprint: string; result_json: string } | undefined;
+      if (prior) {
+        if (prior.fingerprint !== fingerprint) throw new Error('Action ID reused with different input');
+        this.db.exec('COMMIT');
+        return JSON.parse(prior.result_json) as T & { eventId: string };
+      }
+
+      const snapshot = this.get(id);
+      if (!snapshot) throw new Error('Visit not found');
+      if (snapshot.encounter.revision !== expectedRevision) throw new RevisionConflict(snapshot.encounter.revision);
+      const transition = update(snapshot.encounter);
+      if (transition.encounter.revision !== expectedRevision + 1) throw new Error('Command must advance visit revision once');
+
+      this.db.prepare('UPDATE encounters SET revision = ?, payload = ? WHERE id = ?')
+        .run(transition.encounter.revision, JSON.stringify(transition.encounter), id);
+      for (const kind of transition.invalidated) {
+        this.db.prepare("UPDATE outputs SET status = 'stale' WHERE encounter_id = ? AND kind = ? AND status = 'current'")
+          .run(id, kind);
+      }
+      for (const kind of transition.published ?? []) {
+        this.db.prepare(`INSERT INTO outputs (encounter_id, kind, status, source_revision) VALUES (?, ?, 'current', ?)
+          ON CONFLICT(encounter_id, kind) DO UPDATE SET status = 'current', source_revision = excluded.source_revision`)
+          .run(id, kind, expectedRevision);
+      }
+      const eventId = randomUUID();
+      this.db.prepare('INSERT INTO audit_events (id, encounter_id, type, actor_role, fact_id, revision, at) VALUES (?, ?, ?, ?, ?, ?, ?)')
+        .run(eventId, id, eventType, actorRole, factId, transition.encounter.revision, new Date().toISOString());
+      const result = { ...transition, eventId };
+      this.db.prepare('INSERT INTO actions (action_id, encounter_id, fingerprint, result_json) VALUES (?, ?, ?, ?)')
+        .run(actionId, id, fingerprint, JSON.stringify(result));
+      this.db.exec('COMMIT');
+      return result;
+    } catch (error) {
+      this.db.exec('ROLLBACK');
+      throw error;
+    }
+  }
+
+}
