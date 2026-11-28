@@ -9,9 +9,9 @@ export default async function DoctorPage({ params }: { params: Promise<{ id: str
     <main className="shell">
       <div className="eyebrow">Synthetic case · Doctor view</div>
       <h1>Doctor review</h1>
-      <p className="lead">Speak the exact procedure detail, inspect the text, and confirm the proposed fact.</p>
+      <p className="lead">Speak the procedure detail or a synthetic care instruction, inspect the exact text and numbers, then confirm before any patient playback.</p>
       <DoctorWorkbench encounterId={id} />
-      <p className="note"><Link href={`/case/${id}`}>Shared case record</Link> · Wispr Flow can dictate into the focused box; it is a separate app, not an embedded API.</p>
+      <p className="note"><Link href={`/case/${id}`}>Shared case record</Link> · <Link href={`/patient/${id}`}>Patient playback</Link> · Wispr Flow can dictate into the focused box; it is a separate app, not an embedded API.</p>
     </main>
   );
 }

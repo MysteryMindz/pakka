@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { createEncounter } from '../../src/domain/model';
 import { commandResponse, getVisitResponse } from '../../src/server/http';
+import { playbackResponse } from '../../src/server/http';
+import { parseInstruction } from '../../src/domain/instructions';
 import { VisitService } from '../../src/server/visit-service';
 
 function withService(run: (service: VisitService) => Promise<void> | void) {
@@ -44,5 +46,19 @@ describe('visit HTTP boundary', () => {
     const stale = await commandResponse(service, 'SYN-IPD', post({ ...proposal, actionId: 'action-2' }));
     expect(stale.status).toBe(409);
     expect((await stale.json()).currentRevision).toBe(1);
+  }));
+
+  it('publishes only the doctor-confirmed current instruction', async () => withService(async service => {
+    const words = 'Take DemoMed 10 mg, one tablet three times a day for two days.';
+    service.execute({ encounterId: 'SYN-IPD', expectedRevision: 0, actionId: 'plan', actorRole: 'doctor',
+      command: { type: 'propose', factId: 'care-instruction', kind: 'clinical_instruction', value: JSON.stringify(parseInstruction(words)), source: { kind: 'staff_turn', id: 'turn', exactText: words }, actorRole: 'doctor' } });
+    const url = 'http://localhost/api/visits/SYN-IPD/playback';
+    const publish = (revision: number, role = 'doctor') => new Request(url, { method: 'POST', body: JSON.stringify({ expectedRevision: revision, actionId: `pub-${revision}-${role}`, actorRole: role }) });
+    expect((await playbackResponse(service, 'SYN-IPD', publish(1))).status).toBe(422);
+    service.execute({ encounterId: 'SYN-IPD', expectedRevision: 1, actionId: 'confirm-plan', actorRole: 'doctor',
+      command: { type: 'confirm', factId: 'care-instruction', actorRole: 'doctor' } });
+    expect((await playbackResponse(service, 'SYN-IPD', publish(2, 'patient'))).status).toBe(422);
+    expect((await playbackResponse(service, 'SYN-IPD', publish(2))).status).toBe(200);
+    expect(service.get('SYN-IPD')?.outputs.patient_playback.status).toBe('current');
   }));
 });

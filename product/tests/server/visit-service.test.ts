@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { basename, join, resolve, sep } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createEncounter } from '../../src/domain/model';
+import { parseInstruction } from '../../src/domain/instructions';
 import { RevisionConflict, VisitService } from '../../src/server/visit-service';
 
 const dirs: string[] = [];
@@ -61,25 +62,40 @@ describe('shared visit service', () => {
   it('marks an already published patient output stale after a doctor correction', () => {
     const service = new VisitService(testDatabase());
     service.create(createEncounter('SYN-IPD', 'inpatient'));
+    const words = 'Take DemoMed 10 mg, one tablet three times a day for two days.';
+    const instructionSource = { ...source, exactText: words };
     service.execute({
       encounterId: 'SYN-IPD', expectedRevision: 0, actionId: 'propose', actorRole: 'doctor',
-      command: { type: 'propose', factId: 'dose', kind: 'clinical_instruction', value: 'three times daily', source, actorRole: 'doctor' }
+      command: { type: 'propose', factId: 'care-instruction', kind: 'clinical_instruction', value: JSON.stringify(parseInstruction(words)), source: instructionSource, actorRole: 'doctor' }
     });
     service.execute({
       encounterId: 'SYN-IPD', expectedRevision: 1, actionId: 'confirm', actorRole: 'doctor',
-      command: { type: 'confirm', factId: 'dose', actorRole: 'doctor' }
+      command: { type: 'confirm', factId: 'care-instruction', actorRole: 'doctor' }
     });
     service.publishOutput('SYN-IPD', 'patient_playback', 2, 'publish', 'doctor');
     expect(service.get('SYN-IPD')?.outputs.patient_playback.status).toBe('current');
     service.execute({
       encounterId: 'SYN-IPD', expectedRevision: 3, actionId: 'correct', actorRole: 'doctor',
-      command: { type: 'correct', factId: 'dose', value: 'twice daily', source: { ...source, id: 'turn-2', exactText: 'Correction: twice daily.' }, actorRole: 'doctor' }
+      command: { type: 'correct', factId: 'care-instruction', value: 'twice daily', source: { ...source, id: 'turn-2', exactText: 'Correction: twice daily.' }, actorRole: 'doctor' }
     });
     expect(service.get('SYN-IPD')?.outputs.patient_playback.status).toBe('stale');
     expect(service.get('SYN-IPD')?.outputs.teachback.status).toBe('not_created');
     service.publishOutput('SYN-IPD', 'patient_playback', 2, 'publish', 'doctor');
     expect(service.get('SYN-IPD')?.outputs.patient_playback.status).toBe('stale');
     service.close();
+  });
+
+  it('refuses playback when a confirmed instruction lacks reviewed structured source', () => {
+    const service = new VisitService(testDatabase());
+    try {
+      service.create(createEncounter('SYN-IPD', 'inpatient'));
+      service.execute({ encounterId: 'SYN-IPD', expectedRevision: 0, actionId: 'p', actorRole: 'doctor',
+        command: { type: 'propose', factId: 'care-instruction', kind: 'clinical_instruction', value: 'three times daily', source, actorRole: 'doctor' } });
+      service.execute({ encounterId: 'SYN-IPD', expectedRevision: 1, actionId: 'c', actorRole: 'doctor',
+        command: { type: 'confirm', factId: 'care-instruction', actorRole: 'doctor' } });
+      expect(() => service.publishOutput('SYN-IPD', 'patient_playback', 2, 'pub', 'doctor')).toThrow(/structured/i);
+      expect(service.get('SYN-IPD')?.outputs.patient_playback.status).toBe('not_created');
+    } finally { service.close(); }
   });
 
   it('resets only synthetic encounter state and its audit trail', () => {

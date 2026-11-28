@@ -111,8 +111,8 @@ Each stage ends in a runnable release, tests, a browser journey, and updated doc
 | F2 Ask hospital | Friend B2 | 4 | Answer cites an edited hospital KB entry; unknown routes to help desk; **not built**. |
 | F3 Department/token/queue | Friend B3 | 3 | Staff-updated queue changes patient and public board; no real hospital feed yet; **not built**. |
 | F4 Voice guide | Friend B4 | 4 | Confirmed orders create directions; patient can advance steps; **not built**. |
-| F5 Doctor/patient bridge | Friend B5 | 2 | Original and translated turns, clinician review, discrepancy handoff; **not built**. |
-| F6 Care plan and memory | Friend B6 | 2/4 | Confirmed version is replayable; off-plan question is declined; **not built**. |
+| F5 Doctor/patient bridge | Friend B5 | 2 | **Partial:** confirmed English instruction playback and patient repeat-back discrepancy reach the doctor; live two-way translation and reviewed additional languages remain. |
+| F6 Care plan and memory | Friend B6 | 2/4 | **Partial:** one synthetic English instruction can be published and replayed; later questions and multi-step care memory remain. |
 | F7 Phone registration | Friend B7 | 5 | Same controller via labeled simulator, then real provider for the full product when authorized; **not built**. |
 | F8 Scheme helper | Friend B8 | 5 | Source-linked guidance; desk verifies actual eligibility; **not built**. |
 | F9 Red-flag warning | Friend B9 | 3/6 | Warning and human handoff only; no unvalidated “emergency triage” claim; **not built**. |

@@ -1,6 +1,6 @@
 # Pakka product build
 
-This directory is the staged Next.js/TypeScript successor to the existing keyless claims demo in the repository root. It currently has a keyless main screen, a synthetic inpatient case, a source-linked fact API, and an initial doctor review screen. All names and cases in later stages will be synthetic.
+This directory is the staged Next.js/TypeScript successor to the existing keyless claims demo in the repository root. It currently has a keyless main screen, a synthetic inpatient case, a source-linked fact API, doctor review, English patient playback, and a patient repeat-back path. All displayed names and cases are synthetic.
 
 ## Baseline before migration
 
@@ -10,6 +10,8 @@ On 28 November 2026, `npm test` in the repository root passed 5/5 existing tests
 
 Use Node.js 24.15 or newer. Install the pinned dependencies with `npm ci`, then run `npm run dev`. Use `npm run build`, `npm run typecheck`, `npm test`, and `npm run test:e2e` to verify the current slice. No API key is needed for the main screen. The browser test uses installed Chrome.
 
-Open `/case/SYN-IPD-001` for the shared record, or `/doctor/SYN-IPD-001` to propose and confirm a synthetic implant-size fact. The doctor box accepts text from Wispr Flow when installed, but Wispr was not exercised by the automated test. The narrow phrase extractor proposes only explicit stent sizes; it does not validate real clinical text.
+Open `/case/SYN-IPD-001` for the shared record, `/doctor/SYN-IPD-001` to propose and confirm a synthetic implant-size fact or fictional medicine instruction, and `/patient/SYN-IPD-001` to hear a published instruction and repeat it back. The doctor box accepts text from Wispr Flow when installed, but Wispr was not exercised by the automated tests. Browser speech playback and recognition are capability checked. The browser test simulated recognition; it did not test real microphone accuracy, audible output, translation, or clinical safety. The phrase extractors accept only narrow English demo grammar and do not validate real clinical text.
+
+The patient repeat-back comparison flags missing or different medicine details for clinician review. Repeating the expected words does not establish that a person understood them. An instruction correction makes prior playback and repeat-back stale. The shared claim desk, real document review, and export remain to be built in this app; the older root demo still covers a smaller one-browser claim loop.
 
 The implementation design is [here](../docs/superpowers/specs/2026-11-28-pakka-system-design.md), and the core task plan is [here](../docs/superpowers/plans/2026-11-28-pakka-core.md).

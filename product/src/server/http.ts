@@ -81,3 +81,27 @@ export async function commandResponse(service: VisitService, id: string, request
     return Response.json({ error: error instanceof Error ? error.message : 'Command failed' }, { status: 422 });
   }
 }
+
+export async function playbackResponse(service: VisitService, id: string, request: Request): Promise<Response> {
+  let revision: number;
+  let actionId: string;
+  try {
+    const text = await request.text();
+    if (text.length > 1000) throw new Error('Playback request too large');
+    const body: unknown = JSON.parse(text);
+    if (!isObject(body) || !Number.isSafeInteger(body.expectedRevision) || Number(body.expectedRevision) < 0 || !isShortString(body.actionId, 100) || body.actorRole !== 'doctor') {
+      throw new Error('Doctor review is required to publish playback');
+    }
+    revision = body.expectedRevision as number;
+    actionId = body.actionId;
+  } catch (error) {
+    return Response.json({ error: error instanceof Error ? error.message : 'Invalid playback request' }, { status: 422 });
+  }
+  try {
+    return Response.json(service.publishOutput(id, 'patient_playback', revision, actionId, 'doctor'), { headers: { 'Cache-Control': 'no-store' } });
+  } catch (error) {
+    if (error instanceof RevisionConflict) return Response.json({ error: 'Visit changed; refresh and review', currentRevision: error.currentRevision }, { status: 409 });
+    if (error instanceof Error && error.message === 'Visit not found') return Response.json({ error: 'Visit not found' }, { status: 404 });
+    return Response.json({ error: error instanceof Error ? error.message : 'Playback not published' }, { status: 422 });
+  }
+}

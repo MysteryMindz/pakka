@@ -1,6 +1,7 @@
 import { resolve } from 'node:path';
 import { applyFactCommand, type ActorRole, type FactCommand } from '../domain/commands';
 import { currentFact } from '../domain/commands';
+import { readInstruction } from '../domain/instructions';
 import type { Encounter, OutputKind } from '../domain/model';
 import { RevisionConflict, VisitStore, type VisitSnapshot } from './store';
 
@@ -54,9 +55,12 @@ export class VisitService {
       JSON.stringify({ id, kind, expectedRevision, actionId, actorRole }),
       actorRole, null, 'output.published',
       encounter => {
-        if (actorRole !== 'doctor' || !encounter.facts.some(fact => fact.kind === 'clinical_instruction' && currentFact(encounter, fact.id)?.status === 'confirmed')) {
+        const fact = currentFact(encounter, 'care-instruction');
+        if (actorRole !== 'doctor' || !fact || fact.kind !== 'clinical_instruction' || fact.status !== 'confirmed')
           throw new Error('A doctor-confirmed clinical instruction is required');
-        }
+        const instruction = readInstruction(fact.value);
+        if (!instruction || instruction.exactText !== fact.source.exactText)
+          throw new Error('A structured instruction with its exact source is required');
         return { encounter: { ...encounter, revision: encounter.revision + 1 }, invalidated: [], published: [kind] };
       }
     );

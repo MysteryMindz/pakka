@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { DEMO_ID, demoService } from '@/server/demo';
 import ResetDemoButton from './reset-button';
+import { formatInstruction, readInstruction } from '@/domain/instructions';
 
 export const dynamic = 'force-dynamic';
 
@@ -18,11 +19,11 @@ export default async function CasePage({ params }: { params: Promise<{ id: strin
       <section className="panel" aria-labelledby="facts-heading">
         <h2 id="facts-heading">Facts received</h2>
         {snapshot.encounter.facts.length ? (
-          <ul>{snapshot.encounter.facts.map((fact, index) => <li key={`${fact.id}-${fact.revision}-${index}`}>{fact.kind}: {fact.value} · {fact.status} · source {fact.source.id}</li>)}</ul>
+          <ul>{snapshot.encounter.facts.map((fact, index) => <li key={`${fact.id}-${fact.revision}-${index}`}>{fact.kind}: {fact.kind === 'clinical_instruction' && readInstruction(fact.value) ? formatInstruction(readInstruction(fact.value)!) : fact.value} · {fact.status} · source {fact.source.id}</li>)}</ul>
         ) : <p>No voice or staff facts have been added yet.</p>}
       </section>
       <ResetDemoButton />
-      <p className="note"><Link href={`/doctor/${id}`}>Doctor review</Link> · <Link href="/">Back to overview</Link> · This is synthetic data. No government claim is being submitted.</p>
+      <p className="note"><Link href={`/doctor/${id}`}>Doctor review</Link> · <Link href={`/patient/${id}`}>Patient playback</Link> · <Link href="/">Back to overview</Link> · This is synthetic data. No government claim is being submitted.</p>
     </main>
   );
 }
