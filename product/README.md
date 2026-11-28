@@ -1,10 +1,10 @@
 # Pakka product build
 
-This directory is the staged Next.js/TypeScript successor to the existing keyless claims demo in the repository root. It currently has a keyless main screen, a synthetic inpatient case, a source-linked fact API, doctor review, English patient playback, and a patient repeat-back path. All displayed names and cases are synthetic.
+This directory is the staged Next.js/TypeScript product. It is the default app in the root Docker Compose setup. It has a keyless main screen, a synthetic inpatient case, a source-linked fact API, doctor review, English patient playback, patient repeat-back, Mitra document review, and a versioned claim-pack PDF. All displayed names and cases are synthetic.
 
 ## Baseline before migration
 
-On 28 November 2026, `npm test` in the repository root passed 5/5 existing tests. The root app and its Docker Compose setup remain untouched until the new end-to-end core path is verified.
+On 28 November 2026, `npm test` in the repository root passed 5/5 existing tests. The original app remains runnable through the Compose `legacy` profile on port 3002. The default Compose service now points to this product, but the container itself could not be tested in the current environment because Docker is unavailable.
 
 ## Local development
 
@@ -18,4 +18,4 @@ The Ayushman desk at `/desk/SYN-IPD-001` compares a doctor-confirmed stent size 
 
 After both checks are ready, the demo doctor can type a name and registration number to acknowledge the current record version. The Mitra can then download a one-page PDF with the source words, checklist version, file hash, review details, and synthetic status. Any relevant edit makes the acknowledgment stale and blocks a new export. Previously downloaded PDFs cannot be revoked; each states its generation revision. The current PDF font supports English/Roman-script content only and refuses unsupported scripts instead of losing exact source words. The footer describes automated checks and a synthetic acknowledgment; no AI model or authenticated clinical verification is active yet.
 
-The implementation design is [here](../docs/superpowers/specs/2026-11-28-pakka-system-design.md), and the core task plan is [here](../docs/superpowers/plans/2026-11-28-pakka-core.md).
+The [core runbook](docs/core-runbook.md) provides the complete synthetic demo steps and reset command. The implementation design is [here](../docs/superpowers/specs/2026-11-28-pakka-system-design.md), and the core task plan is [here](../docs/superpowers/plans/2026-11-28-pakka-core.md).

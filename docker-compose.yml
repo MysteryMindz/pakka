@@ -1,7 +1,20 @@
 services:
   pakka:
-    build: .
+    build:
+      context: .
+      dockerfile: Dockerfile
     ports:
       - "3000:3000"
-    environment:
-      - PORT=3000
+    volumes:
+      - pakka_data:/app/data
+
+  legacy:
+    profiles: [legacy]
+    build:
+      context: .
+      dockerfile: Dockerfile.legacy
+    ports:
+      - "3002:3000"
+
+volumes:
+  pakka_data:

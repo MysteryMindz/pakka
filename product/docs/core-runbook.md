@@ -1,0 +1,31 @@
+# Pakka core runbook
+
+## Start
+
+From the repository root, run `docker compose up --build`, then open `http://localhost:3000`. The default service builds the TypeScript product in `product/`. No `.env` or API key is required. The SQLite database persists in the `pakka_data` Docker volume.
+
+For local development with Node.js 24.15+, run `npm ci` and `npm run dev` from `product/`. The local database is `product/data/pakka.db`. Do not use real patient data.
+
+## Rehearse one synthetic case
+
+1. Open `/case/SYN-IPD-001` and select **Reset synthetic case**. This resets only the fictional case.
+2. In the doctor view, enter the exact instruction `Take DemoMed 10 mg, one tablet three times a day for two days.` Confirm its parsed details and publish it.
+3. In the patient view, play the published English instruction or read its transcript. Repeat back `DemoMed 10 mg, one tablet twice a day for two days.` The doctor view should flag the frequency difference. Speech input can use Wispr Flow in a focused field when installed, supported browser recognition, or the typed fallback.
+4. In the doctor view, enter `We placed a 3 by 18 mm stent.` and confirm the size.
+5. At the desk, upload a **synthetic** PNG, JPEG, or PDF label. Review it with `3 by 28 mm`; the disagreement blocks readiness. The app cannot read or authenticate the label itself.
+6. Back in the doctor view, enter `Correction: We placed a 3 by 28 mm stent.` Confirm it, then type a fictional name and registration number to acknowledge the prepared record.
+7. At the desk, download the PDF. It must state the source words, versioned checks, file hash, and synthetic status. Edit the doctor size again; the old acknowledgment becomes stale and a new export is blocked. A previously downloaded PDF cannot be revoked.
+
+The single Playwright test `tests/browser/core-journey.spec.ts` exercises this cross-role path with synthetic text input. It does not verify real audio, Wispr performance, translation, or clinical accuracy.
+
+## Reset and verify
+
+Run `node scripts/reset-demo.mjs` from `product/` to reset a local server. Pass a local origin such as `http://127.0.0.1:3001` as an optional argument. The app also has a reset button.
+
+From `product/`, run `npm test`, `npm run typecheck`, `npm run build`, and `npm run test:e2e`. From the repository root, `npm test` checks the preserved legacy demo. The Docker service can be checked with `docker compose up --build`, a fresh visit to `/`, and `docker compose down` / `up` to confirm the case persists in the volume.
+
+## Limits and fallback
+
+The checklist is illustrative and does not represent an official state-specific PM-JAY rule. No authenticated roles, AI model, government portal, phone, or hospital integration is active. The app must be used with fictional records only. The PDF currently supports Roman-script text; unsupported scripts return an explicit error.
+
+The previous single-page claims demo remains runnable with `docker compose --profile legacy up --build legacy` on port 3002, or with `npm start` at the repository root.
