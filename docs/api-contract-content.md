@@ -60,6 +60,11 @@ Common rules from the other contracts apply (JSON, `Cache-Control: no-store`, `{
 [{ "id": "opd-14", "name": { … "Room 14" … }, "floor": "Ground floor", "directions": { … "Turn left after registration; third door" … } }]
 ```
 `id`: `[a-z0-9-]{2,40}`, unique, never changes once published (departments refer to it). `floor`: plain text.
+`services` (optional, added for the hospital guide): which of `lab`, `xray`, `scan`, `ecg`, `pharmacy` this room holds;
+see `docs/api-contract-guide.md` G1.
+
+Short keywords and question phrases (under 4 characters, such as "ear", "eye" or Tamil "பல்") match only whole words;
+longer ones also match with endings ("rash" finds "rashes").
 
 ### Kind `departments` (list)
 ```json
