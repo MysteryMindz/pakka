@@ -1,3 +1,5 @@
+import demoContent from '../../seed/content/demo.json';
+import { localized, routeDepartment, type ContentData } from './content';
 import { packFor } from './language-packs';
 import { findDangerPhrase } from './language';
 import { durationUnits, sexValues, type DurationUnit, type LanguageCode, type LanguagePack } from './languages';
@@ -208,12 +210,15 @@ export function registrationSpokenReadback(draft: RegistrationDraft, pack: Langu
 // ---- Department -------------------------------------------------------------------------------
 
 export interface Department { code: string; name: string; room: string; reviewNeeded: boolean; }
+
+/**
+ * Routing against the shipped demo content only (kept for older callers and tests). Live registration routes
+ * with the hospital's published content in src/server/registration-service.ts.
+ */
 export function departmentFor(problem: string, age: number): Department {
-  if (age < 12) return { code: 'PD', name: 'Paediatrics', room: 'Demo Room 12', reviewNeeded: true };
-  if (/\b(fever|cough|body pain|weakness|sugar|blood pressure|\bbp\b)/i.test(problem))
-    return { code: 'GM', name: 'General Medicine', room: 'Demo Room 14', reviewNeeded: true };
-  if (/\b(rash|itching|skin)/i.test(problem)) return { code: 'DE', name: 'Dermatology', room: 'Demo Room 18', reviewNeeded: true };
-  if (/\b(eye|vision)/i.test(problem)) return { code: 'OP', name: 'Ophthalmology', room: 'Demo Room 20', reviewNeeded: true };
-  if (/\b(tooth|teeth|dental)/i.test(problem)) return { code: 'DN', name: 'Dental', room: 'Demo Room 21', reviewNeeded: true };
-  return { code: 'GD', name: 'Registration desk review', room: 'Demo Counter 1', reviewNeeded: true };
+  const departments = (demoContent as unknown as ContentData).departments;
+  const rooms = (demoContent as unknown as ContentData).rooms;
+  const routed = routeDepartment(departments, problem, age, 'en');
+  const room = rooms.find(item => item.id === routed.roomId);
+  return { code: routed.code, name: localized(routed.name, 'en').text, room: room ? localized(room.name, 'en').text : routed.roomId, reviewNeeded: true };
 }

@@ -20,6 +20,9 @@ const VISIT_TABLES: { table: string; column: string }[] = [
   { table: 'audit_events', column: 'encounter_id' },
   { table: 'outputs', column: 'encounter_id' },
   { table: 'bridge_turns', column: 'encounter_id' },
+  { table: 'guide_progress', column: 'encounter_id' },
+  { table: 'vitals_records', column: 'encounter_id' },
+  { table: 'safety_alerts', column: 'encounter_id' },
   { table: 'registrations', column: 'encounter_id' },
   { table: 'patient_visits', column: 'visit_id' },
   { table: 'encounters', column: 'id' },
@@ -71,7 +74,9 @@ export class Erasure {
         ? (this.db.prepare('SELECT user_id FROM patient_visits WHERE visit_id = ?').get(visitId) as { user_id: string } | undefined)?.user_id
         : undefined;
       for (const { table, column } of VISIT_TABLES) {
-        if (present.has(table)) removedRows += Number(this.db.prepare(`DELETE FROM ${table} WHERE ${column} = ?`).run(visitId).changes);
+        if (!present.has(table)) continue;
+        const columns = this.db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[];
+        if (columns.some(item => item.name === column)) removedRows += Number(this.db.prepare(`DELETE FROM ${table} WHERE ${column} = ?`).run(visitId).changes);
       }
       // A patient account with no visits left holds nothing anyone needs: remove it and its sessions.
       if (owner && present.has('staff_users')) {

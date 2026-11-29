@@ -158,7 +158,8 @@ logged: who, role, visit, action, time, allowed or denied. Failed logins are log
 audit is append-only: no endpoint edits or deletes it, admins included. It never contains patient text, secrets or
 passwords.
 - `GET /api/admin/audit?visitId=&userId=&from=&to=&cursor=` (admin) →
-  `{ "events": [ { "at", "userId", "userName", "role", "visitId", "action", "result": "allowed" | "denied" } ], "next": "<cursor or null>" }`
+  `{ "events": [ { "at", "userId", "userName", "role", "visitId", "action", "result": "allowed" | "denied", "detail": "<short JSON text or null>" } ], "next": "<cursor or null>" }`
+  (`detail` added 2026-11-29 for hospital content events, see api-contract-content.md C9; never patient data.)
 
 ---
 

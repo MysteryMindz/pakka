@@ -45,6 +45,8 @@ export interface AuditEvent {
   visitId: string | null;
   action: string;
   result: 'allowed' | 'denied';
+  /** Short non-patient facts about the action (for example the content kind and version); never patient data. */
+  detail: string | null;
 }
 
 export const SESSION_ABSOLUTE_MS = 8 * 60 * 60 * 1000;
@@ -194,6 +196,13 @@ export class AuthStore {
       );
     `);
     this.allowPatientRole();
+    this.addAuditDetail();
+  }
+
+  /** Adds the audit detail column to older databases (adding a column is not an update, so the triggers allow it). */
+  private addAuditDetail(): void {
+    const columns = this.db.prepare('PRAGMA table_info(access_audit)').all() as { name: string }[];
+    if (!columns.some(column => column.name === 'detail')) this.db.exec('ALTER TABLE access_audit ADD COLUMN detail TEXT');
   }
 
   /** Databases created before patient accounts existed have a role check without 'patient'. */
@@ -487,11 +496,11 @@ export class AuthStore {
 
   // ---- Audit (append-only; the database refuses updates and deletes) ----
 
-  audit(event: { user: { id: string; name: string; role: string } | null; visitId: string | null; action: string; result: 'allowed' | 'denied' }): void {
-    this.db.prepare('INSERT INTO access_audit (at, user_id, user_name, role, visit_id, action, result) VALUES (?, ?, ?, ?, ?, ?, ?)')
+  audit(event: { user: { id: string; name: string; role: string } | null; visitId: string | null; action: string; result: 'allowed' | 'denied'; detail?: string | null }): void {
+    this.db.prepare('INSERT INTO access_audit (at, user_id, user_name, role, visit_id, action, result, detail) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
       // A patient's name is patient data: the audit keeps only their account id and role.
       .run(new Date().toISOString(), event.user?.id ?? null, event.user && event.user.role !== 'patient' ? event.user.name : null, event.user?.role ?? null,
-        event.visitId, event.action.slice(0, 80), event.result);
+        event.visitId, event.action.slice(0, 80), event.result, event.detail ? event.detail.slice(0, 300) : null);
   }
 
   queryAudit(filter: { visitId?: string; userId?: string; from?: string; to?: string; cursor?: number; limit?: number }): { events: AuditEvent[]; next: string | null } {
@@ -505,11 +514,11 @@ export class AuthStore {
     if (filter.cursor) { clauses.push('id < ?'); values.push(filter.cursor); }
     const where = clauses.length ? `WHERE ${clauses.join(' AND ')}` : '';
     const rows = this.db.prepare(`SELECT * FROM access_audit ${where} ORDER BY id DESC LIMIT ?`).all(...values, limit + 1) as
-      { id: number; at: string; user_id: string | null; user_name: string | null; role: string | null; visit_id: string | null; action: string; result: 'allowed' | 'denied' }[];
+      { id: number; at: string; user_id: string | null; user_name: string | null; role: string | null; visit_id: string | null; action: string; result: 'allowed' | 'denied'; detail: string | null }[];
     const page = rows.slice(0, limit);
     return {
       events: page.map(row => ({ id: row.id, at: row.at, userId: row.user_id, userName: row.user_name, role: row.role,
-        visitId: row.visit_id, action: row.action, result: row.result })),
+        visitId: row.visit_id, action: row.action, result: row.result, detail: row.detail ?? null })),
       next: rows.length > limit ? String(page[page.length - 1].id) : null,
     };
   }
