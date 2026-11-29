@@ -1,7 +1,8 @@
-import { RevisionConflict, type VisitService } from './visit-service';
+import { isNamedError } from './errors';
+import type { RevisionConflict, VisitService } from './visit-service';
 
 function failure(error: unknown): Response {
-  if (error instanceof RevisionConflict) return Response.json({ error: 'Visit changed; refresh and review', currentRevision: error.currentRevision }, { status: 409 });
+  if (isNamedError<RevisionConflict>(error, 'RevisionConflict')) return Response.json({ error: 'Visit changed; refresh and review', currentRevision: error.currentRevision }, { status: 409 });
   if (error instanceof Error && /^(Visit|Attachment) not found$/.test(error.message)) return Response.json({ error: error.message }, { status: 404 });
   return Response.json({ error: error instanceof Error ? error.message : 'Attachment action failed' }, { status: 422 });
 }

@@ -1,9 +1,10 @@
-import { checkConsent, ConsentRequired } from '@/domain/consent';
+import { checkConsent } from '@/domain/consent';
+import { isNamedError } from '@/server/errors';
 import { parseAssistance } from '@/domain/intake';
 import { authStore, signInPatient, tokenFrom } from '@/server/auth';
 import { dataMode } from '@/server/config';
 import { registrationService } from '@/server/registration-demo';
-import { SessionNotFound, type RegistrationReceipt } from '@/server/registration-service';
+import type { RegistrationReceipt } from '@/server/registration-service';
 import { registrationFields, type RegistrationField } from '@/domain/registration';
 
 export const runtime = 'nodejs';
@@ -66,8 +67,8 @@ export async function POST(request: Request): Promise<Response> {
     }
     return withPatientAccount(request, receipt, body.signIn === true);
   } catch (error) {
-    if (error instanceof ConsentRequired) return Response.json({ error: error.message, reason: 'consent_required' }, { status: 422, headers });
-    if (error instanceof SessionNotFound) return Response.json({ error: error.message }, { status: 404, headers });
+    if (isNamedError(error, 'ConsentRequired')) return Response.json({ error: error.message, reason: 'consent_required' }, { status: 422, headers });
+    if (isNamedError(error, 'SessionNotFound')) return Response.json({ error: error.message }, { status: 404, headers });
     return Response.json({ error: error instanceof Error ? error.message : 'Invalid registration' }, { status: 422, headers });
   }
 }

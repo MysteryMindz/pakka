@@ -2,11 +2,11 @@
 // same-origin. A real telephony provider would call these through its own signed webhook adapter.
 import { authStore, sameOrigin } from './auth';
 import { dataMode } from './config';
-import { PhoneRefusal, PhoneService } from './phone-service';
+import { isNamedError } from './errors';
+import { PhoneService, type PhoneRefusal } from './phone-service';
 import { registrationTurns } from './providers';
 import { registrationService } from './registration-demo';
-import { SessionConflict, SessionNotFound } from './registration-service';
-import { RegistrationRateLimited } from './registration-turns';
+import type { RegistrationRateLimited } from './registration-turns';
 
 const noStore = { 'Cache-Control': 'no-store' };
 
@@ -33,12 +33,12 @@ async function jsonBody(request: Request): Promise<Record<string, unknown> | nul
 }
 
 function failure(caught: unknown): Response {
-  if (caught instanceof PhoneRefusal) return error(caught.status, caught.message, { reason: caught.reason });
-  if (caught instanceof RegistrationRateLimited) {
+  if (isNamedError<PhoneRefusal>(caught, 'PhoneRefusal')) return error(caught.status, caught.message, { reason: caught.reason });
+  if (isNamedError<RegistrationRateLimited>(caught, 'RegistrationRateLimited')) {
     return error(429, caught.message, { retryAfterSeconds: caught.retryAfterSeconds }, { 'Retry-After': String(caught.retryAfterSeconds) });
   }
-  if (caught instanceof SessionNotFound) return error(404, caught.message);
-  if (caught instanceof SessionConflict) return error(409, caught.message);
+  if (isNamedError(caught, 'SessionNotFound')) return error(404, caught.message);
+  if (isNamedError(caught, 'SessionConflict')) return error(409, caught.message);
   return error(422, caught instanceof Error ? caught.message : 'Call step failed.');
 }
 
