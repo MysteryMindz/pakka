@@ -169,7 +169,7 @@ test('hospital voice questions show only source-bounded demo answers', async ({ 
   await page.getByLabel('Ask in your own words').fill('Where is the pharmacy?');
   await page.getByRole('button', { name: 'Get answer' }).click();
   await expect(page.getByText(/Demo Counter 3 on the ground floor/)).toBeVisible();
-  await expect(page.getByText(/Source: pharmacy · version d+/)).toBeVisible();
+  await expect(page.getByText(/Source: pharmacy · version \d+/)).toBeVisible();
   await page.getByLabel('Ask in your own words').fill('Can I take extra tablets?');
   await page.getByRole('button', { name: 'Get answer' }).click();
   await expect(page.getByText(/I do not have that information/)).toBeVisible();
