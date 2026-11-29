@@ -14,7 +14,7 @@ export interface SessionUser {
   visits?: { encounterId: string; token: string; day: string }[];
 }
 export interface StaffAccount { id: string; username: string; name: string; role: StaffRole; disabled: boolean; lastLoginAt: string | null; }
-export interface AuditEvent { at: string; userId: string | null; userName: string | null; role: string; visitId: string | null; action: string; result: 'allowed' | 'denied'; }
+export interface AuditEvent { at: string; userId: string | null; userName: string | null; role: string; visitId: string | null; action: string; result: 'allowed' | 'denied'; detail?: string | null; }
 export interface ConsentText {
   version: string;
   language: LanguageCode;

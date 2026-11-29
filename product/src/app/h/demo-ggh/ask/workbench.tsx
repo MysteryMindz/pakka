@@ -63,7 +63,7 @@ export default function AskHospital() {
       {answer && <div className="fact-box" aria-live="polite">
         <h3>{answer.kind === 'answered' ? t('askFromHospital') : t('askPerson')}</h3>
         <p className="care-text"><Shown value={answer.answer} /></p>
-        {answer.kind === 'answered' && answer.directions && <p><strong>{t('askDirections')}:</strong> <Shown value={answer.directions} /></p>}
+        {answer.kind === 'answered' && answer.directions && <p><strong>{t('askDirections')}:</strong> <Shown value={answer.directions.name} /> · {answer.directions.floor}<br /><Shown value={answer.directions.directions} /></p>}
         {answer.kind === 'answered' && <p className="hint">Source: {answer.answerId} · version {answer.version}{answer.fictional ? ' · fictional sample content' : ''}</p>}
         <button type="button" className="secondary-button" onClick={() => say(answer.answer)}>🔊 {pack.ui.hearAgain}</button>
       </div>}

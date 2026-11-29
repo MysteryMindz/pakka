@@ -12,7 +12,13 @@ export type LocalText = Record<LanguageCode, TextEntry | null>;
 export interface HospitalData {
   name: LocalText; address: LocalText; helpDesk: LocalText; emergencyEntrance: LocalText; openingHours: LocalText; phone?: string | null;
 }
-export interface RoomData { id: string; name: LocalText; floor: string; directions: LocalText; }
+/** Services a room holds, used by the hospital guide; each service is on at most one room. */
+export type RoomService = 'lab' | 'xray' | 'scan' | 'ecg' | 'pharmacy';
+export const roomServices: { value: RoomService; label: string }[] = [
+  { value: 'lab', label: 'Lab tests' }, { value: 'xray', label: 'X-ray' }, { value: 'scan', label: 'Scan (ultrasound, CT, MRI)' },
+  { value: 'ecg', label: 'ECG' }, { value: 'pharmacy', label: 'Pharmacy' },
+];
+export interface RoomData { id: string; name: LocalText; floor: string; directions: LocalText; services?: RoomService[]; }
 export interface DepartmentData {
   code: string; name: LocalText; roomId: string; avgMinutesPerPatient: number; doctorsOnDuty: number;
   keywords: Record<LanguageCode, string[]>; ageRule: { maxAge?: number; minAge?: number } | null; fallback: boolean;
@@ -82,7 +88,8 @@ export function withText(value: LocalText, language: LanguageCode, text: string)
 /** Public text resolved for one language (contract C6): `draft` when it is an unreviewed translation. */
 export interface ShownText { text: string; language: LanguageCode; draft: boolean; }
 export type AskResult =
-  | { kind: 'answered'; answer: ShownText; answerId: string; version: number; directions: ShownText | null; fictional?: boolean }
+  | { kind: 'answered'; answer: ShownText; answerId: string; version: number; fictional?: boolean;
+      directions: { roomId: string; name: ShownText; floor: string; directions: ShownText } | null }
   | { kind: 'unknown'; answer: ShownText; fictional?: boolean };
 
 /** Kiosk Ask (public): answers only from the hospital's published content. */

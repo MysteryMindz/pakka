@@ -46,7 +46,7 @@ export function LocalTextField({ label, value, languages, onChange, path, errors
       : <input id={id} type="text" value={entry?.text ?? ''} lang={languages.find(l => l.code === active)?.bcp47}
           onChange={event => onChange(withText(value, active, event.target.value))} placeholder={active === 'en' ? 'Required' : 'Optional: patients see English if empty'} />}
     {entry && <div className="review-row">
-      <label><input type="checkbox" checked={entry.status === 'reviewed'}
+      <label title="A new or changed text is saved as a draft first; mark it reviewed in a later save."><input type="checkbox" checked={entry.status === 'reviewed'}
         onChange={event => onChange({ ...value, [active]: { ...entry, status: event.target.checked ? 'reviewed' : 'draft', reviewedBy: event.target.checked ? entry.reviewedBy : null } })} />
         {' '}Reviewed by a fluent reader</label>
       {entry.status === 'reviewed' && <label>Reviewed by <input type="text" maxLength={80} value={entry.reviewedBy ?? ''}

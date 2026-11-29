@@ -4,6 +4,7 @@
 // in the patient's own language. Shows nothing old: a stale or unpublished plan shows a waiting message.
 import { useCallback, useEffect, useState } from 'react';
 import BridgePanel from '@/components/care/BridgePanel';
+import PatientGuide from '@/components/care/PatientGuide';
 import PatientQuestions from '@/components/care/PatientQuestions';
 import LanguagePicker from '@/components/LanguagePicker';
 import MicButton from '@/components/MicButton';
@@ -139,6 +140,8 @@ export default function PatientCarePlan({ visitId }: { visitId: string }) {
       </div>}
     {message && <p role="status" className="notice">{message}</p>}
   </section>
+  <PatientGuide visitId={visitId} language={info} ui={pack.ui} draftLabel={pack.ui.draftBadge} typeHere={pack.ui.typeHere} infoFor={infoFor}
+    micLabels={{ speak: pack.ui.speak, stop: pack.ui.stop, listening: pack.ui.listening, micUnavailable: pack.ui.micUnavailable, notHeard: pack.ui.notHeard }} />
   <PatientQuestions visitId={visitId} language={info} playbackLanguage={playbackInfo}
     playbackRevision={playback?.status === 'current' ? playback.sourceRevision : null} ui={pack.ui} typeHere={pack.ui.typeHere}
     micLabels={{ speak: pack.ui.speak, stop: pack.ui.stop, listening: pack.ui.listening, micUnavailable: pack.ui.micUnavailable, notHeard: pack.ui.notHeard }} />

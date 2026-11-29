@@ -253,3 +253,24 @@ select { display: block; margin: 10px 0 18px; padding: 12px; border: 1px solid #
 .preview-list dt { color: #315d52; font-size: .8rem; font-weight: 700; text-transform: uppercase; }
 .preview-list dd { margin: 0 0 8px; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+.services-pick { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 10px 0 0; padding: 10px 12px; border: 1px solid #d0d9d4; border-radius: 10px; }
+.services-pick legend { padding: 0 6px; font-weight: 700; }
+.audit-detail { font-size: .8rem; word-break: break-all; }
+/* Patient guide and token */
+.guide-steps { display: grid; gap: 12px; margin: 12px 0 0; padding: 0; list-style: none; }
+.panel .guide-steps li { margin: 0; }
+.guide-step { padding: 14px 16px; border: 1px solid #c4d2c9; border-left: 6px solid #c4d2c9; border-radius: 12px; background: #fff; }
+.guide-step.current { border-left-color: #144f40; background: #f1f8f3; }
+.guide-step.done { opacity: .7; }
+.guide-step-head { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.guide-number { display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: #144f40; color: #fff; font-weight: 800; }
+.guide-step.done .guide-number { background: #168654; }
+.guide-instruction { flex: 1; margin: 0; font-size: 1.15rem; font-weight: 700; }
+.guide-tests, .guide-room { margin: 8px 0 0 44px; }
+.guide-talk { display: grid; gap: 6px; margin-top: 14px; }
+.guide-talk input { margin: 0; }
+.guide-reply { padding: 12px 14px; border-radius: 10px; background: #e3eef6; color: #1d4e6e; font-weight: 700; }
+.guide-finished { padding: 14px; border-radius: 10px; background: #d7efe1; color: #0c5d3c; font-weight: 700; }
+.emergency-message.emergency { padding: 14px; border: 3px solid #9d2727; border-radius: 10px; background: #fff0ee; color: #772020; }
+.estimate { padding: 12px 14px; border-radius: 10px; background: #f1f8f3; }
