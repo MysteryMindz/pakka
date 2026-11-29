@@ -6,6 +6,7 @@ import { readInstruction } from '../domain/instructions';
 import { answerCareQuestion } from '../domain/care-questions';
 import { canonicalImplantSize, demoAngioplastyRule, evaluateClaim } from '../domain/claims';
 import { buildClaimPackPdf } from './exports';
+import { defaultDatabasePath } from './auth-store';
 import { currentCarePlan, isCareKind, planBlockers } from '../domain/care-plan';
 import { carePlanView, structureView, type StructureView } from '../domain/care-plan-view';
 import type { LanguageCode } from '../domain/languages';
@@ -56,7 +57,7 @@ function checkedFile(name: string, mime: string, bytes: Uint8Array): void {
 export class VisitService {
   private readonly store: VisitStore;
 
-  constructor(path = resolve(process.cwd(), 'data', 'pakka.db')) {
+  constructor(path = defaultDatabasePath()) {
     this.store = new VisitStore(path);
   }
 

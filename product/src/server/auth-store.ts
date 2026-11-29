@@ -50,6 +50,16 @@ export const SESSION_ABSOLUTE_MS = 8 * 60 * 60 * 1000;
 export const SESSION_IDLE_MS = 30 * 60 * 1000;
 export const LOCKOUT_WINDOW_MS = 15 * 60 * 1000;
 export const LOCKOUT_MAX_FAILURES = 5;
+/**
+ * Per network address. Hospital PCs usually share one address, so this is much higher than the
+ * per-username limit: one person's typos must not lock out every staff member.
+ */
+export const LOCKOUT_MAX_FAILURES_PER_CLIENT = 30;
+
+/** The one database file every service uses: PAKKA_DB_PATH, or product/data/pakka.db. */
+export function defaultDatabasePath(): string {
+  return process.env.PAKKA_DB_PATH?.trim() || resolve(process.cwd(), 'data', 'pakka.db');
+}
 export const MIN_PASSWORD_LENGTH = 10;
 export const MIN_PATIENT_PASSWORD_LENGTH = 8;
 
@@ -130,7 +140,7 @@ function toUser(row: UserRow): StaffUser {
 export class AuthStore {
   private readonly db: DatabaseSync;
 
-  constructor(path = resolve(process.cwd(), 'data', 'pakka.db')) {
+  constructor(path = defaultDatabasePath()) {
     if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true });
     this.db = new DatabaseSync(path);
     this.db.exec(`
@@ -294,12 +304,12 @@ export class AuthStore {
       .all(key, now - LOCKOUT_WINDOW_MS) as { at: number }[]).map(row => row.at);
   }
 
-  private lockedFor(keys: string[], now: number): number | null {
+  private lockedFor(keys: [string, number][], now: number): number | null {
     let wait: number | null = null;
-    for (const key of keys) {
+    for (const [key, limit] of keys) {
       const failures = this.recentFailures(key, now);
-      if (failures.length >= LOCKOUT_MAX_FAILURES) {
-        const until = failures[failures.length - LOCKOUT_MAX_FAILURES] + LOCKOUT_WINDOW_MS;
+      if (failures.length >= limit) {
+        const until = failures[failures.length - limit] + LOCKOUT_WINDOW_MS;
         wait = Math.max(wait ?? 0, Math.ceil((until - now) / 1000));
       }
     }
@@ -310,7 +320,7 @@ export class AuthStore {
   login(username: string, password: string, clientKey: string, now = Date.now()): { token: string; user: SessionUser } {
     const userKey = `user:${username.trim().toLowerCase()}`;
     const clientKeyName = `client:${clientKey}`;
-    const wait = this.lockedFor([userKey, clientKeyName], now);
+    const wait = this.lockedFor([[userKey, LOCKOUT_MAX_FAILURES], [clientKeyName, LOCKOUT_MAX_FAILURES_PER_CLIENT]], now);
     if (wait !== null) throw new AuthError(429, 'Too many failed attempts. Try again later.', 'locked', wait);
     const row = this.db.prepare('SELECT * FROM staff_users WHERE username = ?').get(username.trim()) as UserRow | undefined;
     const typed = row?.role === 'patient' ? patientPassword(password) : password;

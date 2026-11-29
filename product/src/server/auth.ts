@@ -2,7 +2,6 @@
 // Role always comes from the server-side session, never from the request body.
 import { cookies } from 'next/headers';
 import { AuthError, AuthStore, type AccountRole, type SessionUser, type StaffRole } from './auth-store';
-import { authEnforced } from './config';
 
 export const SESSION_COOKIE = 'pakka_session';
 
@@ -98,14 +97,10 @@ export interface GuardOptions {
   allowPasswordChange?: boolean;
 }
 
-export type GuardResult = { user: SessionUser | null } | { response: Response };
+export type GuardResult = { user: SessionUser } | { response: Response };
 
-/**
- * Checks login, role, forced password change and same origin, and writes the audit entry.
- * `{ user: null }` only when enforcement is switched off (synthetic mode transition).
- */
+/** Checks login, role, own-visit scope for patients, forced password change and same origin; audits. */
 export function guard(request: Request, options: GuardOptions): GuardResult {
-  if (!authEnforced()) return { user: null };
   const store = authStore();
   const visitId = options.visitId ?? null;
   if (options.write && !sameOrigin(request)) {
