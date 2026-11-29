@@ -1,6 +1,6 @@
 # Pakka system design and staged product roadmap
 
-**Status:** Design for review. No new product code has been built from this document.
+**Status:** Historical design snapshot from 28 November. The current implementation and next tasks are recorded in [plan.md](../../../plan.md); the feature-status table below has not been kept in sync with later commits.
 **Origin:** A friend supplied `C:\Users\PRK\Downloads\Pakka Round 2 plan.md` as the initial whole-hospital concept. This design preserves its patient, nurse, doctor, and Ayushman desk journeys. The shared evidence model, versioned handoffs, and order of delivery below are our proposed refinements, not claims that the friend specified them.
 **Scope decision:** Build the full Pakka system through successive working releases. Start with the core voice and verified handoff, then add the remaining hospital services. There is no assumed completion date in this product roadmap.
 

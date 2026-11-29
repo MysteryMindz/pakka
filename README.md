@@ -20,6 +20,8 @@ npm run dev
 
 The [core runbook](product/docs/core-runbook.md) gives the exact doctor → patient → claims desk demo and reset steps. The [product README](product/README.md) explains current behavior and limits. The [design](docs/superpowers/specs/2026-11-28-pakka-system-design.md) maps the full friend-supplied hospital concept and later modules. The [core implementation plan](docs/superpowers/plans/2026-11-28-pakka-core.md) tracks this first working slice.
 
+For teammates continuing the whole product, read [plan.md](plan.md) first. It maps the current code to the friend-supplied feature plan and gives the next build order.
+
 ## What works now
 
 - Shared synthetic inpatient visit in SQLite with revisions, source words, audit events, duplicate-action protection, and stale-tab rejection.
