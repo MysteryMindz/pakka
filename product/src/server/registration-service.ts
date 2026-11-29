@@ -7,6 +7,7 @@ import { isLanguageCode, type LanguageCode } from '../domain/languages';
 import { answerRegistration, departmentFor, emptyRegistration, hasDangerPhrase, nextQuestion, registrationFields, type RegistrationDraft, type RegistrationField } from '../domain/registration';
 import type { RegistrationSessionState } from '../domain/registration-turn';
 import { defaultDatabasePath } from './auth-store';
+import { openText, sealText } from './data-crypto';
 
 export interface RegisterInput {
   answers: Partial<Record<RegistrationField, string>>;
@@ -249,7 +250,7 @@ export class RegistrationService {
       }
       const encounter: Encounter = { id: encounterId, kind: 'opd', revision: 1, facts };
       this.db.prepare('INSERT INTO encounters (id, revision, payload) VALUES (?, ?, ?)')
-        .run(encounterId, 1, JSON.stringify(encounter));
+        .run(encounterId, 1, sealText(JSON.stringify(encounter), 'encounter'));
       this.db.prepare(`INSERT INTO registrations
         (encounter_id, action_id, fingerprint, day, department_code, department, room, review_needed, sequence)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`)
@@ -270,7 +271,7 @@ export class RegistrationService {
   createSession(state: RegistrationSessionState, now = Date.now()): StoredSession {
     const id = randomUUID();
     this.db.prepare('INSERT INTO registration_sessions (id, revision, state, updated_at) VALUES (?, 0, ?, ?)')
-      .run(id, JSON.stringify(state), now);
+      .run(id, sealText(JSON.stringify(state), 'registration_session'), now);
     return { id, revision: 0, state };
   }
 
@@ -279,7 +280,7 @@ export class RegistrationService {
     const row = this.db.prepare('SELECT id, revision, state, updated_at FROM registration_sessions WHERE id = ?')
       .get(id) as { id: string; revision: number; state: string; updated_at: number } | undefined;
     if (!row || now - row.updated_at > SESSION_TTL_MS) return null;
-    const state = JSON.parse(row.state) as RegistrationSessionState;
+    const state = JSON.parse(openText(row.state, 'registration_session')) as RegistrationSessionState;
     if (!isLanguageCode(state.language)) return null;
     return { id: row.id, revision: row.revision, state };
   }
@@ -290,7 +291,7 @@ export class RegistrationService {
       .get(actionId) as { fingerprint: string; result: string } | undefined;
     if (!row) return null;
     if (row.fingerprint !== fingerprint) throw new Error('Action ID reused with a different answer');
-    return JSON.parse(row.result);
+    return JSON.parse(openText(row.result, 'registration_turn'));
   }
 
   /** Saves a turn atomically; rejects if another turn changed the session first. */
@@ -299,10 +300,10 @@ export class RegistrationService {
     this.db.exec('BEGIN IMMEDIATE');
     try {
       const changed = this.db.prepare(`UPDATE registration_sessions SET revision = revision + 1, state = ?, updated_at = ?
-        WHERE id = ? AND revision = ?`).run(JSON.stringify(input.state), input.now ?? Date.now(), input.sessionId, input.expectedRevision);
+        WHERE id = ? AND revision = ?`).run(sealText(JSON.stringify(input.state), 'registration_session'), input.now ?? Date.now(), input.sessionId, input.expectedRevision);
       if (changed.changes !== 1) throw new SessionConflict();
       this.db.prepare('INSERT INTO registration_turns (action_id, session_id, fingerprint, result) VALUES (?, ?, ?, ?)')
-        .run(input.actionId, input.sessionId, input.fingerprint, JSON.stringify(input.result));
+        .run(input.actionId, input.sessionId, input.fingerprint, sealText(JSON.stringify(input.result), 'registration_turn'));
       this.db.exec('COMMIT');
     } catch (error) {
       this.db.exec('ROLLBACK');
@@ -318,7 +319,7 @@ export class RegistrationService {
       room: string; review_needed: number; sequence: number;
     } | undefined;
     if (!row) return null;
-    const encounter = JSON.parse(row.payload) as Encounter;
+    const encounter = JSON.parse(openText(row.payload, 'encounter')) as Encounter;
     const language = encounter.facts.find(fact => fact.kind === 'registration_language')?.value;
     return { encounterId: id, encounter,
       token: `${row.department_code}-${String(row.sequence).padStart(3, '0')}`,
@@ -427,7 +428,7 @@ export class RegistrationService {
   }
 
   private alertFromRow(row: Record<string, unknown>): SafetyAlert {
-    return { id: String(row.id), exactText: String(row.exact_text),
+    return { id: String(row.id), exactText: openText(String(row.exact_text), 'safety_alert'),
       status: row.status as SafetyAlert['status'], revision: Number(row.revision),
       createdAt: String(row.created_at), reviewedBy: row.reviewed_by as string | null,
       reviewedAt: row.reviewed_at as string | null };
@@ -453,7 +454,7 @@ export class RegistrationService {
       const id = randomUUID();
       this.db.prepare(`INSERT INTO safety_alerts
         (id, action_id, fingerprint, exact_text, status, revision, created_at)
-        VALUES (?, ?, ?, ?, 'pending', 0, ?)`).run(id, input.actionId, fingerprint, input.exactText, new Date().toISOString());
+        VALUES (?, ?, ?, ?, 'pending', 0, ?)`).run(id, input.actionId, fingerprint, sealText(input.exactText, 'safety_alert'), new Date().toISOString());
       const row = this.db.prepare('SELECT * FROM safety_alerts WHERE id = ?').get(id) as Record<string, unknown>;
       this.db.exec('COMMIT');
       return this.alertFromRow(row);
