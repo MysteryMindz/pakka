@@ -95,10 +95,22 @@ UI text for one language. 404 if the code is unknown.
     "fieldLabels.mobile": "मोबाइल",
     "fieldLabels.location": "इलाका और राज्य",
     "fieldLabels.problem": "समस्या",
-    "fieldLabels.duration": "कब से"
+    "fieldLabels.duration": "कब से",
+    "hearAgain": "फिर से सुनें",
+    "stillNeeded": "अभी बाकी है",
+    "filledCount": "{filled} में से {total} भरे गए",
+    "newWordsFor": "{field} के लिए नए शब्द बोलिए या लिखिए।",
+    "cancel": "रद्द करें",
+    "gettingToken": "टोकन बन रहा है…",
+    "sessionExpired": "फ़ॉर्म का समय खत्म हो गया। फिर से शुरू कर रहे हैं।",
+    "connectionError": "अस्पताल सिस्टम से जुड़ नहीं पाए। फिर से कोशिश कीजिए।"
   }
 }
 ```
+English for the keys added on 2026-11-29: `hearAgain` "Hear again", `stillNeeded` "Still needed",
+`filledCount` "{filled} of {total} filled", `newWordsFor` "Say or type the new {field}.", `cancel` "Cancel",
+`gettingToken` "Getting your token…", `sessionExpired` "This form timed out. Starting again.",
+`connectionError` "Could not reach the hospital system. Please try again."
 - Placeholders in `{braces}` are filled by the frontend (`{language}` = the new language's `nativeName`).
 - Every pack has **every key** (a backend test enforces this). The frontend may ask for new keys by editing
   this list.
@@ -164,6 +176,11 @@ Request:
 
 The first call may send `exactText: ""` with no `sessionId` to just open a session and get the first question
 (the only case where empty text is allowed).
+
+**Language picked on screen:** send `exactText: ""` **with** the existing `sessionId` and the new `language`.
+The server changes the session language, keeps every field, sets `switched: true` (if it changed) and returns the
+current `nextQuestion` (or `readback`) in the new language. No field is parsed, and no audit turn is recorded
+beyond the language change.
 
 Response `200`:
 ```json
@@ -233,3 +250,4 @@ Token status, queue, call-next and safety-alert endpoints are **unchanged** from
 | --- | --- |
 | 2026-11-29 | Phase 1 contract created. |
 | 2026-11-29 | Prototype languages limited to `en`, `hi`, `ta`; others come after the prototype. |
+| 2026-11-29 | (frontend) §6: empty `exactText` with a `sessionId` re-asks in the picked language. §3: new UI keys `hearAgain`, `stillNeeded`, `filledCount`, `newWordsFor`, `cancel`, `gettingToken`, `sessionExpired`, `connectionError`. |
