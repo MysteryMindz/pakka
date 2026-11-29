@@ -23,7 +23,7 @@ export async function expectTokenIssued(page: Page, browser: Browser, baseURL: s
   const receipt = page.locator('.token-number');
   await expect(receipt.or(page.getByLabel('Your ID'))).toBeVisible({ timeout: 20_000 });
   if (await receipt.isVisible()) {
-    const slip = page.getByLabel('Your sign-in for Pakka');
+    const slip = page.locator('.sign-in-slip'); // its label is in the patient's language
     await expect(slip).toContainText(/P-\d{7}/);
     const [username, password] = (await slip.locator('.slip-value').allTextContents()).map(text => text.trim());
     expect(password, 'a new patient gets a temporary password').toBeTruthy();

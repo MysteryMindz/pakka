@@ -161,9 +161,9 @@ test('patient questions are answered only from the published plan; others are sa
   const questions = patient.getByRole('region', { name: 'My care plan questions' });
   await questions.getByRole('textbox').fill('How many days for paracetamol?');
   await questions.getByRole('button', { name: 'Ask' }).click();
-  await expect(questions).toContainText('From your doctor’s words');
+  await expect(questions).toContainText(/From your doctor.s words/);
   await expect(questions).toContainText('5 days');
-  await expect(questions).toContainText('Doctor’s exact words');
+  await expect(questions).toContainText(/Doctor.s exact words/);
 
   await questions.getByRole('textbox').fill('Can I drink alcohol with this?');
   await questions.getByRole('button', { name: 'Ask' }).click();
