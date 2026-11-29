@@ -5,20 +5,18 @@ import { commandResponse } from '@/server/http';
 
 export const runtime = 'nodejs';
 
-const staffRoleFor: Record<string, StaffRole> = { doctor: 'doctor', mitra: 'desk' };
+const roleFor: Record<string, StaffRole | 'patient'> = { doctor: 'doctor', mitra: 'desk', patient: 'patient' };
 
+/** Every command needs a login whose role matches its actorRole; a patient only on their own visit. */
 export async function POST(request: Request, context: { params: Promise<{ id: string }> }) {
   const { id } = await context.params;
-  if (!demoService().get(id)) return Response.json({ error: 'Visit not found' }, { status: 404 });
-  // Staff commands (doctor, desk) need a login whose role matches. Patient commands (teach-back)
-  // are scoped by the patient's visit link once patient sessions (A6) land.
   const peek = await request.clone().json().catch(() => null) as { actorRole?: unknown } | null;
-  const staffRole = typeof peek?.actorRole === 'string' ? staffRoleFor[peek.actorRole] : undefined;
-  if (staffRole) {
-    const check = guard(request, { roles: [staffRole], action: 'visit.command', visitId: id, write: true });
-    if ('response' in check) return check.response;
-    const mismatch = actorRoleMismatch(check.user, peek?.actorRole);
-    if (mismatch) return mismatch;
-  }
+  const role = typeof peek?.actorRole === 'string' ? roleFor[peek.actorRole] : undefined;
+  if (!role) return Response.json({ error: 'Invalid command envelope' }, { status: 422 });
+  const check = guard(request, { roles: [role], action: 'visit.command', visitId: id, write: true });
+  if ('response' in check) return check.response;
+  const mismatch = actorRoleMismatch(check.user, peek?.actorRole);
+  if (mismatch) return mismatch;
+  if (!demoService().get(id)) return Response.json({ error: 'Visit not found' }, { status: 404 });
   return commandResponse(demoService(), id, request);
 }

@@ -8,22 +8,32 @@ import { DatabaseSync } from 'node:sqlite';
 
 export const staffRoles = ['doctor', 'nurse', 'desk', 'admin'] as const;
 export type StaffRole = typeof staffRoles[number];
+/** Everyone signs in with an ID and password; patients are accounts too (docs/api-contract-auth.md A6). */
+export const accountRoles = ['doctor', 'nurse', 'desk', 'admin', 'patient'] as const;
+export type AccountRole = typeof accountRoles[number];
 
 export interface StaffUser {
   id: string;
   username: string;
   name: string;
-  role: StaffRole;
+  role: AccountRole;
   disabled: boolean;
   mustChangePassword: boolean;
   lastLoginAt: string | null;
 }
 export interface SessionUser {
-  kind: 'staff';
+  kind: 'staff' | 'patient';
   id: string;
+  username: string;
   name: string;
-  role: StaffRole;
+  role: AccountRole;
   mustChangePassword: boolean;
+}
+export interface PatientAccountReceipt {
+  username: string;
+  /** Returned only when just created or reset; null on a replay or a link to an existing account. */
+  temporaryPassword: string | null;
+  isNew: boolean;
 }
 export interface AuditEvent {
   id: number;
@@ -41,6 +51,7 @@ export const SESSION_IDLE_MS = 30 * 60 * 1000;
 export const LOCKOUT_WINDOW_MS = 15 * 60 * 1000;
 export const LOCKOUT_MAX_FAILURES = 5;
 export const MIN_PASSWORD_LENGTH = 10;
+export const MIN_PATIENT_PASSWORD_LENGTH = 8;
 
 export class AuthError extends Error {
   status: number;
@@ -78,9 +89,10 @@ export function verifyPassword(password: string, stored: string): boolean {
 /** Used when the username is unknown, so a failed login takes the same time either way. */
 const DUMMY_HASH = hashPassword(randomBytes(24).toString('base64'));
 
-export function checkNewPassword(password: string, username: string): void {
-  if (typeof password !== 'string' || password.length < MIN_PASSWORD_LENGTH) {
-    throw new AuthError(422, `The password must be at least ${MIN_PASSWORD_LENGTH} characters.`);
+export function checkNewPassword(password: string, username: string, role: AccountRole = 'doctor'): void {
+  const minimum = role === 'patient' ? MIN_PATIENT_PASSWORD_LENGTH : MIN_PASSWORD_LENGTH;
+  if (typeof password !== 'string' || password.length < minimum) {
+    throw new AuthError(422, `The password must be at least ${minimum} characters.`);
   }
   if (password.length > 200) throw new AuthError(422, 'The password must be at most 200 characters.');
   if (password.toLowerCase().includes(username.toLowerCase())) throw new AuthError(422, 'The password must not contain the username.');
@@ -88,10 +100,27 @@ export function checkNewPassword(password: string, username: string): void {
 
 const sha256 = (text: string) => createHash('sha256').update(text).digest('hex');
 
+function randomDigits(count: number): string {
+  let out = '';
+  while (out.length < count) {
+    const byte = randomBytes(1)[0];
+    if (byte < 250) out += String(byte % 10); // reject 250-255 so every digit is equally likely
+  }
+  return out;
+}
+
+/** Patient passwords are typed from a slip; spaces ("4821 9370") are not part of them. */
+const patientPassword = (password: string) => password.replace(/\s+/g, '');
+
 // ---- Store ------------------------------------------------------------------------------------
 
-type UserRow = { id: string; username: string; name: string; role: StaffRole; password_hash: string;
+type UserRow = { id: string; username: string; name: string; role: AccountRole; password_hash: string;
   must_change: number; disabled: number; last_login_at: string | null };
+
+function toSessionUser(row: UserRow): SessionUser {
+  return { kind: row.role === 'patient' ? 'patient' : 'staff', id: row.id, username: row.username, name: row.name,
+    role: row.role, mustChangePassword: row.must_change === 1 };
+}
 
 function toUser(row: UserRow): StaffUser {
   return { id: row.id, username: row.username, name: row.name, role: row.role, disabled: row.disabled === 1,
@@ -102,7 +131,7 @@ export class AuthStore {
   private readonly db: DatabaseSync;
 
   constructor(path = resolve(process.cwd(), 'data', 'pakka.db')) {
-    if (path !== ':memory:') mkdirSync(dirname(resolve(path)), { recursive: true });
+    if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true });
     this.db = new DatabaseSync(path);
     this.db.exec(`
       PRAGMA foreign_keys = ON;
@@ -111,7 +140,7 @@ export class AuthStore {
         id TEXT PRIMARY KEY,
         username TEXT NOT NULL UNIQUE COLLATE NOCASE,
         name TEXT NOT NULL,
-        role TEXT NOT NULL CHECK (role IN ('doctor', 'nurse', 'desk', 'admin')),
+        role TEXT NOT NULL CHECK (role IN ('doctor', 'nurse', 'desk', 'admin', 'patient')),
         password_hash TEXT NOT NULL,
         must_change INTEGER NOT NULL,
         disabled INTEGER NOT NULL DEFAULT 0,
@@ -145,7 +174,43 @@ export class AuthStore {
         BEGIN SELECT RAISE(ABORT, 'The access audit is append-only'); END;
       CREATE TRIGGER IF NOT EXISTS access_audit_no_delete BEFORE DELETE ON access_audit
         BEGIN SELECT RAISE(ABORT, 'The access audit is append-only'); END;
+      CREATE TABLE IF NOT EXISTS patient_visits (
+        visit_id TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL REFERENCES staff_users(id),
+        linked_at TEXT NOT NULL
+      );
     `);
+    this.allowPatientRole();
+  }
+
+  /** Databases created before patient accounts existed have a role check without 'patient'. */
+  private allowPatientRole(): void {
+    const row = this.db.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'staff_users'").get() as { sql: string } | undefined;
+    if (!row || row.sql.includes("'patient'")) return;
+    this.db.exec('PRAGMA foreign_keys = OFF');
+    try {
+      this.db.exec(`BEGIN IMMEDIATE;
+        CREATE TABLE staff_users_new (
+          id TEXT PRIMARY KEY,
+          username TEXT NOT NULL UNIQUE COLLATE NOCASE,
+          name TEXT NOT NULL,
+          role TEXT NOT NULL CHECK (role IN ('doctor', 'nurse', 'desk', 'admin', 'patient')),
+          password_hash TEXT NOT NULL,
+          must_change INTEGER NOT NULL,
+          disabled INTEGER NOT NULL DEFAULT 0,
+          created_at TEXT NOT NULL,
+          last_login_at TEXT
+        );
+        INSERT INTO staff_users_new SELECT id, username, name, role, password_hash, must_change, disabled, created_at, last_login_at FROM staff_users;
+        DROP TABLE staff_users;
+        ALTER TABLE staff_users_new RENAME TO staff_users;
+        COMMIT;`);
+    } catch (error) {
+      this.db.exec('ROLLBACK');
+      throw error;
+    } finally {
+      this.db.exec('PRAGMA foreign_keys = ON');
+    }
   }
 
   close(): void { this.db.close(); }
@@ -161,8 +226,9 @@ export class AuthStore {
     return row ? toUser(row) : null;
   }
 
+  /** Staff accounts only; patients are managed through their visits (A6). */
   listUsers(): StaffUser[] {
-    return (this.db.prepare('SELECT * FROM staff_users ORDER BY username').all() as UserRow[]).map(toUser);
+    return (this.db.prepare("SELECT * FROM staff_users WHERE role != 'patient' ORDER BY username").all() as UserRow[]).map(toUser);
   }
 
   countActiveAdmins(): number {
@@ -186,7 +252,7 @@ export class AuthStore {
 
   updateUser(id: string, patch: { role?: StaffRole; disabled?: boolean; name?: string }): StaffUser {
     const row = this.userRow(id);
-    if (!row) throw new AuthError(404, 'User not found.');
+    if (!row || row.role === 'patient') throw new AuthError(404, 'User not found.');
     const role = patch.role ?? row.role;
     const disabled = patch.disabled ?? row.disabled === 1;
     const name = patch.name?.trim() ?? row.name;
@@ -203,7 +269,7 @@ export class AuthStore {
   /** Admin reset: a new initial password that must be changed at next login. */
   resetPassword(id: string, initialPassword: string): void {
     const row = this.userRow(id);
-    if (!row) throw new AuthError(404, 'User not found.');
+    if (!row || row.role === 'patient') throw new AuthError(404, 'User not found.');
     checkNewPassword(initialPassword, row.username);
     this.db.prepare('UPDATE staff_users SET password_hash = ?, must_change = 1 WHERE id = ?').run(hashPassword(initialPassword), id);
     this.endSessionsFor(id);
@@ -212,10 +278,13 @@ export class AuthStore {
   changePassword(id: string, currentPassword: string, newPassword: string): void {
     const row = this.userRow(id);
     if (!row || row.disabled) throw new AuthError(401, 'Please log in again.', 'missing');
-    if (!verifyPassword(currentPassword, row.password_hash)) throw new AuthError(401, 'The current password is wrong.');
-    checkNewPassword(newPassword, row.username);
-    if (verifyPassword(newPassword, row.password_hash)) throw new AuthError(422, 'Choose a password different from the current one.');
-    this.db.prepare('UPDATE staff_users SET password_hash = ?, must_change = 0 WHERE id = ?').run(hashPassword(newPassword), id);
+    // Patient passwords are stored without spaces, because sign-in ignores spaces for patients.
+    const normal = (password: string) => row.role === 'patient' ? patientPassword(password) : password;
+    if (!verifyPassword(normal(currentPassword), row.password_hash)) throw new AuthError(401, 'The current password is wrong.');
+    const next = normal(newPassword);
+    checkNewPassword(next, row.username, row.role);
+    if (verifyPassword(next, row.password_hash)) throw new AuthError(422, 'Choose a password different from the current one.');
+    this.db.prepare('UPDATE staff_users SET password_hash = ?, must_change = 0 WHERE id = ?').run(hashPassword(next), id);
   }
 
   // ---- Login and sessions ----
@@ -244,7 +313,8 @@ export class AuthStore {
     const wait = this.lockedFor([userKey, clientKeyName], now);
     if (wait !== null) throw new AuthError(429, 'Too many failed attempts. Try again later.', 'locked', wait);
     const row = this.db.prepare('SELECT * FROM staff_users WHERE username = ?').get(username.trim()) as UserRow | undefined;
-    const ok = verifyPassword(password, row?.password_hash ?? DUMMY_HASH) && row !== undefined && row.disabled === 0;
+    const typed = row?.role === 'patient' ? patientPassword(password) : password;
+    const ok = verifyPassword(typed, row?.password_hash ?? DUMMY_HASH) && row !== undefined && row.disabled === 0;
     if (!ok || !row) {
       const insert = this.db.prepare('INSERT INTO login_failures (key, at) VALUES (?, ?)');
       insert.run(userKey, now);
@@ -257,7 +327,7 @@ export class AuthStore {
     this.db.prepare('INSERT INTO staff_sessions (token_hash, user_id, created_at, last_seen_at, expires_at) VALUES (?, ?, ?, ?, ?)')
       .run(sha256(token), row.id, now, now, now + SESSION_ABSOLUTE_MS);
     this.db.prepare('UPDATE staff_users SET last_login_at = ? WHERE id = ?').run(new Date(now).toISOString(), row.id);
-    const user: SessionUser = { kind: 'staff', id: row.id, name: row.name, role: row.role, mustChangePassword: row.must_change === 1 };
+    const user = toSessionUser(row);
     this.audit({ user, visitId: null, action: 'auth.login', result: 'allowed' });
     return { token, user };
   }
@@ -277,7 +347,115 @@ export class AuthStore {
     if (now - row.last_seen_at > 30_000) {
       this.db.prepare('UPDATE staff_sessions SET last_seen_at = ? WHERE token_hash = ?').run(now, tokenHash);
     }
-    return { user: { kind: 'staff', id: row.id, name: row.name, role: row.role, mustChangePassword: row.must_change === 1 } };
+    return { user: toSessionUser(row) };
+  }
+
+  // ---- Patient accounts (A6) ----
+
+  private newPatientUsername(): string {
+    for (let attempt = 0; attempt < 20; attempt++) {
+      const username = `P-${randomDigits(7)}`;
+      if (!this.db.prepare('SELECT 1 FROM staff_users WHERE username = ?').get(username)) return username;
+    }
+    throw new Error('Could not allocate a patient ID');
+  }
+
+  private static displayPassword(digits: string): string {
+    return `${digits.slice(0, 4)} ${digits.slice(4)}`;
+  }
+
+  /**
+   * Creates the patient's account for a newly registered visit, once. A repeat call for the same visit
+   * returns the same patient ID with no password (it was shown only the first time).
+   */
+  createPatientForVisit(visitId: string, name: string): PatientAccountReceipt {
+    this.db.exec('BEGIN IMMEDIATE');
+    try {
+      const existing = this.db.prepare(`SELECT u.username FROM patient_visits v JOIN staff_users u ON u.id = v.user_id
+        WHERE v.visit_id = ?`).get(visitId) as { username: string } | undefined;
+      if (existing) {
+        this.db.exec('COMMIT');
+        return { username: existing.username, temporaryPassword: null, isNew: true };
+      }
+      const username = this.newPatientUsername();
+      const digits = randomDigits(8);
+      const id = `u_${randomUUID()}`;
+      const now = new Date().toISOString();
+      this.db.prepare(`INSERT INTO staff_users (id, username, name, role, password_hash, must_change, disabled, created_at)
+        VALUES (?, ?, ?, 'patient', ?, 0, 0, ?)`).run(id, username, name.trim().slice(0, 80) || 'Patient', hashPassword(digits), now);
+      this.db.prepare('INSERT INTO patient_visits (visit_id, user_id, linked_at) VALUES (?, ?, ?)').run(visitId, id, now);
+      this.db.exec('COMMIT');
+      return { username, temporaryPassword: AuthStore.displayPassword(digits), isNew: true };
+    } catch (error) {
+      this.db.exec('ROLLBACK');
+      throw error;
+    }
+  }
+
+  /** Test or migration use: a patient account with a chosen password, linked to a visit. */
+  createPatientWithPassword(visitId: string, name: string, password: string): StaffUser {
+    const normal = patientPassword(password);
+    checkNewPassword(normal, 'P-', 'patient');
+    const created = this.createPatientForVisit(visitId, name);
+    const row = this.db.prepare('SELECT * FROM staff_users WHERE username = ?').get(created.username) as UserRow;
+    this.db.prepare('UPDATE staff_users SET password_hash = ? WHERE id = ?').run(hashPassword(normal), row.id);
+    return this.getUser(row.id)!;
+  }
+
+  /**
+   * Desk links a visit to a returning patient's existing account (never automatic by mobile).
+   * An account created for this visit that was never used is removed.
+   */
+  linkVisitToPatient(visitId: string, username: string): PatientAccountReceipt {
+    const target = this.db.prepare("SELECT * FROM staff_users WHERE username = ? AND role = 'patient'").get(username.trim()) as UserRow | undefined;
+    if (!target) throw new AuthError(404, 'No patient with that ID.');
+    this.db.exec('BEGIN IMMEDIATE');
+    try {
+      const previous = this.db.prepare('SELECT user_id FROM patient_visits WHERE visit_id = ?').get(visitId) as { user_id: string } | undefined;
+      this.db.prepare(`INSERT INTO patient_visits (visit_id, user_id, linked_at) VALUES (?, ?, ?)
+        ON CONFLICT(visit_id) DO UPDATE SET user_id = excluded.user_id, linked_at = excluded.linked_at`)
+        .run(visitId, target.id, new Date().toISOString());
+      if (previous && previous.user_id !== target.id) {
+        const old = this.userRow(previous.user_id);
+        const otherVisits = (this.db.prepare('SELECT COUNT(*) AS n FROM patient_visits WHERE user_id = ?').get(previous.user_id) as { n: number }).n;
+        if (old && old.role === 'patient' && old.last_login_at === null && otherVisits === 0) {
+          this.endSessionsFor(old.id);
+          this.db.prepare('DELETE FROM staff_users WHERE id = ?').run(old.id);
+        }
+      }
+      this.db.exec('COMMIT');
+    } catch (error) {
+      this.db.exec('ROLLBACK');
+      throw error;
+    }
+    this.endSessionsFor(target.id); // the visit list changed; sign in again to see it
+    return { username: target.username, temporaryPassword: null, isNew: false };
+  }
+
+  /** Desk reset for a forgotten patient password: new 8-digit password, old sessions end. */
+  resetPatientPassword(username: string): PatientAccountReceipt {
+    const row = this.db.prepare("SELECT * FROM staff_users WHERE username = ? AND role = 'patient'").get(username.trim()) as UserRow | undefined;
+    if (!row) throw new AuthError(404, 'No patient with that ID.');
+    const digits = randomDigits(8);
+    this.db.prepare('UPDATE staff_users SET password_hash = ? WHERE id = ?').run(hashPassword(digits), row.id);
+    this.endSessionsFor(row.id);
+    return { username: row.username, temporaryPassword: AuthStore.displayPassword(digits), isNew: false };
+  }
+
+  /** The patient's visits, newest link first. */
+  patientVisits(userId: string): string[] {
+    return (this.db.prepare('SELECT visit_id FROM patient_visits WHERE user_id = ? ORDER BY linked_at DESC, rowid DESC')
+      .all(userId) as { visit_id: string }[]).map(row => row.visit_id);
+  }
+
+  patientOwnsVisit(userId: string, visitId: string): boolean {
+    return Boolean(this.db.prepare('SELECT 1 FROM patient_visits WHERE user_id = ? AND visit_id = ?').get(userId, visitId));
+  }
+
+  patientForVisit(visitId: string): string | null {
+    const row = this.db.prepare(`SELECT u.username FROM patient_visits v JOIN staff_users u ON u.id = v.user_id WHERE v.visit_id = ?`)
+      .get(visitId) as { username: string } | undefined;
+    return row?.username ?? null;
   }
 
   logout(token: string | null | undefined): void {

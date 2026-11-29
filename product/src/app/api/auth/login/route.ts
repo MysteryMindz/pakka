@@ -13,7 +13,7 @@ export async function POST(request: Request): Promise<Response> {
       return Response.json({ error: 'Enter your username and password.' }, { status: 422 });
     }
     const { token, user } = authStore().login(body.username, body.password, clientKey(request));
-    return Response.json({ user: { id: user.id, name: user.name, role: user.role, mustChangePassword: user.mustChangePassword } },
+    return Response.json({ user: { id: user.id, username: user.username, name: user.name, role: user.role, mustChangePassword: user.mustChangePassword } },
       { headers: { 'Set-Cookie': sessionCookie(request, token), 'Cache-Control': 'no-store' } });
   } catch (error) {
     return authErrorResponse(error);
