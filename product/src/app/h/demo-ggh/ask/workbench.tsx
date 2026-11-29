@@ -1,81 +1,72 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { answerHospitalQuestion, type HospitalAnswer } from '@/domain/hospital-answers';
+// Kiosk Ask (content contract C6): answers come only from the hospital's published content, in the patient's
+// language (unreviewed translations labelled, English as fallback). Unknown questions go to a person. No medical advice.
+import { useState } from 'react';
+import DemoBanner from '@/components/DemoBanner';
+import LanguagePicker from '@/components/LanguagePicker';
+import MicButton from '@/components/MicButton';
+import { askHospital, type AskResult, type ShownText } from '@/lib/client/content-api';
+import { speak, unlockAudio } from '@/lib/client/speak';
+import { useLanguage } from '@/lib/client/use-language';
 
-type Recognition = {
-  lang: string;
-  interimResults: boolean;
-  onresult: ((event: { results: { [index: number]: { [index: number]: { transcript: string } } } }) => void) | null;
-  onerror: (() => void) | null;
-  start: () => void;
-};
-type VoiceWindow = Window & typeof globalThis & {
-  SpeechRecognition?: new () => Recognition;
-  webkitSpeechRecognition?: new () => Recognition;
+// English defaults until every pack has these keys.
+const defaults: Record<string, string> = {
+  askTitle: 'What do you need to know?', askLabel: 'Ask in your own words', askGet: 'Get answer',
+  askFromHospital: 'From the hospital information', askPerson: 'Ask a person', askDirections: 'How to get there',
 };
 
 export default function AskHospital() {
+  const language = useLanguage();
+  const { pack, info, infoFor } = language;
   const [question, setQuestion] = useState('');
-  const [answer, setAnswer] = useState<HospitalAnswer | null>(null);
-  const [micAvailable, setMicAvailable] = useState(false);
-  const [speechAvailable, setSpeechAvailable] = useState(false);
-  const [message, setMessage] = useState('');
+  const [answer, setAnswer] = useState<AskResult | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+  const t = (key: string) => pack?.ui[key] ?? defaults[key] ?? key;
 
-  useEffect(() => {
-    const voiceWindow = window as VoiceWindow;
-    setMicAvailable(Boolean(voiceWindow.SpeechRecognition || voiceWindow.webkitSpeechRecognition));
-    setSpeechAvailable('speechSynthesis' in window && 'SpeechSynthesisUtterance' in window);
-    return () => { if ('speechSynthesis' in window) window.speechSynthesis.cancel(); };
-  }, []);
-
-  function listen() {
-    const voiceWindow = window as VoiceWindow;
-    const Constructor = voiceWindow.SpeechRecognition || voiceWindow.webkitSpeechRecognition;
-    if (!Constructor) { setMessage('Microphone recognition is unavailable. Type your question.'); return; }
-    const recognition = new Constructor();
-    recognition.lang = 'en-IN';
-    recognition.interimResults = false;
-    recognition.onresult = event => {
-      setQuestion(event.results[0]?.[0]?.transcript ?? '');
-      setAnswer(null);
-      setMessage('Review the recognized question, then request an answer.');
-    };
-    recognition.onerror = () => setMessage('Could not hear clearly. Try again or type your question.');
-    try { recognition.start(); setMessage('Listening for your question…'); }
-    catch { setMessage('Microphone could not start. Type your question.'); }
+  function say(shown: ShownText) {
+    const target = infoFor(shown.language);
+    if (target) void speak(shown.text, target);
   }
 
-  function speak() {
-    if (!answer || !('speechSynthesis' in window) || !('SpeechSynthesisUtterance' in window)) {
-      setMessage('Speech playback is unavailable. Read the answer on screen.'); return;
-    }
-    window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(answer.text);
-    utterance.lang = 'en-IN';
-    utterance.rate = 0.85;
-    utterance.onerror = () => setMessage('Speech playback failed. The answer remains visible.');
-    window.speechSynthesis.speak(utterance);
+  async function ask() {
+    const exactText = question.trim();
+    if (!exactText || !language.code || busy) return;
+    unlockAudio();
+    setBusy(true); setMessage(null); setAnswer(null);
+    try {
+      const result = await askHospital(exactText, language.code);
+      setAnswer(result);
+      say(result.answer);
+    } catch (error) { setMessage(error instanceof Error ? error.message : 'Could not get an answer.'); }
+    finally { setBusy(false); }
   }
 
-  function answerQuestion() {
-    if (!question.trim()) { setMessage('Please ask one question.'); return; }
-    setAnswer(answerHospitalQuestion(question.trim()));
-    setMessage('Answer checked against the synthetic hospital information.');
-  }
+  if (!pack || !info) return <section className="panel" aria-busy="true"><p>Loading…</p></section>;
+  const Shown = ({ value }: { value: ShownText }) => <span lang={infoFor(value.language)?.bcp47}>{value.text}
+    {value.draft && <span className="draft-badge">{pack.ui.draftBadge}</span>}</span>;
 
-  return <section className="panel" aria-labelledby="ask-heading">
-    <h2 id="ask-heading">What do you need to know?</h2>
-    <button type="button" onClick={listen} disabled={!micAvailable}>Speak my question</button>
-    <label htmlFor="hospital-question" className="field-label">Ask in your own words</label>
-    <textarea id="hospital-question" rows={3} value={question} onChange={event => { setQuestion(event.target.value); setAnswer(null); }} placeholder="For example: Where is the pharmacy?" />
-    <button type="button" onClick={answerQuestion}>Get answer</button>
-    <p role="status">{message}</p>
-    {answer && <div className="fact-box">
-      <h2>{answer.kind === 'found' ? 'From demo hospital information' : 'Ask a person'}</h2>
-      <p className="care-text">{answer.text}</p>
-      {answer.sourceId && <p>Source: {answer.sourceId} · {answer.sourceVersion}</p>}
-      <button type="button" onClick={speak} disabled={!speechAvailable}>Hear answer aloud</button>
-    </div>}
-  </section>;
+  return <div lang={info.bcp47}>
+    <DemoBanner reminder={pack.ui.demoBanner} />
+    <LanguagePicker languages={language.languages} value={language.code} onChange={language.setCode} label={pack.ui.chooseLanguage} draftLabel={pack.ui.draftBadge} />
+    <section className="panel" aria-labelledby="ask-heading">
+      <h2 id="ask-heading">{t('askTitle')}</h2>
+      <MicButton language={info} disabled={busy}
+        labels={{ speak: pack.ui.speak, stop: pack.ui.stop, listening: pack.ui.listening, micUnavailable: pack.ui.micUnavailable, notHeard: pack.ui.notHeard }}
+        onTranscript={text => { setQuestion(text); setAnswer(null); setMessage(pack.ui.reviewWords); }}
+        onUnavailable={text => setMessage(text)} onNotice={text => setMessage(text)} />
+      <label htmlFor="hospital-question" className="field-label">{t('askLabel')}</label>
+      <textarea id="hospital-question" rows={3} maxLength={280} value={question} onChange={event => { setQuestion(event.target.value); setAnswer(null); }} />
+      <button type="button" onClick={() => void ask()} disabled={busy || !question.trim()}>{t('askGet')}</button>
+      {message && <p role="status" className="notice">{message}</p>}
+      {answer && <div className="fact-box" aria-live="polite">
+        <h3>{answer.kind === 'answered' ? t('askFromHospital') : t('askPerson')}</h3>
+        <p className="care-text"><Shown value={answer.answer} /></p>
+        {answer.kind === 'answered' && answer.directions && <p><strong>{t('askDirections')}:</strong> <Shown value={answer.directions} /></p>}
+        {answer.kind === 'answered' && <p className="hint">Source: {answer.answerId} · version {answer.version}{answer.fictional ? ' · fictional sample content' : ''}</p>}
+        <button type="button" className="secondary-button" onClick={() => say(answer.answer)}>🔊 {pack.ui.hearAgain}</button>
+      </div>}
+    </section>
+  </div>;
 }

@@ -169,7 +169,7 @@ test('hospital voice questions show only source-bounded demo answers', async ({ 
   await page.getByLabel('Ask in your own words').fill('Where is the pharmacy?');
   await page.getByRole('button', { name: 'Get answer' }).click();
   await expect(page.getByText(/Demo Counter 3 on the ground floor/)).toBeVisible();
-  await expect(page.getByText(/Source: pharmacy · demo-ggh-/)).toBeVisible();
+  await expect(page.getByText(/Source: pharmacy · version \d+/)).toBeVisible();
   await page.getByLabel('Ask in your own words').fill('Can I take extra tablets?');
   await page.getByRole('button', { name: 'Get answer' }).click();
   await expect(page.getByText(/I do not have that information/)).toBeVisible();
@@ -186,7 +186,7 @@ test('hospital question speech is reviewable before an answer is returned', asyn
     } });
   });
   await page.goto('/h/demo-ggh/ask');
-  await page.getByRole('button', { name: 'Speak my question' }).click();
+  await page.getByRole('button', { name: 'Speak', exact: true }).click();
   await expect(page.getByLabel('Ask in your own words')).toHaveValue('Where is the lab?');
   await expect(page.getByText(/Demo Room 104/)).toHaveCount(0);
   await page.getByRole('button', { name: 'Get answer' }).click();
