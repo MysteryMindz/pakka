@@ -120,3 +120,55 @@ test('a medicine with no duration can be saved but blocks publishing; withdrawin
   await saved.getByRole('button', { name: 'Yes, withdraw' }).click();
   await expect(saved).toContainText('No care items are saved yet.');
 });
+
+test('the patient repeats the plan back; a wrong frequency reaches the doctor as a difference, and a plan change makes it stale', async ({ page, browser, baseURL }) => {
+  test.setTimeout(120_000);
+  const visit = await registerVisit(browser, baseURL!);
+  await page.goto(`/doctor/${visit.id}`);
+  await dictateAndConfirm(page, 'Tab Paracetamol 500 mg one tablet three times a day after food for 5 days.', 1);
+  await page.getByRole('button', { name: 'Publish for patient playback' }).click();
+  await expect(page.getByRole('region', { name: 'Saved care plan' })).toContainText('Patient playback: current');
+
+  const patient = await signInAsPatient(browser, baseURL!, visit.username, visit.password);
+  await patient.getByLabel('Type here').first().fill('I take paracetamol 500 mg one tablet two times a day after food for 5 days');
+  await patient.getByRole('button', { name: 'Check my words' }).click();
+  await expect(patient.getByText('Your words were saved for your doctor to check with you.')).toBeVisible();
+
+  const teach = page.getByRole('region', { name: 'Patient teach-back' });
+  await expect(teach).toContainText('Difference for doctor review', { timeout: 15_000 });
+  await expect(teach).toContainText(/Different: frequency/);
+  await expect(teach).not.toContainText('understood');
+
+  // Any plan change makes the earlier repeat-back out of date.
+  const saved = page.getByRole('region', { name: 'Saved care plan' });
+  await saved.getByRole('button', { name: 'Correct' }).click();
+  await page.getByLabel('Corrected words').fill('Tab Paracetamol 500 mg one tablet twice a day after food for 5 days.');
+  await page.getByRole('button', { name: 'Re-structure correction' }).click();
+  await page.getByRole('button', { name: 'Tick all after checking' }).click();
+  await page.getByRole('button', { name: 'Confirm 1 item' }).click();
+  await expect(teach).toContainText('out of date', { timeout: 15_000 });
+});
+
+test('patient questions are answered only from the published plan; others are saved for the doctor', async ({ page, browser, baseURL }) => {
+  test.setTimeout(120_000);
+  const visit = await registerVisit(browser, baseURL!);
+  await page.goto(`/doctor/${visit.id}`);
+  await dictateAndConfirm(page, 'Tab Paracetamol 500 mg one tablet three times a day after food for 5 days. Review after 5 days.', 2);
+  await page.getByRole('button', { name: 'Publish for patient playback' }).click();
+  await expect(page.getByRole('region', { name: 'Saved care plan' })).toContainText('Patient playback: current');
+
+  const patient = await signInAsPatient(browser, baseURL!, visit.username, visit.password);
+  const questions = patient.getByRole('region', { name: 'My care plan questions' });
+  await questions.getByRole('textbox').fill('How many days for paracetamol?');
+  await questions.getByRole('button', { name: 'Ask' }).click();
+  await expect(questions).toContainText('From your doctor’s words');
+  await expect(questions).toContainText('5 days');
+  await expect(questions).toContainText('Doctor’s exact words');
+
+  await questions.getByRole('textbox').fill('Can I drink alcohol with this?');
+  await questions.getByRole('button', { name: 'Ask' }).click();
+  await expect(questions).toContainText('Saved for your doctor');
+
+  await page.reload();
+  await expect(page.getByRole('region', { name: 'Patient questions for doctor' })).toContainText('Can I drink alcohol with this?', { timeout: 15_000 });
+});
