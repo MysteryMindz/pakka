@@ -1,4 +1,6 @@
+import { checkConsent, ConsentRequired } from '@/domain/consent';
 import { authStore, signInPatient } from '@/server/auth';
+import { authEnforced, dataMode } from '@/server/config';
 import { registrationService } from '@/server/registration-demo';
 import { SessionNotFound, type RegistrationReceipt } from '@/server/registration-service';
 import { registrationFields, type RegistrationField } from '@/domain/registration';
@@ -35,8 +37,10 @@ export async function POST(request: Request): Promise<Response> {
       return withPatientAccount(request, receipt, body.signIn === true);
     }
 
-    // Original body, kept for existing screens and tests.
+    // Original one-shot body, kept for existing screens and tests. It needs consent too, except during
+    // the synthetic-mode move to logins (PAKKA_AUTH_ENFORCE=off), so old journeys keep running.
     if (!body.answers || typeof body.answers !== 'object' || Array.isArray(body.answers)) throw new Error('Answers required');
+    const consent = authEnforced() ? checkConsent(body.consent, dataMode()) : null;
     const raw = body.answers as Record<string, unknown>;
     const answers: Partial<Record<RegistrationField, string>> = {};
     for (const field of registrationFields) {
@@ -44,8 +48,12 @@ export async function POST(request: Request): Promise<Response> {
       answers[field] = raw[field] as string;
     }
     const receipt = registrationService().register({ answers, actionId, syntheticAcknowledged });
+    if (consent && !registrationService().consentFor({ encounterId: receipt.encounterId })) {
+      registrationService().recordConsent({ encounterId: receipt.encounterId, version: consent.version, language: consent.language });
+    }
     return withPatientAccount(request, receipt, body.signIn === true);
   } catch (error) {
+    if (error instanceof ConsentRequired) return Response.json({ error: error.message, reason: 'consent_required' }, { status: 422, headers });
     if (error instanceof SessionNotFound) return Response.json({ error: error.message }, { status: 404, headers });
     return Response.json({ error: error instanceof Error ? error.message : 'Invalid registration' }, { status: 422, headers });
   }

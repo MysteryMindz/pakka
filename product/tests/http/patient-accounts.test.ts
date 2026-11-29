@@ -48,7 +48,8 @@ const answers = { name: 'Ramesh Nayak', age: '45', sex: 'male', mobile: '9841023
 
 async function registerPatient(extra: Record<string, unknown> = {}) {
   const { POST } = await import('../../src/app/api/registration/route');
-  const response = await POST(request('/api/registration', { method: 'POST', body: { answers, actionId: randomUUID(), syntheticAcknowledged: true, ...extra } }));
+  const consent = { version: '2026-11-29', language: 'en', accepted: true };
+  const response = await POST(request('/api/registration', { method: 'POST', body: { answers, actionId: randomUUID(), syntheticAcknowledged: true, consent, ...extra } }));
   return { response, body: await response.json() as { encounterId: string; token: string; patientAccount: { username: string; temporaryPassword: string | null; isNew: boolean } } };
 }
 
