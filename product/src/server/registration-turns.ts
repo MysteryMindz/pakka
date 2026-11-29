@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { checkConsent } from '../domain/consent';
+import { parseAssistance, type Assistance } from '../domain/intake';
 import { isLanguageCode, type LanguageCode } from '../domain/languages';
 import { isRegistrationField, type RegistrationField } from '../domain/registration';
 import { completeTurn, newSessionState, prepareTurn, turnView, type TurnView } from '../domain/registration-turn';
@@ -15,6 +16,8 @@ export interface TurnInput {
   actionId: string;
   /** Required on the opening turn (no sessionId): the patient's accepted consent (A7). */
   consent?: unknown;
+  /** Opening turn only: who answers and consents, when not the patient (docs/api-contract-intake.md). */
+  assistance?: Assistance;
 }
 
 export interface TurnContext {
@@ -22,7 +25,7 @@ export interface TurnContext {
   /** Device key for the public kiosk rate limit. */
   client: string;
   /** The signed-in desk user, for staff-assisted registration. */
-  recordedBy?: { id: string; name: string } | null;
+  recordedBy?: { id: string; name: string; role?: string } | null;
 }
 
 export class RegistrationRateLimited extends Error {
@@ -44,7 +47,9 @@ export function parseTurnInput(body: unknown): TurnInput {
   const sttLanguage = input.sttLanguage ?? null;
   if (sttLanguage !== null && !isLanguageCode(sttLanguage)) throw new Error('Unsupported sttLanguage');
   if (typeof input.actionId !== 'string' || !/^[A-Za-z0-9-]{8,100}$/.test(input.actionId)) throw new Error('Valid action ID required');
-  return { sessionId, language: input.language, exactText: input.exactText, field, sttLanguage, actionId: input.actionId, consent: input.consent };
+  if (sessionId !== null && input.assistance !== undefined) throw new Error('assistance is given on the opening turn only');
+  const assistance = parseAssistance(input.assistance);
+  return { sessionId, language: input.language, exactText: input.exactText, field, sttLanguage, actionId: input.actionId, consent: input.consent, assistance };
 }
 
 export class RegistrationTurns {
@@ -65,7 +70,8 @@ export class RegistrationTurns {
         if (wait !== null) throw new RegistrationRateLimited(wait);
       }
       session = this.service.createSession(newSessionState(input.language));
-      this.service.recordConsent({ sessionId: session.id, version: consent.version, language: consent.language, recordedBy: context.recordedBy ?? null });
+      this.service.recordConsent({ sessionId: session.id, version: consent.version, language: consent.language, recordedBy: context.recordedBy ?? null,
+        assistance: input.assistance });
     } else {
       session = this.service.getSession(input.sessionId);
     }

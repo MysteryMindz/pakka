@@ -31,7 +31,13 @@ describe('field encryption (AES-256-GCM)', () => {
     vi.stubEnv('PAKKA_DATA_KEY', KEY);
     const sealed = sealText('मेरे सीने में दर्द है', 'safety_alert');
     expect(() => openText(sealed, 'care_question')).toThrow(/could not be decrypted/);
-    const tampered = sealed.slice(0, -2) + (sealed.endsWith('A') ? 'BB' : 'AA');
+    // Flip one real bit of the ciphertext. (Overwriting the last base64 characters is not enough: they can hold only
+    // padding bits, so the value would sometimes be unchanged and the test would fail at random.)
+    const [iv, tag, data] = sealed.slice('enc1:'.length).split('.');
+    const bytes = Buffer.from(data, 'base64url');
+    bytes[0] ^= 0x01;
+    const tampered = `enc1:${iv}.${tag}.${bytes.toString('base64url')}`;
+    expect(tampered).not.toBe(sealed);
     expect(() => openText(tampered, 'safety_alert')).toThrow(/could not be decrypted/);
     vi.stubEnv('PAKKA_DATA_KEY', randomBytes(32).toString('base64'));
     expect(() => openText(sealed, 'safety_alert')).toThrow(/wrong PAKKA_DATA_KEY/);

@@ -112,7 +112,7 @@ describe('care plan core loop (P2 → P3 → P4)', () => {
     const next = service.structureCarePlan(id, { actorRole: 'doctor', notesText: 'Cetirizine 10 mg once daily for 3 days', language: 'en' });
     expect(next.items[0].factId).toBe('care-medicine-2');
     expect(() => service.structureCarePlan(id, { actorRole: 'patient', notesText: 'x', language: 'en' })).toThrow(/doctor/);
-    expect(() => service.structureCarePlan(id, { actorRole: 'doctor', notesText: 'x', language: 'hi' })).toThrow(/English/);
+    expect(() => service.structureCarePlan(id, { actorRole: 'doctor', notesText: 'x', language: 'fr' })).toThrow(/Unsupported language/);
     expect(() => service.structureCarePlan('SYN-OPD-missing', { actorRole: 'doctor', notesText: 'x', language: 'en' })).toThrow('Visit not found');
     service.close();
   });

@@ -1,6 +1,7 @@
 // Multi-item care plan (Round 2 plan B6), parsed only from the doctor's exact words.
 // Every slot the doctor did not say stays null; nothing is inferred. A doctor must confirm each
 // item before any of it reaches a patient, and items are stored as separate facts.
+import { canonicalCareText } from './care-language';
 import type { Encounter, Fact } from './model';
 
 export const careItemTypes = ['medicine', 'test', 'warning', 'avoid', 'followup'] as const;
@@ -47,7 +48,7 @@ const NEGATION = /\b(don'?t|do not|does not|stop|avoid|never|no more|not)\b/i;
 const HEDGE = /\b(maybe|perhaps|approximately|about|around|or|unless|probably|if needed|sos|as needed)\b/i;
 
 function clean(text: string): string {
-  return text.normalize('NFC').replace(/[‘’]/g, "'").replace(/\s+/g, ' ').trim().replace(/[.;!]+$/, '').trim();
+  return text.normalize('NFC').replace(/[‘’]/g, "'").replace(/\s+/g, ' ').trim().replace(/[.;!।]+$/, '').trim();
 }
 
 function unitOf(word: string): DurationUnit | null {
@@ -74,8 +75,10 @@ const FREQUENCY: [RegExp, number][] = [
  * a negation or hedge (those become avoid items or stay for the doctor), or with no frequency at all.
  */
 export function parseMedicine(exactText: string): MedicineItem | null {
-  const text = clean(exactText);
-  if (!text || text.length > 300 || NEGATION.test(text) || HEDGE.test(text)) return null;
+  const original = clean(exactText);
+  // Hindi, Tamil and Hinglish phrases are read through their English form; the doctor's words are what is kept.
+  const text = clean(canonicalCareText(original));
+  if (!text || original.length > 300 || NEGATION.test(text) || HEDGE.test(text)) return null;
   let rest = ` ${text} `;
   const take = (pattern: RegExp): RegExpMatchArray | null => {
     const match = rest.match(pattern);
@@ -109,8 +112,9 @@ export function parseMedicine(exactText: string): MedicineItem | null {
   const dose = doseMatch ? { count: toNumber(doseMatch[1]), form: singular(doseMatch[2].toLowerCase()) } : null;
 
   rest = rest.replace(/^\s*(take|tab\.?|tablet|cap\.?|capsule|syrup|give|start)\s+/i, ' ');
-  const nameMatch = rest.match(/^\s*([a-z][a-z-]*(?:\s+[a-z][a-z-]*){0,3}?)\s+(\d+(?:\.\d+)?)\s*(mg|mcg|g|ml|iu|units?)?\b/i)
-    ?? rest.match(/^\s*([a-z][a-z-]*(?:\s+[a-z][a-z-]*){0,2})\b/i);
+  // Names may be written in any script ("पैरासिटामोल"); they are inserted verbatim, never translated.
+  const nameMatch = rest.match(/^\s*(\p{L}[\p{L}\p{M}-]*(?:\s+\p{L}[\p{L}\p{M}-]*){0,3}?)\s+(\d+(?:\.\d+)?)\s*(mg|mcg|g|ml|iu|units?)?(?![\p{L}\p{M}])/iu)
+    ?? rest.match(/^\s*(\p{L}[\p{L}\p{M}-]*(?:\s+\p{L}[\p{L}\p{M}-]*){0,2})(?![\p{L}\p{M}])/iu);
   if (!nameMatch) return null;
   const name = nameMatch[1].trim();
   if (/^(take|tablet|tablets|one|two|three|and|then)$/i.test(name)) return null;
@@ -122,7 +126,7 @@ export function parseMedicine(exactText: string): MedicineItem | null {
 
   const fillers = new Set(['and', 'a', 'an', 'of', 'the', 'then', 'for', 'x', 'to', 'be', 'taken', 'take', 'tablet', 'tab', 'orally', 'by', 'mouth', ',']);
   const unparsed = rest.split(/[\s,]+/).filter(word => word && !fillers.has(word.toLowerCase()));
-  return { type: 'medicine', name, strength, dose, timesPerDay, schedule, mealTiming, duration, unparsed, exactText: text };
+  return { type: 'medicine', name, strength, dose, timesPerDay, schedule, mealTiming, duration, unparsed, exactText: original };
 }
 
 /** Slots a patient must hear before a medicine can be published. */
@@ -140,7 +144,8 @@ const TEST_WORDS = /\b(tests?|cbc|x-?ray|scan|ultrasound|usg|ecg|ekg|echo|ns1|lf
 
 /** "CBC and dengue NS1 test" → two test items with the same exact sentence. */
 export function parseTests(exactText: string): TestItem[] | null {
-  const text = clean(exactText);
+  const original = clean(exactText);
+  const text = clean(canonicalCareText(original));
   if (!TEST_WORDS.test(text) || NEGATION.test(text) || HEDGE.test(text)) return null;
   const whenMatch = text.match(/\b(today|tomorrow|tonight|now|this evening|tomorrow morning|before the next visit)\b/i);
   const when = whenMatch ? whenMatch[1].toLowerCase() : null;
@@ -150,17 +155,19 @@ export function parseTests(exactText: string): TestItem[] | null {
     .map(part => part.replace(/\b(blood\s+)?tests?\b/ig, '').replace(/\breports?\b/ig, '').replace(/\s+/g, ' ').trim())
     .filter(Boolean);
   if (!names.length || names.some(name => !/^[A-Za-z0-9][A-Za-z0-9 .\-/]{0,39}$/.test(name))) return null;
-  return names.map(name => ({ type: 'test', name, when, exactText: text }));
+  return names.map(name => ({ type: 'test', name, when, exactText: original }));
 }
 
 export function parseFollowUp(exactText: string): FollowUpItem | null {
-  const text = clean(exactText);
+  const original = clean(exactText);
+  const text = clean(canonicalCareText(original));
   const match = text.match(new RegExp(`\\b(review|follow[- ]?up|come back|return|revisit)\\b.*?\\b(?:after|in)\\s+${NUMBER}\\s+(days?|weeks?|months?)\\b`, 'i'));
-  if (!match || HEDGE.test(text)) return null;
+  if (!match || HEDGE.test(text) || (text !== original && NEGATION.test(text))) return null;
   const count = toNumber(match[2]);
   if (!Number.isInteger(count) || count < 1) return null;
   const place = text.match(/\b(?:in|at|to)\s+((?:room|opd|counter|ward)\s+[A-Za-z0-9-]+)/i)?.[1] ?? null;
-  return { type: 'followup', after: { count, unit: unitOf(match[3])! }, place, text, exactText: text };
+  // The doctor's own words are what the patient is shown.
+  return { type: 'followup', after: { count, unit: unitOf(match[3])! }, place, text: original, exactText: original };
 }
 
 export function parseWarning(exactText: string): WarningItem | null {

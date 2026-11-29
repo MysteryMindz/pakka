@@ -8,6 +8,7 @@ import { answerRegistration, emptyRegistration, hasDangerPhrase, nextQuestion, r
 import { localized, routeDepartment, waitEstimate } from '../domain/content';
 import { ContentStore } from './content-store';
 import type { RegistrationSessionState } from '../domain/registration-turn';
+import type { Assistance, Intake, Relation } from '../domain/intake';
 import { defaultDatabasePath } from './auth-store';
 import { openText, sealText } from './data-crypto';
 import { dataMode } from './config';
@@ -169,18 +170,44 @@ export class RegistrationService {
     // Alerts raised during a visit (the hospital guide, G5) name it; registration alerts come before a visit exists.
     const alertColumns = this.db.prepare('PRAGMA table_info(safety_alerts)').all() as { name: string }[];
     if (!alertColumns.some(column => column.name === 'encounter_id')) this.db.exec('ALTER TABLE safety_alerts ADD COLUMN encounter_id TEXT');
+    // Assisted intake (B10): who helped, and who answered and consented when it was not the patient.
+    const consentColumns = new Set((this.db.prepare('PRAGMA table_info(consents)').all() as { name: string }[]).map(column => column.name));
+    for (const [column, type] of [['recorded_by_role', 'TEXT'], ['answered_by', "TEXT NOT NULL DEFAULT 'patient'"], ['representative_name', 'TEXT'], ['representative_relation', 'TEXT']]) {
+      if (!consentColumns.has(column)) this.db.exec(`ALTER TABLE consents ADD COLUMN ${column} ${type}`);
+    }
   }
 
   // ---- Consent (A7) and kiosk rate limit ----------------------------------------------------
 
-  /** Stores an accepted consent. `recordedBy` is the desk user for staff-assisted registration. */
+  /**
+   * Stores an accepted consent. `recordedBy` is the signed-in staff member for assisted registration (from the
+   * login, never the request); `assistance` says whether a representative answered and consented for the patient.
+   */
   recordConsent(input: { sessionId?: string | null; encounterId?: string | null; version: string; language: string;
-    recordedBy?: { id: string; name: string } | null }): string {
+    recordedBy?: { id: string; name: string; role?: string } | null; assistance?: Assistance }): string {
     const id = randomUUID();
-    this.db.prepare(`INSERT INTO consents (id, session_id, encounter_id, version, language, accepted_at, recorded_by_user_id, recorded_by_name)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?)`).run(id, input.sessionId ?? null, input.encounterId ?? null, input.version, input.language,
-      new Date().toISOString(), input.recordedBy?.id ?? null, input.recordedBy?.name ?? null);
+    const representative = input.assistance?.representative ?? null;
+    this.db.prepare(`INSERT INTO consents (id, session_id, encounter_id, version, language, accepted_at, recorded_by_user_id, recorded_by_name,
+      recorded_by_role, answered_by, representative_name, representative_relation)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(id, input.sessionId ?? null, input.encounterId ?? null, input.version, input.language,
+      new Date().toISOString(), input.recordedBy?.id ?? null, input.recordedBy?.name ?? null, input.recordedBy?.role ?? null,
+      input.assistance?.answeredBy ?? 'patient', representative ? sealText(representative.name, 'consent_representative') : null,
+      representative?.relation ?? null);
     return id;
+  }
+
+  /** Assisted intake for a visit: who helped and who answered (null when no consent record exists). */
+  intakeFor(encounterId: string): Intake | null {
+    const row = this.db.prepare('SELECT * FROM consents WHERE encounter_id = ? ORDER BY accepted_at DESC LIMIT 1').get(encounterId) as
+      { recorded_by_name: string | null; recorded_by_role: string | null; answered_by: string | null; representative_name: string | null; representative_relation: string | null } | undefined;
+    if (!row) return null;
+    const representative = row.answered_by === 'representative' && row.representative_name
+      ? { name: openText(row.representative_name, 'consent_representative'), relation: row.representative_relation as Relation } : null;
+    return {
+      assistedBy: row.recorded_by_name ? { name: row.recorded_by_name, role: row.recorded_by_role ?? 'desk' } : null,
+      answeredBy: representative ? 'representative' : 'patient',
+      representative,
+    };
   }
 
   consentFor(input: { sessionId?: string; encounterId?: string }): { version: string; language: string; acceptedAt: string; recordedBy: string | null } | null {

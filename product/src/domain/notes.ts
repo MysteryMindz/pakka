@@ -1,5 +1,6 @@
 // Doctor notes (typically dictated with Wispr Flow) → proposed care items + a dose guard.
 // Nothing here confirms anything: the doctor reviews every proposal and every highlighted span.
+import { LOCAL_GUARD_PATTERNS, needsCanonical } from './care-language';
 import { parseCareSentence, type CareItem } from './care-plan';
 
 export interface ProposedItem { item: CareItem; sentence: string; }
@@ -14,7 +15,8 @@ const MAX_NOTES = 4000;
 /** Splits on sentence ends and new lines; commas are split only when every piece is recognised. */
 export function structureNotes(notes: string): StructuredNotes {
   const text = notes.normalize('NFC').slice(0, MAX_NOTES);
-  const sentences = text.split(/(?<=[.;!?])\s+|\n+|;\s*/).map(part => part.trim()).filter(Boolean);
+  // The Devanagari full stop (।) ends a sentence too.
+  const sentences = text.split(/(?<=[.;!?।])\s+|\n+|;\s*/).map(part => part.trim()).filter(Boolean);
   const proposals: ProposedItem[] = [];
   const unrecognised: string[] = [];
   for (const sentence of sentences) {
@@ -64,7 +66,14 @@ export function doseGuard(text: string, drugNames: string[] = []): GuardSpan[] {
   };
   for (const name of drugNames) {
     const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    for (const match of text.matchAll(new RegExp(`\\b${escaped}\\b`, 'gi'))) add('drug', match.index!, match.index! + match[0].length);
+    // Letter edges for every script: \b only knows ASCII letters, so it misses "पैरासिटामोल".
+    for (const match of text.matchAll(new RegExp(`(?<![\\p{L}\\p{M}])${escaped}(?![\\p{L}\\p{M}])`, 'giu'))) add('drug', match.index!, match.index! + match[0].length);
+  }
+  // Hindi, Tamil and Hinglish phrases first (they are longer and more specific), then the English patterns.
+  if (needsCanonical(text)) {
+    for (const [kind, regex] of LOCAL_GUARD_PATTERNS) {
+      for (const match of text.matchAll(regex)) add(kind, match.index!, match.index! + match[0].length);
+    }
   }
   for (const [kind, regex] of GUARD_PATTERNS) {
     for (const match of text.matchAll(regex)) add(kind, match.index!, match.index! + match[0].length);
