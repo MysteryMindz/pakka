@@ -3,6 +3,7 @@
 // "Your steps today" (guide contract G2–G4): after the doctor publishes the plan, tests first, then the pharmacy,
 // then the doctor's words about the next visit, each with the room and directions in the patient's language.
 // Move on with the buttons or by saying "I'm done" / "where now?". Stale or unpublished plans show no steps.
+import { useLive } from '@/lib/client/use-live';
 import { useCallback, useEffect, useState } from 'react';
 import MicButton, { type MicLabels } from '@/components/MicButton';
 import type { LanguageInfo } from '@/lib/client/api';
@@ -32,9 +33,10 @@ export default function PatientGuide({ visitId, language, ui, draftLabel, micLab
   }, [visitId, language.code]);
   useEffect(() => {
     void refresh();
-    const timer = window.setInterval(() => void refresh(), 8000);
+    const timer = window.setInterval(() => void refresh(), 30_000); // safety net
     return () => window.clearInterval(timer);
   }, [refresh]);
+  useLive([`visit:${visitId}`], () => { void refresh(); });
 
   const say = (text: Localized) => { const target = infoFor(text.language); if (target) void speak(text.text, target); };
 

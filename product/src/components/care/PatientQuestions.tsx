@@ -9,8 +9,8 @@ import { ApiError, getConfig, type LanguageInfo } from '@/lib/client/api';
 import { speak, unlockAudio } from '@/lib/client/speak';
 
 type Result =
-  | { kind: 'answered'; answer: string; sourceText: string; sourceRevision: number; factIds?: string[]; saved: false }
-  | { kind: 'deferred'; answer: string; saved: true };
+  | { kind: 'answered'; answer: string; sourceText: string; sourceRevision: number; factIds?: string[]; saved: false; language?: string; notice?: string | null }
+  | { kind: 'deferred'; answer: string; saved: true; language?: string; draft?: boolean };
 interface SavedQuestion { id: string; exactText: string; }
 
 // English defaults until every pack has these keys (requested from the backend).
@@ -84,7 +84,8 @@ export default function PatientQuestions({ visitId, language, playbackLanguage, 
     {message && <p role="status" className="notice">{message}</p>}
     {result && <div className={`fact-box answer ${result.kind}`} aria-live="polite">
       <h3>{result.kind === 'answered' ? t('fromDoctorWords') : t('savedForDoctor')}</h3>
-      <p className="care-text" lang={result.kind === 'answered' ? playbackLanguage?.bcp47 : language.bcp47}>{result.answer}</p>
+      {result.kind === 'answered' && result.notice && <p className="review-notice" role="note">{result.notice}</p>}
+      <p className="care-text" lang={result.kind === 'answered' ? playbackLanguage?.bcp47 : language.bcp47}>{result.answer}{result.kind === 'deferred' && result.draft && <span className="draft-badge">{ui.draftBadge ?? 'draft translation'}</span>}</p>
       {result.kind === 'answered' && <p className="hint">{t('doctorWords')}: “{result.sourceText}”</p>}
       <button type="button" className="secondary-button" onClick={() => void speak(result.answer, result.kind === 'answered' ? playbackLanguage ?? language : language)}>🔊 {ui.hearAgain ?? 'Hear again'}</button>
     </div>}

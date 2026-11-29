@@ -95,8 +95,9 @@ async function json<T>(response: Response): Promise<T> {
 const visit = (id: string) => `/api/visits/${encodeURIComponent(id)}`;
 const post = (url: string, body: unknown) => fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
 
-export async function structureNotes(visitId: string, notesText: string): Promise<StructureResult> {
-  return json<StructureResult>(await post(`${visit(visitId)}/care-plan/structure`, { actorRole: 'doctor', notesText, language: 'en' }));
+/** `language` is the dictation language (en, hi, ta): Hindi and Tamil notes keep the doctor's words as said (P2). */
+export async function structureNotes(visitId: string, notesText: string, language: LanguageCode = 'en'): Promise<StructureResult> {
+  return json<StructureResult>(await post(`${visit(visitId)}/care-plan/structure`, { actorRole: 'doctor', notesText, language }));
 }
 
 export async function getCarePlan(visitId: string, lang: LanguageCode, view: 'doctor' | 'patient'): Promise<CarePlanView> {

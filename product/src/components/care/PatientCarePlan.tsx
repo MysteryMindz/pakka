@@ -2,6 +2,7 @@
 
 // Patient: the published care plan in the reviewed playback language, read aloud on request, plus teach-back
 // in the patient's own language. Shows nothing old: a stale or unpublished plan shows a waiting message.
+import { useLive } from '@/lib/client/use-live';
 import { useCallback, useEffect, useState } from 'react';
 import BridgePanel from '@/components/care/BridgePanel';
 import PatientGuide from '@/components/care/PatientGuide';
@@ -48,9 +49,10 @@ export default function PatientCarePlan({ visitId }: { visitId: string }) {
   }, [code, visitId]);
   useEffect(() => {
     void refresh();
-    const timer = window.setInterval(() => void refresh(), 5000);
+    const timer = window.setInterval(() => void refresh(), 30_000); // safety net
     return () => window.clearInterval(timer);
   }, [refresh]);
+  useLive([`visit:${visitId}`], () => { void refresh(); });
   useEffect(() => () => stopSpeaking(), []);
 
   const playbackInfo: LanguageInfo | null = view ? infoFor(view.playback.language) : null;

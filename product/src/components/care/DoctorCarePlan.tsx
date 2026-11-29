@@ -3,6 +3,7 @@
 // Doctor: dictate notes (Wispr Flow or typing) → Structure → review items → tick every dose-guard entry → Confirm
 // → Publish. Writes go through the existing commands endpoint (contract P1); nothing reaches the patient before
 // every item is confirmed and published.
+import { useLive } from '@/lib/client/use-live';
 import { useCallback, useEffect, useState } from 'react';
 import { ApiError } from '@/lib/client/api';
 import { getCarePlan, publishPlayback, sendCommand, structureNotes, type CarePlanView, type DoseGuardEntry, type PlanItem, type ProposedItem } from '@/lib/client/care-api';
@@ -53,13 +54,16 @@ export default function DoctorCarePlan({ visitId }: { visitId: string }) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const [withdrawing, setWithdrawing] = useState<string | null>(null);
+  // Dictation language (P2): English, or Hindi/Tamil notes, structured from whole phrases with the doctor's words kept.
+  const [notesLanguage, setNotesLanguage] = useState<'en' | 'hi' | 'ta'>('en');
 
   const refresh = useCallback(async () => { setView(await getCarePlan(visitId, 'en', 'doctor')); }, [visitId]);
   useEffect(() => {
     refresh().catch(() => setMessage('Could not load the care plan. Refresh the page.'));
-    const timer = window.setInterval(() => { refresh().catch(() => undefined); }, 4000);
+    const timer = window.setInterval(() => { refresh().catch(() => undefined); }, 30_000); // safety net
     return () => window.clearInterval(timer);
   }, [refresh]);
+  useLive([`visit:${visitId}`], () => { void refresh(); });
 
   function takenIds(except?: string): Set<string> {
     return new Set([...(view?.items ?? []).map(item => item.factId), ...drafts.map(draft => draft.factId)].filter(id => id !== except));
@@ -75,7 +79,7 @@ export default function DoctorCarePlan({ visitId }: { visitId: string }) {
     if (!notes.trim()) return;
     setBusy(true); setMessage('');
     try {
-      const result = await structureNotes(visitId, notes);
+      const result = await structureNotes(visitId, notes, notesLanguage);
       const taken = takenIds();
       const next: Draft[] = [];
       setGuard([]); setChecked(new Set());
@@ -95,7 +99,7 @@ export default function DoctorCarePlan({ visitId }: { visitId: string }) {
   async function restructure(words: string, target: { draft?: Draft; saved?: PlanItem; unparsedIndex?: number }) {
     setBusy(true); setMessage('');
     try {
-      const result = await structureNotes(visitId, words);
+      const result = await structureNotes(visitId, words, notesLanguage);
       const existing = target.draft ?? target.saved;
       // One sentence can hold several tests ("CBC and urine routine"); keep the one being edited.
       const sameTest = existing?.kind === 'care_test' && result.items.length > 1 && result.items.every(item => item.kind === 'care_test')
@@ -175,6 +179,11 @@ export default function DoctorCarePlan({ visitId }: { visitId: string }) {
 
   return <section className="panel care-doctor" aria-label="Care plan dictation">
     <h2>Care plan</h2>
+    <label className="field-label inline-select">Language of the notes
+      <select value={notesLanguage} onChange={event => setNotesLanguage(event.target.value as 'en' | 'hi' | 'ta')}>
+        <option value="en">English</option><option value="hi">हिन्दी (Hindi)</option><option value="ta">தமிழ் (Tamil)</option>
+      </select>
+    </label>
     <label htmlFor="doctorNotes" className="field-label">Dictated notes</label>
     <p className="hint">Click in the box and dictate with Wispr Flow, or type. Say each medicine in full: name, strength, how many, how often, before or after food, and for how many days. Nothing is saved until you confirm.</p>
     <textarea id="doctorNotes" className="notes-box" value={notes} rows={6} onChange={event => setNotes(event.target.value)}

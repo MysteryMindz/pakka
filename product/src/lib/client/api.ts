@@ -44,6 +44,8 @@ export interface TurnRequest {
   actionId: string;
   /** Required on the opening turn (auth contract A7): no consent, no session. */
   consent?: { version: string; language: LanguageCode; accepted: true };
+  /** Assisted intake (I1): who answered. Only on the opening turn; omitted = the patient answered. */
+  assistance?: { answeredBy: 'patient' } | { answeredBy: 'representative'; representative: { name: string; relation: string } };
 }
 
 export interface TurnResponse {
@@ -72,6 +74,9 @@ export interface RegistrationReceipt {
   language?: LanguageCode;
   /** The patient's sign-in (auth contract A6). The temporary password is returned once; null for returning patients. */
   patientAccount?: { username: string; temporaryPassword: string | null; isNew: boolean };
+  /** True when the server signed the patient in on this device (own phone); false on a staff or kiosk device. */
+  signedIn?: boolean;
+  intake?: { assistedBy: { name: string; role: string } | null; answeredBy: 'patient' | 'representative'; representative?: { name: string; relation: string } | null } | null;
 }
 
 export class ApiError extends Error {

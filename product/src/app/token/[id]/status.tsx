@@ -4,6 +4,7 @@
 // the room, floor and directions in the patient's language plus a wait estimate (contract C8). The estimate is
 // always labelled as an estimate, never a promise.
 import { useEffect, useState } from 'react';
+import { useLive } from '@/lib/client/use-live';
 
 interface Localized { text: string; language: string; draft: boolean; }
 interface TokenStatus {
@@ -22,6 +23,8 @@ const Shown = ({ value }: { value: Localized }) => <>{value.text}{value.draft &&
 export default function TokenStatusPanel({ encounterId }: { encounterId: string }) {
   const [status, setStatus] = useState<TokenStatus | null>(null);
   const [message, setMessage] = useState('');
+  const [tick, setTick] = useState(0);
+  useLive([`visit:${encounterId}`, 'queue'], () => setTick(value => value + 1));
   useEffect(() => {
     let active = true;
     async function refresh() {
@@ -33,9 +36,9 @@ export default function TokenStatusPanel({ encounterId }: { encounterId: string 
       } catch { if (active) setMessage('Live token status unavailable. Ask registration staff.'); }
     }
     void refresh();
-    const timer = window.setInterval(refresh, 4000);
+    const timer = window.setInterval(refresh, 30_000); // safety net
     return () => { active = false; window.clearInterval(timer); };
-  }, [encounterId]);
+  }, [encounterId, tick]);
 
   const room = status?.roomDetails;
   return <section className="panel" aria-label="Live token status">

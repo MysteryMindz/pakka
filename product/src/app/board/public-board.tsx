@@ -1,13 +1,30 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import { useLive } from '@/lib/client/use-live';
 import type { QueueSnapshot } from '@/server/registration-service';
 
-const departments = ['GM', 'GD', 'PD', 'DE', 'OP', 'DN'];
+
+/** Department codes from the hospital's published content (content contract C6); a fallback while it loads. */
+function usePublishedDepartments(): string[] {
+  const [codes, setCodes] = useState<string[]>(['GM']);
+  const load = useCallback(() => {
+    fetch('/api/hospital?lang=en', { cache: 'no-store' })
+      .then(response => response.ok ? response.json() as Promise<{ departments?: { code: string }[] }> : null)
+      .then(body => { if (body?.departments?.length) setCodes(body.departments.map(item => item.code)); })
+      .catch(() => undefined);
+  }, []);
+  useEffect(() => { load(); }, [load]);
+  useLive(['content'], load);
+  return codes;
+}
 
 export default function PublicBoard() {
   const [queues, setQueues] = useState<QueueSnapshot[]>([]);
   const [message, setMessage] = useState('');
+  const departments = usePublishedDepartments();
+  const [tick, setTick] = useState(0);
+  useLive(['queue'], () => setTick(value => value + 1));
   useEffect(() => {
     let active = true;
     async function refresh() {
@@ -21,9 +38,9 @@ export default function PublicBoard() {
       } catch { if (active) setMessage('Board is temporarily unavailable. Ask registration staff.'); }
     }
     void refresh();
-    const timer = window.setInterval(refresh, 4000);
+    const timer = window.setInterval(refresh, 30_000); // safety net; live updates do the rest
     return () => { active = false; window.clearInterval(timer); };
-  }, []);
+  }, [departments, tick]);
   return <section className="panel">
     <p role="status">{message}</p>
     <div className="board-grid">{queues.map(queue => <div className="board-card" key={queue.departmentCode}>

@@ -336,3 +336,33 @@ img, svg { max-width: 100%; }
   .toolbar label { flex: 1 1 100%; }
   .toolbar input { width: 100%; }
 }
+
+/* Vitals, summary, assisted intake */
+.vital-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin: 10px 0 0; padding: 0; list-style: none; }
+.panel .vital-list li { margin: 0; }
+.vital { display: grid; gap: 2px; padding: 12px; border: 1px solid #d0d9d4; border-left: 5px solid #c4d2c9; border-radius: 10px; background: #fff; }
+.vital.normal { border-left-color: #168654; }
+.vital.high, .vital.low { border-left-color: #bd8b29; }
+.vital.urgent { border-left-color: #9d2727; background: #fff3f1; }
+.vital-name { color: #315d52; font-size: .85rem; font-weight: 700; }
+.vital-value { font-size: 1.4rem; font-weight: 800; }
+.vital-flag { justify-self: start; padding: 2px 8px; border-radius: 6px; font-size: .78rem; font-weight: 700; text-transform: uppercase; }
+.vital-flag.normal { background: #d7efe1; color: #0c5d3c; }
+.vital-flag.high, .vital-flag.low, .vital-flag.outside_range { background: #fff1cd; color: #805b00; }
+.vital-flag.urgent { background: #9d2727; color: #fff; }
+.vital-flag.not_checked { background: #eef1ef; color: #486059; }
+.vitals-check { margin-top: 12px; }
+.vital-records { padding-left: 18px; }
+.vital-records li.withdrawn > span { text-decoration: line-through; color: #8a9893; }
+.summary-lines { display: grid; gap: 8px; margin: 10px 0 0; padding: 0; list-style: none; }
+.panel .summary-lines li { margin: 0; }
+.summary-line { display: grid; grid-template-columns: 120px 1fr; gap: 4px 12px; padding: 10px 12px; border-radius: 10px; background: #f6f8f7; }
+.summary-line.urgent { background: #fff3f1; border-left: 5px solid #9d2727; }
+.summary-line.attention { background: #fffaf0; border-left: 5px solid #bd8b29; }
+.summary-source { color: #315d52; font-size: .8rem; font-weight: 700; text-transform: uppercase; }
+.summary-words { grid-column: 2; font-size: .9rem; }
+.choice-row { display: flex; flex-wrap: wrap; gap: 10px; }
+.choice { display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 10px 14px; border: 2px solid #c4d2c9; border-radius: 10px; cursor: pointer; }
+.choice.on { border-color: #144f40; background: #e3f1e8; }
+.inline-select select { display: inline-block; width: auto; margin: 0 0 0 8px; }
+@media (max-width: 640px) { .summary-line { grid-template-columns: 1fr; } .summary-words { grid-column: 1; } }

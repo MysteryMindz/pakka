@@ -3,13 +3,14 @@
 // Patient registration on POST /api/registration/turn (contract §6). The server owns the form: field order,
 // parsing, danger check and language switching. This screen shows, speaks and collects words only.
 import { useCallback, useEffect, useRef, useState } from 'react';
+import AssistedIntake, { assistanceReady, type Assistance } from '@/components/AssistedIntake';
 import ConsentCard from '@/components/ConsentCard';
 import DemoBanner from '@/components/DemoBanner';
 import KioskReceipt from '@/components/KioskReceipt';
 import LanguagePicker from '@/components/LanguagePicker';
 import MicButton from '@/components/MicButton';
 import { ApiError, fieldKeys, fill, getConfig, register, registrationTurn, type AppConfig, type FieldKey, type LanguageInfo, type RegistrationReceipt, type TurnResponse } from '@/lib/client/api';
-import { getConsent, type ConsentText } from '@/lib/client/auth-api';
+import { getConsent, me, type ConsentText, type SessionUser } from '@/lib/client/auth-api';
 import { speak, stopSpeaking, unlockAudio } from '@/lib/client/speak';
 import { useLanguage } from '@/lib/client/use-language';
 
@@ -20,6 +21,8 @@ const registerDefaults: Record<string, string> = {
   receiptSignIn: 'Your sign-in for Pakka', receiptId: 'ID', receiptPassword: 'Password',
   receiptWriteDown: 'Write these down or take a photo. Sign in on your phone to see your token and your care plan. You can change the password later.',
   receiptReturning: 'Sign in with your ID and your own password.',
+  representativeMissing: 'Enter the name and relation of the person answering first.',
+  receiptStaff: 'Give these details to the patient (or write them on the token slip). They sign in on their own phone later.',
   receiptClears: 'This screen clears in {seconds} seconds.', receiptDone: 'Done', receiptOpen: 'Open my visit', receiptReview: 'Staff will confirm the department and room.',
   tokenTitle: 'Your token',
 };
@@ -58,6 +61,9 @@ export default function RegistrationWorkbench() {
   const [consent, setConsent] = useState<ConsentText | null>(null);
   const [consentState, setConsentState] = useState<ConsentState>('loading');
   const [receipt, setReceipt] = useState<RegistrationReceipt | null>(null);
+  // Staff-assisted registration: a desk, nurse or admin signed in on this device (I1). Kiosks have nobody signed in.
+  const [helper, setHelper] = useState<SessionUser | null>(null);
+  const [assistance, setAssistance] = useState<Assistance>({ answeredBy: 'patient' });
   // ?device=own (the QR poster flow): the patient's own phone, so they are signed in and nothing auto-clears.
   const [ownDevice] = useState(() => typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('device') === 'own');
   const ui = pack?.ui ?? {};
@@ -82,7 +88,8 @@ export default function RegistrationWorkbench() {
       const opening = !turn?.sessionId && !exactText;
       const response = await registrationTurn({ sessionId: turn?.sessionId ?? null, language: target, exactText,
         field: options.field ?? null, sttLanguage: exactText ? sttLanguage : null, actionId: pending.current.actionId,
-        ...(opening && consent && consentState === 'accepted' ? { consent: { version: consent.version, language: consent.language, accepted: true as const } } : {}) });
+        ...(opening && consent && consentState === 'accepted' ? { consent: { version: consent.version, language: consent.language, accepted: true as const } } : {}),
+        ...(opening && helper && assistance.answeredBy === 'representative' ? { assistance: { ...assistance, representative: { ...assistance.representative, name: assistance.representative.name.trim() } } } : {}) });
       pending.current = null;
       setTurn(response);
       if (response.language !== target) setCode(response.language);
@@ -98,9 +105,10 @@ export default function RegistrationWorkbench() {
       } else setNotice(error instanceof ApiError && error.status === 422 ? error.message : 'connectionError');
       return null;
     } finally { setBusy(false); }
-  }, [code, consent, consentState, setCode, sttLanguage, turn?.sessionId]);
+  }, [assistance, code, consent, consentState, helper, setCode, sttLanguage, turn?.sessionId]);
 
   useEffect(() => { getConfig().then(setConfig).catch(() => setConfig(null)); }, []);
+  useEffect(() => { me().then(({ user }) => { if (['desk', 'nurse', 'admin'].includes(user.role)) setHelper(user); }).catch(() => undefined); }, []);
 
   // Consent first (auth contract A7), in the chosen language, until the patient accepts it.
   useEffect(() => {
@@ -163,7 +171,7 @@ export default function RegistrationWorkbench() {
       // syntheticAcknowledged only in synthetic data mode (auth contract A0).
       const synthetic = config?.dataMode !== 'real';
       const result = await register({ sessionId: turn.sessionId, actionId: pending.current.actionId,
-        ...(synthetic ? { syntheticAcknowledged: true as const } : {}), ...(ownDevice ? { signIn: true as const } : {}) });
+        ...(synthetic ? { syntheticAcknowledged: true as const } : {}), ...(ownDevice && !helper ? { signIn: true as const } : {}) });
       pending.current = null;
       if (result.patientAccount) { setReceipt(result); setBusy(false); setNotice(null); }
       else window.location.assign(`/token/${encodeURIComponent(result.encounterId)}`); // server without patient accounts
@@ -187,7 +195,7 @@ export default function RegistrationWorkbench() {
   if (!pack || !info) return <section className="panel" aria-busy="true"><p>Loading…</p></section>;
 
   // A fresh page clears the receipt, the sign-in details and every answer: the next person starts clean.
-  if (receipt) return <KioskReceipt receipt={receipt} ui={t} ownDevice={ownDevice}
+  if (receipt) return <KioskReceipt receipt={receipt} ui={t} ownDevice={ownDevice && receipt.signedIn !== false} staffDevice={Boolean(helper)}
     onDone={() => ownDevice ? window.location.assign(`/patient/${encodeURIComponent(receipt.encounterId)}`) : window.location.reload()} />;
 
   if (consentState === 'loading' || ((consentState === 'show' || consentState === 'declined') && consent)) {
@@ -196,9 +204,10 @@ export default function RegistrationWorkbench() {
       <p className="lead">{ui.welcome}</p>
       <LanguagePicker languages={language.languages} value={code} onChange={next => void pickLanguage(next)}
         label={ui.chooseLanguage} draftLabel={ui.draftBadge} />
+      {helper && <AssistedIntake value={assistance} onChange={setAssistance} ui={ui} helper={helper.name} />}
       {consent && consentState !== 'loading'
         ? <ConsentCard consent={consent} language={info} ui={key => t(key)} draftLabel={ui.draftBadge} busy={busy}
-          declined={consentState === 'declined'} onAccept={() => setConsentState('accepted')} onDecline={() => setConsentState('declined')} />
+          declined={consentState === 'declined'} onAccept={() => { if (assistanceReady(assistance)) setConsentState('accepted'); else setNotice('representativeMissing'); }} onDecline={() => setConsentState('declined')} />
         : <p aria-busy="true">…</p>}
       {notice && <p className="notice" role="status">{ui[notice] ?? notice}</p>}
     </div>;

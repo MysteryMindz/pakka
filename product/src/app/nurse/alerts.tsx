@@ -3,9 +3,10 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import type { SafetyAlert } from '@/server/registration-service';
+import { useLive } from '@/lib/client/use-live';
 
 // Alerts raised inside a visit (for example from the hospital guide) name it; registration alerts come before a visit.
-type Alert = SafetyAlert & { encounterId?: string | null };
+type Alert = SafetyAlert & { encounterId?: string | null; source?: 'danger_phrase' | 'vitals' };
 
 export default function NurseAlerts() {
   const [alerts, setAlerts] = useState<Alert[]>([]);
@@ -20,9 +21,10 @@ export default function NurseAlerts() {
 
   useEffect(() => {
     refresh().catch(() => setMessage('Alerts could not load. Refresh this page.'));
-    const timer = window.setInterval(() => refresh().catch(() => {}), 4000);
+    const timer = window.setInterval(() => refresh().catch(() => {}), 30_000); // safety net
     return () => window.clearInterval(timer);
   }, [refresh]);
+  useLive(['alerts'], () => { refresh().catch(() => undefined); });
 
   async function acknowledge(alert: Alert) {
     if (busy) return;
@@ -48,7 +50,7 @@ export default function NurseAlerts() {
     <p className="hint">Raised when a patient says a danger phrase (a limited phrase check, not a diagnosis, and no automatic dispatch). A patient must still go to staff directly. Go to the patient first, then acknowledge.</p>
     <p role="status">{message}</p>
     {pending.length ? <ul className="alert-list">{pending.map(alert => <li key={alert.id}>
-      <strong>Needs human review</strong>
+      <strong>{alert.source === 'vitals' ? 'Urgent vitals: tell the doctor now' : 'Danger phrase: needs human review'}</strong>
       <p>Heard: “{alert.exactText}”</p>
       <small>Received {new Date(alert.createdAt).toLocaleString()}{alert.encounterId ? <> · <Link href={`/patient/${encodeURIComponent(alert.encounterId)}`}>Open this patient&apos;s visit</Link></> : ' · at registration (no visit yet)'}</small>
       <button type="button" disabled={busy} onClick={() => acknowledge(alert)}>Acknowledge alert</button>

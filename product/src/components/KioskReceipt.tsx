@@ -10,10 +10,12 @@ const kioskSeconds = 120;
 /** "48219370" → "4821 9370": easier to read aloud and copy onto paper. */
 const grouped = (password: string) => /^\d{8}$/.test(password) ? `${password.slice(0, 4)} ${password.slice(4)}` : password;
 
-export default function KioskReceipt({ receipt, ui, onDone, ownDevice = false }: {
+export default function KioskReceipt({ receipt, ui, onDone, ownDevice = false, staffDevice = false }: {
   receipt: RegistrationReceipt;
   /** The patient's own phone: they are already signed in, and the slip stays until they move on. */
   ownDevice?: boolean;
+  /** Registered with staff help: the details are for the staff member to hand over. */
+  staffDevice?: boolean;
   ui: (key: string, values?: Record<string, string | number>) => string;
   onDone: () => void;
 }) {
@@ -37,7 +39,7 @@ export default function KioskReceipt({ receipt, ui, onDone, ownDevice = false }:
         <dt>{ui('receiptId')}</dt><dd className="slip-value">{account.username}</dd>
         {account.temporaryPassword && <><dt>{ui('receiptPassword')}</dt><dd className="slip-value">{grouped(account.temporaryPassword)}</dd></>}
       </dl>
-      <p>{account.temporaryPassword ? ui('receiptWriteDown') : ui('receiptReturning')}</p>
+      <p>{account.temporaryPassword ? (staffDevice ? ui('receiptStaff') : ui('receiptWriteDown')) : ui('receiptReturning')}</p>
     </div>}
     {!ownDevice && <p className="hint">{ui('receiptClears', { seconds: Math.max(0, left) })}</p>}
     <button type="button" onClick={onDone}>{ownDevice ? ui('receiptOpen') : ui('receiptDone')}</button>

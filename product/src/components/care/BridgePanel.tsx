@@ -3,6 +3,7 @@
 // Live doctor–patient conversation (contract P6). The patient sees approved translations of the doctor's
 // non-clinical words, or the doctor's own words when there is no translation. Clinical words (drugs, numbers,
 // frequencies, negations) never go through the bridge: they belong in the care plan.
+import { useLive } from '@/lib/client/use-live';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import MicButton, { type MicLabels } from '@/components/MicButton';
 import type { LanguageInfo } from '@/lib/client/api';
@@ -41,9 +42,10 @@ export default function BridgePanel({ visitId, role, language, title, labels, in
   }, [visitId, role]);
   useEffect(() => {
     void refresh();
-    const timer = window.setInterval(() => void refresh(), 3000);
+    const timer = window.setInterval(() => void refresh(), 30_000); // safety net
     return () => window.clearInterval(timer);
   }, [refresh]);
+  useLive([`visit:${visitId}`], () => { void refresh(); });
 
   async function send() {
     const exactText = words.trim();
