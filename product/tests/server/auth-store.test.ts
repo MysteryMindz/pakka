@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
-  AuthError, AuthStore, LOCKOUT_MAX_FAILURES, SESSION_ABSOLUTE_MS, SESSION_IDLE_MS, hashPassword, verifyPassword,
+  AuthError, AuthStore, LOCKOUT_MAX_FAILURES, LOCKOUT_MAX_FAILURES_PER_CLIENT, SESSION_ABSOLUTE_MS, SESSION_IDLE_MS,
+  hashPassword, verifyPassword,
 } from '../../src/server/auth-store';
 
 const PASSWORD = 'correct horse battery';
@@ -65,10 +66,10 @@ describe('login, sessions and lockout', () => {
     store.close();
   });
 
-  it('locks a device after 5 failures across different usernames', () => {
+  it('locks a device only after 30 failures across different usernames (hospital PCs share an address)', () => {
     const { store } = storeWithAdmin();
     const now = Date.now();
-    for (let i = 0; i < LOCKOUT_MAX_FAILURES; i++) expect(() => store.login(`guess-${i}`, 'not the password', 'device-x', now)).toThrow(/Wrong/);
+    for (let i = 0; i < LOCKOUT_MAX_FAILURES_PER_CLIENT; i++) expect(() => store.login(`guess-${i}`, 'not the password', 'device-x', now)).toThrow(/Wrong/);
     expect(() => store.login('admin', PASSWORD, 'device-x', now)).toThrow(/Too many/);
     expect(store.login('admin', PASSWORD, 'device-y', now).user.role).toBe('admin');
     store.close();

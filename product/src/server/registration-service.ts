@@ -6,6 +6,7 @@ import type { Encounter, Fact } from '../domain/model';
 import { isLanguageCode, type LanguageCode } from '../domain/languages';
 import { answerRegistration, departmentFor, emptyRegistration, hasDangerPhrase, nextQuestion, registrationFields, type RegistrationDraft, type RegistrationField } from '../domain/registration';
 import type { RegistrationSessionState } from '../domain/registration-turn';
+import { defaultDatabasePath } from './auth-store';
 
 export interface RegisterInput {
   answers: Partial<Record<RegistrationField, string>>;
@@ -63,7 +64,7 @@ export function indiaDay(now = new Date()): string {
 export class RegistrationService {
   private db: DatabaseSync;
 
-  constructor(path = resolve(process.cwd(), 'data', 'pakka.db')) {
+  constructor(path = defaultDatabasePath()) {
     if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true });
     this.db = new DatabaseSync(path);
     this.db.exec(`

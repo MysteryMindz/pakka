@@ -25,7 +25,7 @@ const username = argument('username');
 const name = argument('name');
 const role = argument('role');
 const visit = argument('visit');
-const db = argument('db') ?? resolve(process.cwd(), 'data', 'pakka.db');
+const db = argument('db') ?? (process.env.PAKKA_DB_PATH?.trim() || resolve(process.cwd(), 'data', 'pakka.db'));
 const patient = role === 'patient';
 if (!name || (patient ? !visit : !username || !staffRoles.includes(role))) {
   console.error(`Usage: npm run create-user -- --username <name> --name "<full name>" --role <${staffRoles.join('|')}> [--must-change] [--db <path>]`);

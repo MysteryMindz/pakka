@@ -130,12 +130,12 @@ describe('role checks on staff endpoints', () => {
     expect((await structure.POST(request('/api/visits/SYN-OPD-auth/care-plan/structure', { method: 'POST', body: notes, cookie }), params('SYN-OPD-auth'))).status).toBe(200);
   });
 
-  it('can be switched off only in synthetic mode, for the move to logins', async () => {
+  it('cannot be switched off any more, and refuses real data mode until every protection exists', async () => {
     vi.stubEnv('PAKKA_AUTH_ENFORCE', 'off');
     const { POST } = await import('../../src/app/api/visits/[id]/care-plan/structure/route');
-    expect((await POST(request('/api/visits/SYN-OPD-auth/care-plan/structure', { method: 'POST', body: notes }), params('SYN-OPD-auth'))).status).toBe(200);
+    expect((await POST(request('/api/visits/SYN-OPD-auth/care-plan/structure', { method: 'POST', body: notes }), params('SYN-OPD-auth'))).status).toBe(401);
     const { GET } = await import('../../src/app/api/config/route');
-    expect(await GET().json()).toMatchObject({ dataMode: 'synthetic', authEnforced: false });
+    expect(await GET().json()).toMatchObject({ dataMode: 'synthetic', authEnforced: true });
     vi.stubEnv('PAKKA_DATA_MODE', 'real');
     expect(() => GET()).toThrow(/refused/);
   });

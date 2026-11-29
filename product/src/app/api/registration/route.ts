@@ -1,6 +1,6 @@
 import { checkConsent, ConsentRequired } from '@/domain/consent';
 import { authStore, signInPatient } from '@/server/auth';
-import { authEnforced, dataMode } from '@/server/config';
+import { dataMode } from '@/server/config';
 import { registrationService } from '@/server/registration-demo';
 import { SessionNotFound, type RegistrationReceipt } from '@/server/registration-service';
 import { registrationFields, type RegistrationField } from '@/domain/registration';
@@ -37,10 +37,9 @@ export async function POST(request: Request): Promise<Response> {
       return withPatientAccount(request, receipt, body.signIn === true);
     }
 
-    // Original one-shot body, kept for existing screens and tests. It needs consent too, except during
-    // the synthetic-mode move to logins (PAKKA_AUTH_ENFORCE=off), so old journeys keep running.
+    // Original one-shot body, kept for existing screens and tests; it needs consent too.
     if (!body.answers || typeof body.answers !== 'object' || Array.isArray(body.answers)) throw new Error('Answers required');
-    const consent = authEnforced() ? checkConsent(body.consent, dataMode()) : null;
+    const consent = checkConsent(body.consent, dataMode());
     const raw = body.answers as Record<string, unknown>;
     const answers: Partial<Record<RegistrationField, string>> = {};
     for (const field of registrationFields) {
@@ -48,7 +47,7 @@ export async function POST(request: Request): Promise<Response> {
       answers[field] = raw[field] as string;
     }
     const receipt = registrationService().register({ answers, actionId, syntheticAcknowledged });
-    if (consent && !registrationService().consentFor({ encounterId: receipt.encounterId })) {
+    if (!registrationService().consentFor({ encounterId: receipt.encounterId })) {
       registrationService().recordConsent({ encounterId: receipt.encounterId, version: consent.version, language: consent.language });
     }
     return withPatientAccount(request, receipt, body.signIn === true);

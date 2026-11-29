@@ -19,17 +19,6 @@ export function dataMode(env: Record<string, string | undefined> = process.env):
   throw new Error(`Unknown PAKKA_DATA_MODE "${mode}"; use synthetic or real.`);
 }
 
-/**
- * Logins are enforced by default. PAKKA_AUTH_ENFORCE=off is a temporary escape hatch for the move to
- * logins (synthetic mode only), so screens and journeys keep working until they sign in.
- */
-export function authEnforced(env: Record<string, string | undefined> = process.env): boolean {
-  if (env.PAKKA_AUTH_ENFORCE?.trim() === 'off') {
-    if (dataMode(env) !== 'synthetic') throw new Error('PAKKA_AUTH_ENFORCE=off is only allowed in synthetic mode.');
-    return false;
-  }
-  return true;
-}
 
 function key(value: string | undefined): string | null {
   const trimmed = value?.trim();
@@ -47,7 +36,8 @@ export function providerConfig(env: Record<string, string | undefined> = process
 export interface PublicConfig {
   demoMode: boolean;
   dataMode: DataMode;
-  authEnforced: boolean;
+  /** Always true: logins can no longer be switched off. Kept for clients that read it. */
+  authEnforced: true;
   providers: { ai: 'claude' | 'rules'; stt: 'sarvam' | 'browser'; tts: 'sarvam' | 'browser' };
 }
 
@@ -56,7 +46,7 @@ export function publicConfig(config: ProviderConfig = providerConfig(), env: Rec
   return {
     demoMode: config.anthropicApiKey === null,
     dataMode: dataMode(env),
-    authEnforced: authEnforced(env),
+    authEnforced: true,
     providers: {
       ai: config.anthropicApiKey ? 'claude' : 'rules',
       stt: config.sarvamApiKey ? 'sarvam' : 'browser',
