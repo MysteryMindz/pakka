@@ -8,9 +8,9 @@ import { canonicalImplantSize, demoAngioplastyRule, evaluateClaim } from '../dom
 import { buildClaimPackPdf } from './exports';
 import { defaultDatabasePath } from './auth-store';
 import { currentCarePlan, isCareKind, planBlockers } from '../domain/care-plan';
-import { carePlanView, structureView, type StructureView } from '../domain/care-plan-view';
+import { carePlanView, playbackLanguage, structureView, type StructureView } from '../domain/care-plan-view';
 import { answerPlanQuestion } from '../domain/care-plan-questions';
-import type { LanguageCode } from '../domain/languages';
+import { isLanguageCode, type LanguageCode } from '../domain/languages';
 import { dataMode } from './config';
 import { isVisitIdForMode } from './visit-ids';
 import type { Encounter, OutputKind } from '../domain/model';
@@ -36,9 +36,19 @@ interface AttachmentAction { encounterId: string; expectedRevision: number; acti
 export interface UploadAttachmentInput extends AttachmentAction { name: string; mime: string; bytes: Uint8Array; }
 export interface ReviewAttachmentInput extends AttachmentAction { reviewedValue: string; reviewer: string; }
 export interface AcknowledgeInput { encounterId: string; expectedRevision: number; actionId: string; actorRole: ActorRole; typedName: string; registration: string; }
+/**
+ * `language` is the language of `answer`. Clinical answers stay in English until the asked language's pack is reviewed;
+ * `notice` then says so. `draft` marks a draft translation of the non-clinical "saved for the doctor" reply.
+ */
 export type CareQuestionResult =
-  | { kind: 'answered'; answer: string; sourceText: string; sourceRevision: number; saved: false; factIds?: string[] }
-  | { kind: 'deferred'; answer: string; saved: true; question: CareQuestion };
+  | { kind: 'answered'; answer: string; sourceText: string; sourceRevision: number; saved: false; factIds?: string[]; language: LanguageCode; notice: string | null }
+  | { kind: 'deferred'; answer: string; saved: true; question: CareQuestion; language: LanguageCode; draft: boolean };
+
+const DEFERRED_PLAN: Record<LanguageCode, { text: string; draft: boolean }> = {
+  en: { text: 'The doctor did not say this in your current care plan. Your exact question is saved for the doctor. For medical concerns now, speak to a clinician.', draft: false },
+  hi: { text: 'डॉक्टर ने आपकी मौजूदा देखभाल योजना में यह नहीं बताया है। आपका सवाल जैसा आपने पूछा, डॉक्टर के लिए सहेज लिया गया है। अभी कोई चिकित्सा चिंता हो तो किसी डॉक्टर या नर्स से बात करें।', draft: true },
+  ta: { text: 'உங்கள் தற்போதைய சிகிச்சைத் திட்டத்தில் மருத்துவர் இதைச் சொல்லவில்லை. நீங்கள் கேட்ட கேள்வி அப்படியே மருத்துவருக்காகச் சேமிக்கப்பட்டது. இப்போது மருத்துவக் கவலை இருந்தால், மருத்துவர் அல்லது செவிலியரிடம் பேசுங்கள்.', draft: true },
+};
 
 /**
  * The Ayushman desk claim pack runs on an illustrative demo rule (one angioplasty package), so it is
@@ -88,25 +98,31 @@ export class VisitService {
     const snapshot = this.store.get(input.encounterId);
     if (!snapshot) throw new Error('Visit not found');
 
-    // P7: a multi-item plan answers only from its confirmed, currently published items (English in Phase 2).
+    // P7: a multi-item plan answers only from its confirmed, currently published items. Questions may be asked in
+    // English, Hindi or Tamil; the clinical answer is in the playback language (English until a pack is reviewed).
+    const asked = input.language ?? 'en';
     if (snapshot.encounter.facts.some(fact => isCareKind(fact.kind))) {
       const plan = currentCarePlan(snapshot.encounter);
       const playback = snapshot.outputs.patient_playback;
       const published = playback.status === 'current' && planBlockers(plan).length === 0;
-      const found = published && (input.language ?? 'en') === 'en'
-        ? answerPlanQuestion(plan.entries.map(entry => ({ factId: entry.factId, item: entry.item })), exactText) : null;
-      if (found) return { kind: 'answered', answer: found.answer, sourceText: found.sourceText, sourceRevision: playback.sourceRevision!, saved: false, factIds: found.factIds };
+      const found = published ? answerPlanQuestion(plan.entries.map(entry => ({ factId: entry.factId, item: entry.item })), exactText) : null;
+      if (found) {
+        const { language, notice } = playbackLanguage(asked);
+        return { kind: 'answered', answer: found.answer, sourceText: found.sourceText, sourceRevision: playback.sourceRevision!, saved: false,
+          factIds: found.factIds, language, notice };
+      }
       const question = this.store.addCareQuestion(input.encounterId, input.actionId, exactText, published ? playback.sourceRevision : null);
-      return { kind: 'deferred', answer: 'The doctor did not say this in your current care plan. Your exact question is saved for the doctor. For medical concerns now, speak to a clinician.', saved: true, question };
+      return { kind: 'deferred', answer: DEFERRED_PLAN[asked].text, saved: true, question, language: asked, draft: DEFERRED_PLAN[asked].draft };
     }
     const fact = currentFact(snapshot.encounter, 'care-instruction');
     const instruction = fact && fact.status === 'confirmed' && snapshot.outputs.patient_playback.status === 'current'
       ? readInstruction(fact.value) : null;
     const current = instruction && fact?.source.exactText === instruction.exactText ? instruction : null;
     const answer = current ? answerCareQuestion(current, exactText) : null;
-    if (answer && fact) return { kind: 'answered', answer, sourceText: fact.source.exactText!, sourceRevision: fact.revision, saved: false };
+    if (answer && fact) return { kind: 'answered', answer, sourceText: fact.source.exactText!, sourceRevision: fact.revision, saved: false, language: 'en', notice: null };
     const question = this.store.addCareQuestion(input.encounterId, input.actionId, exactText, fact?.revision ?? null);
-    return { kind: 'deferred', answer: 'The current confirmed instruction does not answer that. Your exact question is saved for the doctor. For medical concerns now, speak to a clinician.', saved: true, question };
+    return { kind: 'deferred', answer: 'The current confirmed instruction does not answer that. Your exact question is saved for the doctor. For medical concerns now, speak to a clinician.',
+      saved: true, question, language: 'en', draft: false };
   }
 
   uploadAttachment(input: UploadAttachmentInput): CommandResult {
@@ -171,10 +187,13 @@ export class VisitService {
     );
   }
 
-  /** P2: dictated notes → proposed items and dose guard. Writes nothing. */
+  /**
+   * P2: dictated notes → proposed items and dose guard. Writes nothing. Notes may be English, Hindi, Tamil or a mix
+   * (the `language` is the doctor's; every item keeps the doctor's own words for confirmation).
+   */
   structureCarePlan(id: string, input: { actorRole: ActorRole; notesText: string; language: string }): StructureView {
     if (input.actorRole !== 'doctor') throw new Error('Only a doctor can structure care plan notes');
-    if (input.language !== 'en') throw new Error('Phase 2 structures English notes only');
+    if (!isLanguageCode(input.language)) throw new Error('Unsupported language');
     const notes = input.notesText.trim();
     if (!notes || notes.length > 4000) throw new Error('Notes must be 1 to 4000 characters');
     const snapshot = this.store.get(id);

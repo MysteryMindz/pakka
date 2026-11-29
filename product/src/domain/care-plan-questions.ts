@@ -1,5 +1,6 @@
 // Patient questions answered only from the confirmed, published care plan (docs/api-contract-phase2.md P7).
 // Phase 2 understands a small set of English questions; anything else is saved for the doctor.
+import { canonicalQuestion } from './care-language';
 import { formatCareItem, type CareItem, type MedicineItem } from './care-plan';
 import { normalizeText } from './text';
 
@@ -21,8 +22,9 @@ function namedMedicine(question: string, medicines: (Entry & { item: MedicineIte
   return named.length === 0 && medicines.length === 1 ? medicines[0] : null;
 }
 
+/** Hindi, Tamil and Hinglish questions are read through their English form (care-language.ts). */
 export function answerPlanQuestion(entries: Entry[], exactQuestion: string): PlanAnswer | null {
-  const question = normalizeText(exactQuestion).replace(/\s+/g, ' ');
+  const question = normalizeText(canonicalQuestion(exactQuestion)).replace(/\s+/g, ' ');
   if (!question) return null;
   const medicines = entries.filter((entry): entry is Entry & { item: MedicineItem } => entry.item.type === 'medicine');
   const of = (type: CareItem['type']) => entries.filter(entry => entry.item.type === type);
