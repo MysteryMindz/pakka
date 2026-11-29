@@ -47,6 +47,10 @@ export const uiKeys = [
   'carePlanTitle', 'medicines', 'tests', 'warnings', 'avoid', 'followUp', 'morning', 'afternoon', 'night',
   'beforeFood', 'afterFood', 'withFood', 'listen', 'repeatBack', 'repeatBackSend', 'askQuestion', 'talkingWithDoctor',
   'waitingForDoctor', 'planChanged', 'awaitingReview',
+  // Consent note, kiosk sign-in slip, patient questions and bridge labels.
+  'consentDraft', 'receiptSignIn', 'receiptId', 'receiptPassword', 'receiptWriteDown', 'receiptReturning', 'receiptClears',
+  'receiptDone', 'receiptOpen', 'receiptReview', 'askHint', 'askSend', 'fromDoctorWords', 'savedForDoctor', 'yourQuestions',
+  'doctorWords', 'doctorOwnWords',
 ] as const;
 export type UiKey = typeof uiKeys[number];
 
@@ -144,6 +148,7 @@ export function validatePack(expected: LanguageCode, data: unknown): LanguagePac
   for (const slot of packFields) if (!readbackTemplate.includes(`{${slot}}`)) fail(expected, `readbackTemplate slot {${slot}}`);
   const ui = textRecord(expected, 'ui', pack.ui, uiKeys);
   if (!ui.switchedTo.includes('{language}')) fail(expected, 'ui.switchedTo slot {language}');
+  if (!ui.receiptClears.includes('{seconds}')) fail(expected, 'ui.receiptClears slot {seconds}');
   return {
     code: expected,
     status: pack.status,
