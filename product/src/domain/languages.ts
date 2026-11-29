@@ -55,6 +55,8 @@ export const uiKeys = [
   'guideTitle', 'guideDone', 'guideWhereNow', 'guideSay', 'guideSend', 'guideCurrent', 'guideFinished', 'guideFloor',
   'guideHelpDesk', 'guidePlanChanged',
   'askTitle', 'askLabel', 'askGet', 'askFromHospital', 'askPerson', 'askDirections',
+  // The printed QR poster at the entrance (B13): all three languages appear on one sheet.
+  'posterTitle', 'posterScan', 'posterHelp',
 ] as const;
 export type UiKey = typeof uiKeys[number];
 
