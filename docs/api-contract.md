@@ -98,7 +98,7 @@ UI text for one language. 404 if the code is unknown.
     "fieldLabels.duration": "कब से",
     "hearAgain": "फिर से सुनें",
     "stillNeeded": "अभी बाकी है",
-    "filledCount": "{filled} में से {total} भरे गए",
+    "filledCount": "{total} में से {filled} भरे गए",
     "newWordsFor": "{field} के लिए नए शब्द बोलिए या लिखिए।",
     "cancel": "रद्द करें",
     "gettingToken": "टोकन बन रहा है…",
@@ -189,8 +189,8 @@ Response `200`:
   "language": "ta",
   "switched": false,
   "fields": {
-    "name": { "value": "Ramesh Nayak", "exactText": "My name is Ramesh Nayak, I am 45, fever for 3 days", "language": "ta" },
-    "age": { "value": "45", "exactText": "My name is Ramesh Nayak, I am 45, fever for 3 days", "language": "ta" }
+    "name": { "value": "Ramesh Nayak", "display": "Ramesh Nayak", "exactText": "My name is Ramesh Nayak, I am 45, fever for 3 days", "language": "ta" },
+    "age": { "value": "45", "display": "45", "exactText": "My name is Ramesh Nayak, I am 45, fever for 3 days", "language": "ta" }
   },
   "filledThisTurn": ["name", "age", "problem", "duration"],
   "nextQuestion": { "field": "sex", "text": "<question in the session language>" },
@@ -204,7 +204,7 @@ Response `200`:
 | --- | --- |
 | `language` | The session language **after** this turn. Always speak/show the next text in this language. |
 | `switched` | `true` when this turn changed the language (an explicit request like "Hindi mein bolo", or a confident ≥3-word sentence in another language). Show/speak `ui.switchedTo`. Filled fields are always kept. |
-| `fields` | Every filled field so far. Field keys: `name`, `age`, `sex`, `mobile`, `location`, `problem`, `duration`. Show `exactText` under "From your words". |
+| `fields` | Every filled field so far. Field keys: `name`, `age`, `sex`, `mobile`, `location`, `problem`, `duration`. **Show `display`** (in the session language, e.g. sex `"female"` → `"महिला"`, duration `"3 days"` → `"3 दिन"`); `value` is the canonical form staff screens use. Show `exactText` under "From your words". `language` is the language that answer was spoken in. |
 | `filledThisTurn` | Fields set by this sentence; highlight them. |
 | `nextQuestion` | `null` when every required field is filled (then `readback` is set) or when `warning` is set. |
 | `error` | A message in the session language when the sentence filled nothing (for example an age outside 0–120). Show it and keep the same question. |
@@ -251,3 +251,5 @@ Token status, queue, call-next and safety-alert endpoints are **unchanged** from
 | 2026-11-29 | Phase 1 contract created. |
 | 2026-11-29 | Prototype languages limited to `en`, `hi`, `ta`; others come after the prototype. |
 | 2026-11-29 | (frontend) §6: empty `exactText` with a `sessionId` re-asks in the picked language. §3: new UI keys `hearAgain`, `stillNeeded`, `filledCount`, `newWordsFor`, `cancel`, `gettingToken`, `sessionExpired`, `connectionError`. |
+| 2026-11-29 | (backend) Implemented the frontend's §3 keys and §6 re-ask. Fixed Hindi `filledCount` order to `"{total} में से {filled} भरे गए"` (the earlier text swapped the numbers). Tamil text for the new keys is in the pack (draft). |
+| 2026-11-29 | (backend) §6 field objects gain `display`. Behaviour notes: without an AI key one turn fills only the asked field (one question at a time); with a key one sentence may fill several. Mixed-in English health words ("fever and cough") do not switch the language. |

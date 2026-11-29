@@ -1,0 +1,1 @@
+﻿Draft packs for Telugu, Bengali and Odia, parked until the prototype is complete (en, hi, ta first). To activate one: move it up to seed/i18n/, add its row to languageInfo/languageCodes in src/domain/languages.ts and its import in src/domain/language-packs.ts. Not yet reviewed by a fluent speaker.
