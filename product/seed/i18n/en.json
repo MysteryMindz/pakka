@@ -38,7 +38,27 @@
     "cancel": "Cancel",
     "gettingToken": "Getting your token…",
     "sessionExpired": "This form timed out. Starting again.",
-    "connectionError": "Could not reach the hospital system. Please try again."
+    "connectionError": "Could not reach the hospital system. Please try again.",
+    "carePlanTitle": "Your care plan",
+    "medicines": "Medicines",
+    "tests": "Tests",
+    "warnings": "Come back if",
+    "avoid": "Avoid",
+    "followUp": "Next visit",
+    "morning": "Morning",
+    "afternoon": "Afternoon",
+    "night": "Night",
+    "beforeFood": "Before food",
+    "afterFood": "After food",
+    "withFood": "With food",
+    "listen": "Listen",
+    "repeatBack": "Tell us in your own words how you will take these medicines",
+    "repeatBackSend": "Check my words",
+    "askQuestion": "Ask a question",
+    "talkingWithDoctor": "Talking with the doctor",
+    "waitingForDoctor": "Your doctor has not shared the care plan yet.",
+    "planChanged": "The doctor changed the plan. Please wait for the new version.",
+    "awaitingReview": "This language is awaiting review. Showing {language}."
   },
   "questions": {
     "name": "What is your full name?",
@@ -62,28 +82,166 @@
   "emergencyMessage": "Please seek emergency staff now. This phrase check cannot diagnose or decide urgency. Do not wait for an OPD token.",
   "readbackTemplate": "{name}, age {age}, {sex}, mobile {mobile}, from {location}; {problem} for {duration}. Is that correct?",
   "words": {
-    "yes": ["yes", "yeah", "yep", "correct", "right", "ok", "okay"],
-    "no": ["no", "nope", "wrong", "incorrect"],
-    "sex": { "male": ["male", "man", "m"], "female": ["female", "woman", "f"], "other": ["other"] },
-    "sexLabels": { "male": "male", "female": "female", "other": "other" },
-    "numbers": {
-      "zero": 0, "oh": 0, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9,
-      "ten": 10, "eleven": 11, "twelve": 12, "thirteen": 13, "fourteen": 14, "fifteen": 15, "sixteen": 16,
-      "seventeen": 17, "eighteen": 18, "nineteen": 19, "twenty": 20, "thirty": 30, "forty": 40, "fifty": 50,
-      "sixty": 60, "seventy": 70, "eighty": 80, "ninety": 90, "hundred": 100
+    "yes": [
+      "yes",
+      "yeah",
+      "yep",
+      "correct",
+      "right",
+      "ok",
+      "okay"
+    ],
+    "no": [
+      "no",
+      "nope",
+      "wrong",
+      "incorrect"
+    ],
+    "sex": {
+      "male": [
+        "male",
+        "man",
+        "m"
+      ],
+      "female": [
+        "female",
+        "woman",
+        "f"
+      ],
+      "other": [
+        "other"
+      ]
     },
-    "durationUnits": { "day": ["day", "days"], "week": ["week", "weeks"], "month": ["month", "months"], "year": ["year", "years"] },
-    "durationLabels": { "day": "days", "week": "weeks", "month": "months", "year": "years" },
-    "namePrefixes": ["my name is", "i am", "i'm", "this is", "name is"],
+    "sexLabels": {
+      "male": "male",
+      "female": "female",
+      "other": "other"
+    },
+    "numbers": {
+      "zero": 0,
+      "oh": 0,
+      "one": 1,
+      "two": 2,
+      "three": 3,
+      "four": 4,
+      "five": 5,
+      "six": 6,
+      "seven": 7,
+      "eight": 8,
+      "nine": 9,
+      "ten": 10,
+      "eleven": 11,
+      "twelve": 12,
+      "thirteen": 13,
+      "fourteen": 14,
+      "fifteen": 15,
+      "sixteen": 16,
+      "seventeen": 17,
+      "eighteen": 18,
+      "nineteen": 19,
+      "twenty": 20,
+      "thirty": 30,
+      "forty": 40,
+      "fifty": 50,
+      "sixty": 60,
+      "seventy": 70,
+      "eighty": 80,
+      "ninety": 90,
+      "hundred": 100
+    },
+    "durationUnits": {
+      "day": [
+        "day",
+        "days"
+      ],
+      "week": [
+        "week",
+        "weeks"
+      ],
+      "month": [
+        "month",
+        "months"
+      ],
+      "year": [
+        "year",
+        "years"
+      ]
+    },
+    "durationLabels": {
+      "day": "days",
+      "week": "weeks",
+      "month": "months",
+      "year": "years"
+    },
+    "namePrefixes": [
+      "my name is",
+      "i am",
+      "i'm",
+      "this is",
+      "name is"
+    ],
     "nameSuffixes": [],
-    "hedges": ["maybe", "perhaps", "about", "around", "approximately", "roughly", "or", "probably"],
-    "timesWords": ["times", "time"],
-    "frequencyWords": { "once": 1, "twice": 2, "thrice": 3, "daily": 1, "od": 1, "bd": 2, "tds": 3 },
-    "beforeFood": ["before food", "before eating", "before meals", "before meal", "empty stomach"],
-    "afterFood": ["after food", "after eating", "after meals", "after meal"],
-    "tabletWords": ["tablet", "tablets", "tab", "capsule", "capsules", "pill", "pills"]
+    "hedges": [
+      "maybe",
+      "perhaps",
+      "about",
+      "around",
+      "approximately",
+      "roughly",
+      "or",
+      "probably"
+    ],
+    "timesWords": [
+      "times",
+      "time"
+    ],
+    "frequencyWords": {
+      "once": 1,
+      "twice": 2,
+      "thrice": 3,
+      "daily": 1,
+      "od": 1,
+      "bd": 2,
+      "tds": 3
+    },
+    "beforeFood": [
+      "before food",
+      "before eating",
+      "before meals",
+      "before meal",
+      "empty stomach"
+    ],
+    "afterFood": [
+      "after food",
+      "after eating",
+      "after meals",
+      "after meal"
+    ],
+    "tabletWords": [
+      "tablet",
+      "tablets",
+      "tab",
+      "capsule",
+      "capsules",
+      "pill",
+      "pills"
+    ]
   },
-  "danger": ["chest pain", "can't breathe", "cant breathe", "cannot breathe", "can not breathe", "severe bleeding", "unconscious"],
-  "switchPhrases": ["english", "speak english", "english please", "in english", "change to english"],
+  "danger": [
+    "chest pain",
+    "can't breathe",
+    "cant breathe",
+    "cannot breathe",
+    "can not breathe",
+    "severe bleeding",
+    "unconscious"
+  ],
+  "switchPhrases": [
+    "english",
+    "speak english",
+    "english please",
+    "in english",
+    "change to english"
+  ],
   "latinMarkers": []
 }
