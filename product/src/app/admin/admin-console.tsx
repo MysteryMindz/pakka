@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { useStaffUser } from '@/components/StaffGate';
-import { authRedirect, createUser, listAudit, listUsers, resetUserPassword, roleLabel, updateUser, type AuditEvent, type StaffAccount, type StaffRole } from '@/lib/client/auth-api';
+import { authRedirect, createUser, eraseVisit, listAudit, listUsers, resetUserPassword, roleLabel, updateUser, type AuditEvent, type StaffAccount, type StaffRole } from '@/lib/client/auth-api';
 
 const roles: StaffRole[] = ['doctor', 'nurse', 'desk', 'admin'];
 const errorText = (error: unknown) => error instanceof Error ? error.message : 'Something went wrong.';
@@ -118,13 +118,52 @@ function Audit() {
   </section>;
 }
 
+/** Erasure on request (auth contract A10). Cannot be undone, so it needs a typed reason and the visit id typed again. */
+function Erase() {
+  const [visitId, setVisitId] = useState('');
+  const [reason, setReason] = useState('');
+  const [confirmId, setConfirmId] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+  const id = visitId.trim();
+  const ready = id.length > 2 && reason.trim().length >= 5 && reason.trim().length <= 500 && confirmId.trim() === id;
+
+  async function erase(event: React.FormEvent) {
+    event.preventDefault();
+    if (!ready || busy) return;
+    setBusy(true); setMessage(null);
+    try {
+      const result = await eraseVisit(id, reason.trim());
+      setMessage(`Visit ${result.visitId} was erased${result.removedPatientAccount ? ', with the patient account it was the only visit of' : ''}. Only an audit entry remains.`);
+      setVisitId(''); setReason(''); setConfirmId('');
+    } catch (error) {
+      const target = authRedirect(error);
+      if (target) window.location.assign(target);
+      else setMessage(error instanceof Error ? error.message : 'Could not erase the visit.');
+    } finally { setBusy(false); }
+  }
+
+  return <section className="panel erase" aria-label="Erase a visit">
+    <h2>Erase a visit</h2>
+    <p className="missing-line">This permanently removes the visit and everything about it: answers, care plan, questions, conversation, documents and sign-in links. It cannot be undone. Use it only for an erasure request your hospital has approved, and only where it has no legal duty to keep the record.</p>
+    <form className="admin-form erase-form" onSubmit={event => void erase(event)}>
+      <label>Visit id <input type="text" spellCheck={false} value={visitId} onChange={event => setVisitId(event.target.value)} required /></label>
+      <label className="wide-field">Reason (kept in the audit) <textarea rows={2} minLength={5} maxLength={500} value={reason} onChange={event => setReason(event.target.value)} required /></label>
+      <label>Type the visit id again to confirm <input type="text" spellCheck={false} value={confirmId} onChange={event => setConfirmId(event.target.value)} required /></label>
+      <button type="submit" className="danger-button" disabled={!ready || busy}>Erase permanently</button>
+    </form>
+    {message && <p role="status" className="notice">{message}</p>}
+  </section>;
+}
+
 export default function AdminConsole() {
-  const [tab, setTab] = useState<'users' | 'audit'>('users');
+  const [tab, setTab] = useState<'users' | 'audit' | 'erase'>('users');
   return <>
     <div className="tabs" role="tablist" aria-label="Administration">
       <button type="button" role="tab" aria-selected={tab === 'users'} className={tab === 'users' ? 'tab on' : 'tab'} onClick={() => setTab('users')}>Staff accounts</button>
       <button type="button" role="tab" aria-selected={tab === 'audit'} className={tab === 'audit' ? 'tab on' : 'tab'} onClick={() => setTab('audit')}>Access audit</button>
+      <button type="button" role="tab" aria-selected={tab === 'erase'} className={tab === 'erase' ? 'tab on' : 'tab'} onClick={() => setTab('erase')}>Erase a visit</button>
     </div>
-    {tab === 'users' ? <Users /> : <Audit />}
+    {tab === 'users' ? <Users /> : tab === 'audit' ? <Audit /> : <Erase />}
   </>;
 }

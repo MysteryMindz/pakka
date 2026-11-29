@@ -96,3 +96,7 @@ export const resetPatientPassword = (username: string) => send<PatientAccount>(`
 export const linkPatientAccount = (visitId: string, username: string) => send<PatientAccount>(`/api/visits/${encodeURIComponent(visitId)}/patient-account`, 'POST', { username, actionId: crypto.randomUUID() });
 export const getConsent = (lang: LanguageCode) => call<ConsentText>(`/api/consent?lang=${encodeURIComponent(lang)}`);
 export const doctorVisits = (day?: string) => call<{ visits: WorklistVisit[] }>(`/api/doctor/visits${day ? `?day=${encodeURIComponent(day)}` : ''}`);
+
+/** Admin: permanently erase a visit and everything about it (auth contract A10). Only an audit tombstone remains. */
+export const eraseVisit = (visitId: string, reason: string) =>
+  send<{ visitId: string; erased: true; removedPatientAccount: boolean }>(`/api/admin/visits/${encodeURIComponent(visitId)}`, 'DELETE', { reason });

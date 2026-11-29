@@ -89,3 +89,25 @@ test('spaces in a patient password are ignored at sign-in', async ({ browser, ba
   const spaced = visit.password.replace(/\s/g, '').replace(/^(\d{4})/, '$1 ');
   await signInAsPatient(browser, baseURL!, visit.username, spaced);
 });
+
+test('an admin erases a visit after typing a reason and the id again; the patient can no longer sign in', async ({ browser, baseURL }) => {
+  const visit = await registerByApi(browser, baseURL!);
+  const admin = await pageAs(browser, 'admin', baseURL!);
+  await admin.goto('/admin');
+  await admin.getByRole('tab', { name: 'Erase a visit' }).click();
+  const erase = admin.getByRole('region', { name: 'Erase a visit' });
+  await erase.getByLabel('Visit id', { exact: true }).fill(visit.id);
+  await erase.getByLabel('Reason (kept in the audit)').fill('Patient erasure request approved by the records officer');
+  const button = erase.getByRole('button', { name: 'Erase permanently' });
+  await expect(button).toBeDisabled();
+  await erase.getByLabel('Type the visit id again to confirm').fill(visit.id);
+  await button.click();
+  await expect(erase.getByRole('status')).toContainText(`Visit ${visit.id} was erased`);
+
+  const patientLogin = await (await browser.newContext({ baseURL, storageState: { cookies: [], origins: [] } })).newPage();
+  await patientLogin.goto('/login');
+  await patientLogin.getByLabel('Your ID').fill(visit.username);
+  await patientLogin.getByLabel('Password', { exact: true }).fill(visit.password);
+  await patientLogin.getByRole('button', { name: 'Sign in' }).click();
+  await expect(patientLogin.locator('.turn-error')).toContainText('That ID and password do not match');
+});
