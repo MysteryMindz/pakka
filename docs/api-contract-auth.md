@@ -198,9 +198,13 @@ Opening a row goes to `/doctor/<encounterId>`. Each list read is audited.
   built-in default in `real` mode, and it must be set). Unfinished registration drafts are deleted after 30 minutes.
   Expired sessions and patient links are purged hourly. Audit entries outlive the visits they describe and hold no
   patient text.
-- **Erasure:** `DELETE /api/admin/visits/[id]` (admin, with a typed reason) removes the visit, its documents,
-  questions, bridge turns and links. It keeps only an audit tombstone (visit id, who, when, reason; no patient
-  data). This is used for a patient's erasure request, subject to the hospital's legal duty to keep records.
+- **Erasure:** `DELETE /api/admin/visits/[id]` (admin, same-origin) with body `{ "reason": "…" }` (5–500
+  characters) → `{ visitId, erased: true, removedPatientAccount }`; `404` if unknown, `422` without a reason. It
+  removes the visit record, outputs, events, action log, documents, acknowledgments, questions, bridge turns,
+  registration and queue rows, consent, the registration draft, and the patient-account link (and the patient
+  account itself when it has no other visit). It keeps only a tombstone (visit id, who, when, encrypted reason)
+  and an audit entry `visit.erased`. This is used for a patient's erasure request, subject to the hospital's
+  legal duty to keep records. Retention erasures are audited as `visit.erased_by_retention`.
 - **Backups:** `npm run backup` writes a consistent, encrypted snapshot (SQLite `VACUUM INTO`, then encrypted with
   the data key) to `PAKKA_BACKUP_DIR`. Run it daily, keep copies off the host, and test a restore at least monthly
   (`npm run restore -- <file>`). Backups follow the same retention.
@@ -213,5 +217,6 @@ Opening a row goes to `/doctor/<encounterId>`. Each list read is audited.
 | Date | Change |
 | --- | --- |
 | 2026-11-29 | Auth draft by frontend: A1–A9 on the backend's design (staff sessions, roles from session, patient link + mobile digits, consent before registration, access audit, page access, doctor worklist). |
+| 2026-11-29 | (backend) A10 live: AES-256-GCM field encryption with `PAKKA_DATA_KEY`; hourly housekeeping (abandoned drafts, expired sessions, `PAKKA_RETENTION_DAYS`); admin erase endpoint; `npm run backup` / `npm run restore` (always encrypted, integrity-checked). Real mode lists everything still missing at startup, including the code change to non-`SYN-` ids. |
 | 2026-11-29 | **User decision:** everyone signs in with an ID and password, patients included. A6 is now a patient account (patient ID + temporary password at registration, changeable, desk reset, desk links returning patients) instead of the `/p/[secret]` link and mobile-digits check, which are dropped. Merged from the frontend's 241dfaf and the backend's draft: `patientAccount {username, temporaryPassword, isNew}`, `P-` + 7 digits, 8-digit temporary password, reset at `/api/patients/[username]/password`, `me` returns `username` and patient `visits`. |
 | 2026-11-29 | Backend review: A0 data mode (synthetic default; real mode refuses to start without HTTPS, data key, an admin and approved consent); lockout rules; patient link hashed, 30-day life, revoked after 5 wrong digit attempts, QR-only on shared kiosks; consent needs hospital approval; append-only audit incl. patient-link access; worklist in queue order with `seen` = published; A10 encryption, retention, erasure, backups and logging. Accepted as drafted: public kiosk registration with rate limit and desk-assisted mode, desk home `/nurse`, `getSessionUser()` in `src/server/auth.ts`. |

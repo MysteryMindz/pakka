@@ -1,5 +1,6 @@
 import { isLanguageCode } from '@/domain/languages';
 import { guard } from '@/server/auth';
+import { dataMode } from '@/server/config';
 import { demoService } from '@/server/demo';
 
 export const runtime = 'nodejs';
@@ -25,7 +26,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
     const parsed: unknown = JSON.parse(text);
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('Invalid question request');
     const input = parsed as Record<string, unknown>;
-    if (input.syntheticAcknowledged !== true) throw new Error('Synthetic demonstration only');
+    if (dataMode() === 'synthetic' && input.syntheticAcknowledged !== true) throw new Error('Synthetic demonstration only');
     const result = demoService().askCareQuestion({ encounterId: id,
       actionId: typeof input.actionId === 'string' ? input.actionId : '',
       exactText: typeof input.exactText === 'string' ? input.exactText : '',
