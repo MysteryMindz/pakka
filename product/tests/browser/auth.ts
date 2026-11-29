@@ -23,6 +23,7 @@ export async function signInAsPatient(browser: Browser, baseURL: string, usernam
   await page.getByLabel('Your ID').fill(username);
   await page.getByLabel('Password', { exact: true }).fill(password);
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page).toHaveURL(/\/patient/);
+  // The first patient page compiles in the dev server after sign-in.
+  await expect(page).toHaveURL(/\/patient/, { timeout: 30_000 });
   return page;
 }

@@ -14,7 +14,9 @@ process.env.PAKKA_DB_PATH = testDbPath;
 
 export default defineConfig({
   testDir: './tests/browser',
-  timeout: 45_000,
+  // The dev server compiles each page and API route on first use, which can take 10+ s on a busy machine.
+  timeout: 90_000,
+  expect: { timeout: 15_000 },
   retries: 0,
   workers: 1,
   // Logins are enforced: global setup creates one test account per staff role and saves each session.
