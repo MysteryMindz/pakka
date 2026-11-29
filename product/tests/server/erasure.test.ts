@@ -148,7 +148,7 @@ describe('retention and housekeeping', () => {
 describe('real data mode', () => {
   it('lists everything still missing, so it cannot be switched on by accident', () => {
     const problems = realModeProblems({ PAKKA_DB_PATH: path }, Date.now() + Math.random());
-    expect(problems.join('\n')).toMatch(/SYN-/);
+    expect(problems.join('\n')).toMatch(/fictional demo content/);
     expect(problems.join('\n')).toMatch(/PAKKA_DATA_KEY/);
     expect(problems.join('\n')).toMatch(/PAKKA_RETENTION_DAYS/);
     expect(problems.join('\n')).toMatch(/PAKKA_COOKIE_SECURE/);

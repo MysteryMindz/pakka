@@ -11,6 +11,8 @@ import { currentCarePlan, isCareKind, planBlockers } from '../domain/care-plan';
 import { carePlanView, structureView, type StructureView } from '../domain/care-plan-view';
 import { answerPlanQuestion } from '../domain/care-plan-questions';
 import type { LanguageCode } from '../domain/languages';
+import { dataMode } from './config';
+import { isVisitIdForMode } from './visit-ids';
 import type { Encounter, OutputKind } from '../domain/model';
 import { RevisionConflict, VisitStore, type CareQuestion, type VisitSnapshot } from './store';
 
@@ -38,8 +40,17 @@ export type CareQuestionResult =
   | { kind: 'answered'; answer: string; sourceText: string; sourceRevision: number; saved: false; factIds?: string[] }
   | { kind: 'deferred'; answer: string; saved: true; question: CareQuestion };
 
+/**
+ * The Ayushman desk claim pack runs on an illustrative demo rule (one angioplasty package), so it is
+ * offered only with synthetic data until official, sourced package rules are loaded.
+ */
+const CLAIMS_SYNTHETIC_ONLY = 'The Ayushman desk claim pack uses illustrative demo rules and works only with synthetic data until official package rules are loaded.';
+function requireSyntheticClaimCase(encounterId: string): void {
+  if (!/^SYN-[A-Za-z0-9-]+$/.test(encounterId)) throw new Error(CLAIMS_SYNTHETIC_ONLY);
+}
+
 function requireSyntheticMitra(input: AttachmentAction): void {
-  if (!/^SYN-[A-Za-z0-9-]+$/.test(input.encounterId)) throw new Error('Attachments are available only for synthetic cases');
+  requireSyntheticClaimCase(input.encounterId);
   if (input.actorRole !== 'mitra') throw new Error('A Mitra must manage claim documents');
   if (input.id !== 'stent-label') throw new Error('Unsupported document type');
   if (!input.actionId.trim()) throw new Error('Action ID required');
@@ -70,7 +81,7 @@ export class VisitService {
   resetSyntheticCase(id: string): VisitSnapshot { return this.store.resetSyntheticCase(id); }
 
   askCareQuestion(input: { encounterId: string; actionId: string; exactText: string; language?: LanguageCode }): CareQuestionResult {
-    if (!/^SYN-[A-Za-z0-9-]+$/.test(input.encounterId)) throw new Error('Only synthetic cases are available');
+    if (!isVisitIdForMode(input.encounterId, dataMode())) throw new Error('Visit not found');
     if (!input.actionId.trim()) throw new Error('Action ID required');
     const exactText = input.exactText.trim();
     if (exactText.length < 3 || exactText.length > 280) throw new Error('Question must be 3 to 280 characters');
@@ -122,7 +133,7 @@ export class VisitService {
   }
 
   acknowledgePreparedRecord(input: AcknowledgeInput): CommandResult {
-    if (!/^SYN-[A-Za-z0-9-]+$/.test(input.encounterId)) throw new Error('Only synthetic cases may be acknowledged');
+    requireSyntheticClaimCase(input.encounterId);
     if (input.actorRole !== 'doctor') throw new Error('Doctor acknowledgment required');
     if (!input.typedName.trim() || input.typedName.length > 80) throw new Error('Demo doctor name required');
     if (!input.registration.trim() || input.registration.length > 80) throw new Error('Demo registration number required');
@@ -133,7 +144,8 @@ export class VisitService {
 
   exportPreparedPack(id: string): Promise<{ bytes: Uint8Array; fileName: string }> {
     const snapshot = this.store.get(id);
-    if (!snapshot || !/^SYN-[A-Za-z0-9-]+$/.test(id)) throw new Error('Synthetic visit not found');
+    requireSyntheticClaimCase(id);
+    if (!snapshot) throw new Error('Synthetic visit not found');
     const evidence = snapshot.attachments.find(item => item.id === demoAngioplastyRule.documentId);
     if (snapshot.outputs.claim_pack.status !== 'current' || !snapshot.acknowledgment ||
         snapshot.acknowledgment.ruleVersion !== demoAngioplastyRule.version ||
