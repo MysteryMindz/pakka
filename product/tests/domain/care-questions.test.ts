@@ -17,4 +17,11 @@ describe('source-bounded care questions', () => {
       expect(answerCareQuestion(instruction, words)).toBeNull();
     }
   });
+
+  it('answers meal timing only from explicit doctor-confirmed words', () => {
+    const withFood = parseInstruction('Take DemoMed 10 mg, one tablet three times a day for two days after food.')!;
+    expect(answerCareQuestion(withFood, 'Which tablet after food?')).toContain('DemoMed 10 mg');
+    expect(answerCareQuestion(withFood, 'Which tablet before food?')).toBeNull();
+    expect(answerCareQuestion(instruction, 'Which tablet after food?')).toBeNull();
+  });
 });

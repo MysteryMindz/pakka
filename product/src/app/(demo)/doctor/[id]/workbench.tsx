@@ -144,7 +144,7 @@ export default function DoctorWorkbench({ encounterId }: { encounterId: string }
       <div className="fact-box" aria-live="polite">
         <h2>Care instruction for patient playback</h2>
         <label htmlFor="careWords"><strong>Doctor&apos;s exact instruction</strong></label>
-        <p className="hint">Synthetic English demo grammar: “Take DemoMed 10 mg, one tablet three times a day for two days.” The medicine name is fictional. Dictate with Wispr Flow or type, then check every number.</p>
+        <p className="hint">Synthetic English demo grammar: “Take DemoMed 10 mg, one tablet three times a day for two days.” You may add “after food” or “before food” only when actually stated. The medicine name is fictional. Dictate with Wispr Flow or type, then check every number and meal instruction.</p>
         <textarea id="careWords" value={instructionWords} onChange={event => setInstructionWords(event.target.value)} rows={3} placeholder="Dictate a complete synthetic instruction" />
         {instructionProposal ? <p>Proposed playback: <strong>{formatInstruction(instructionProposal)}</strong></p> : <p className="hint">No complete, certain instruction found. Patient playback stays blocked.</p>}
         <button type="button" disabled={!instructionProposal || !snapshot || busy} onClick={saveInstruction}>Save instruction proposal</button>

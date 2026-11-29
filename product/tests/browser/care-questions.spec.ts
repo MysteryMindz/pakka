@@ -39,10 +39,18 @@ test('a voice-reviewed care question is answered from the current instruction, w
   await page.goto('/doctor/SYN-IPD-001');
   await expect(page.getByRole('region', { name: 'Patient questions for doctor' })).toContainText('Which tablet after food?');
 
-  await page.getByLabel("Doctor's exact instruction").fill('Take DemoMed 10 mg, one tablet twice a day for two days.');
+  await page.getByLabel("Doctor's exact instruction").fill('Take DemoMed 10 mg, one tablet twice a day for two days after food.');
   await page.getByRole('button', { name: 'Save instruction proposal' }).click();
   await page.goto('/patient/SYN-IPD-001');
   await patientQuestions.getByLabel('Your exact question').fill('How many times a day?');
   await patientQuestions.getByRole('button', { name: 'Check confirmed plan' }).click();
   await expect(patientQuestions).toContainText('Question saved for the doctor');
+  await page.goto('/doctor/SYN-IPD-001');
+  await page.getByRole('button', { name: 'Confirm all instruction details' }).click();
+  await page.getByRole('button', { name: 'Publish for patient playback' }).click();
+  await expect(page.getByText('Patient playback: current')).toBeVisible();
+  await page.goto('/patient/SYN-IPD-001');
+  await patientQuestions.getByLabel('Your exact question').fill('Which tablet after food?');
+  await patientQuestions.getByRole('button', { name: 'Check confirmed plan' }).click();
+  await expect(patientQuestions).toContainText('DemoMed 10 mg after food');
 });

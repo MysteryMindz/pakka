@@ -16,6 +16,12 @@ export function answerCareQuestion(instruction: CareInstruction, exactQuestion: 
   if (/^(?:which|what) medicine(?: (?:do|should) i take)?$/.test(question)) {
     return `The confirmed instruction names ${instruction.medicine} ${instruction.strength}.`;
   }
+  const foodQuestion = /^(?:which|what) (?:tablet|medicine) (before|after) food$/.exec(question);
+  if (foodQuestion) {
+    return instruction.mealTiming === `${foodQuestion[1]} food`
+      ? `The confirmed instruction names ${instruction.medicine} ${instruction.strength} ${instruction.mealTiming}.`
+      : null;
+  }
   if (/^what strength(?: is (?:it|the medicine))?$/.test(question)) {
     return `The confirmed instruction gives the strength as ${instruction.strength}.`;
   }

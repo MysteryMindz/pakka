@@ -20,6 +20,15 @@ describe('reviewed synthetic care instruction', () => {
     expect(parseInstruction('Take DemoMed 10 mg, one tablet twice or three times a day for two days.')).toBeNull();
   });
 
+  it('records meal timing only when the doctor states it explicitly', () => {
+    const words = 'Take DemoMed 10 mg, one tablet three times a day for two days after food.';
+    const parsed = parseInstruction(words);
+    expect(parsed?.mealTiming).toBe('after food');
+    expect(formatInstruction(parsed!)).toContain('after food');
+    expect(readInstruction(JSON.stringify(parsed))).toEqual(parsed);
+    expect(parseInstruction('Take DemoMed 10 mg, one tablet three times a day for two days around food.')).toBeNull();
+  });
+
   it('rejects malformed stored instruction data before patient playback', () => {
     expect(readInstruction('{"medicine":"DemoMed"}')).toBeNull();
     expect(readInstruction('not json')).toBeNull();
