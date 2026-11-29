@@ -4,6 +4,7 @@
 //
 //   $env:PAKKA_NEW_PASSWORD = '...'; npm run create-user -- --username admin --name "Asha Admin" --role admin
 //   echo <password> | npm run create-user -- --username dr.meera --name "Dr Meera" --role doctor --must-change
+//   npm run create-user -- --role patient --name "Ramesh Nayak" --visit SYN-OPD-...   (test patients; ID is generated)
 import { resolve } from 'node:path';
 import { AuthStore, staffRoles } from '../src/server/auth-store.ts';
 
@@ -23,9 +24,12 @@ async function readPassword() {
 const username = argument('username');
 const name = argument('name');
 const role = argument('role');
+const visit = argument('visit');
 const db = argument('db') ?? resolve(process.cwd(), 'data', 'pakka.db');
-if (!username || !name || !staffRoles.includes(role)) {
+const patient = role === 'patient';
+if (!name || (patient ? !visit : !username || !staffRoles.includes(role))) {
   console.error(`Usage: npm run create-user -- --username <name> --name "<full name>" --role <${staffRoles.join('|')}> [--must-change] [--db <path>]`);
+  console.error('   or: npm run create-user -- --role patient --name "<full name>" --visit <encounterId> [--db <path>]');
   console.error('Password: set PAKKA_NEW_PASSWORD, or pipe it on standard input.');
   process.exit(2);
 }
@@ -37,8 +41,10 @@ if (!password) {
 
 const store = new AuthStore(db);
 try {
-  const user = store.createUser({ username, name, role, password, mustChangePassword: process.argv.includes('--must-change') });
-  console.log(`Created ${user.role} "${user.username}" (${user.id})${user.mustChangePassword ? '; must change password at first login' : ''}.`);
+  const user = patient
+    ? store.createPatientWithPassword(visit, name, password)
+    : store.createUser({ username, name, role, password, mustChangePassword: process.argv.includes('--must-change') });
+  console.log(`Created ${user.role} "${user.username}" (${user.id})${patient ? ` for visit ${visit}` : ''}${user.mustChangePassword ? '; must change password at first login' : ''}.`);
 } catch (error) {
   console.error(error instanceof Error ? error.message : String(error));
   process.exitCode = 1;

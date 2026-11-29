@@ -53,7 +53,7 @@ describe('staff login endpoints', () => {
     const cookie = response.headers.get('set-cookie')!;
     expect(cookie).toMatch(/^pakka_session=[A-Za-z0-9_-]+; Path=\/; HttpOnly; SameSite=Strict; Max-Age=28800$/);
     const body = await response.json();
-    expect(body).toEqual({ user: { id: expect.any(String), name: 'Dr Meera', role: 'doctor', mustChangePassword: false } });
+    expect(body).toEqual({ user: { id: expect.any(String), username: 'dr.meera', name: 'Dr Meera', role: 'doctor', mustChangePassword: false } });
     expect(JSON.stringify(body)).not.toContain(cookie.split(';')[0].split('=')[1]);
   });
 

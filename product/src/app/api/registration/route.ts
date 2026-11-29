@@ -1,10 +1,23 @@
+import { authStore, signInPatient } from '@/server/auth';
 import { registrationService } from '@/server/registration-demo';
-import { SessionNotFound } from '@/server/registration-service';
+import { SessionNotFound, type RegistrationReceipt } from '@/server/registration-service';
 import { registrationFields, type RegistrationField } from '@/domain/registration';
 
 export const runtime = 'nodejs';
 
 const headers = { 'Cache-Control': 'no-store' };
+
+/**
+ * Every registration gets a patient account (A6): an ID and a temporary password, returned once.
+ * `signIn: true` (patient's own phone only, never a shared kiosk) also signs the patient in.
+ */
+function withPatientAccount(request: Request, receipt: RegistrationReceipt, signIn: boolean): Response {
+  const name = registrationService().get(receipt.encounterId)?.encounter.facts.find(fact => fact.kind === 'registration_name')?.value ?? 'Patient';
+  const patientAccount = authStore().createPatientForVisit(receipt.encounterId, name);
+  const cookie = signIn && patientAccount.temporaryPassword
+    ? signInPatient(request, patientAccount.username, patientAccount.temporaryPassword) : null;
+  return Response.json({ ...receipt, patientAccount }, { status: 201, headers: { ...headers, ...(cookie ? { 'Set-Cookie': cookie } : {}) } });
+}
 
 export async function POST(request: Request): Promise<Response> {
   try {
@@ -19,7 +32,7 @@ export async function POST(request: Request): Promise<Response> {
     // Voice-turn flow (docs/api-contract.md §7): the server already holds the reviewed answers.
     if (typeof body.sessionId === 'string') {
       const receipt = registrationService().registerSession({ sessionId: body.sessionId, actionId, syntheticAcknowledged });
-      return Response.json(receipt, { status: 201, headers });
+      return withPatientAccount(request, receipt, body.signIn === true);
     }
 
     // Original body, kept for existing screens and tests.
@@ -31,7 +44,7 @@ export async function POST(request: Request): Promise<Response> {
       answers[field] = raw[field] as string;
     }
     const receipt = registrationService().register({ answers, actionId, syntheticAcknowledged });
-    return Response.json(receipt, { status: 201, headers });
+    return withPatientAccount(request, receipt, body.signIn === true);
   } catch (error) {
     if (error instanceof SessionNotFound) return Response.json({ error: error.message }, { status: 404, headers });
     return Response.json({ error: error instanceof Error ? error.message : 'Invalid registration' }, { status: 422, headers });

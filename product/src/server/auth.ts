@@ -1,7 +1,7 @@
 // Session helpers for pages and route handlers (docs/api-contract-auth.md A1–A9).
 // Role always comes from the server-side session, never from the request body.
 import { cookies } from 'next/headers';
-import { AuthError, AuthStore, type SessionUser, type StaffRole } from './auth-store';
+import { AuthError, AuthStore, type AccountRole, type SessionUser, type StaffRole } from './auth-store';
 import { authEnforced } from './config';
 
 export const SESSION_COOKIE = 'pakka_session';
@@ -19,10 +19,15 @@ export async function getSessionUser(): Promise<SessionUser | null> {
   return 'user' in result ? result.user : null;
 }
 
-/** For server components: the user if their role may open the page, else null (redirect to /login). */
-export async function requireUser(roles: readonly StaffRole[]): Promise<SessionUser | null> {
+/**
+ * For server components: the user if their role may open the page, else null (redirect to /login).
+ * Pass `visitId` on a visit page: a patient may open only their own visits.
+ */
+export async function requireUser(roles: readonly AccountRole[], visitId?: string): Promise<SessionUser | null> {
   const user = await getSessionUser();
-  return user && !user.mustChangePassword && roles.includes(user.role) ? user : null;
+  if (!user || user.mustChangePassword || !roles.includes(user.role)) return null;
+  if (user.role === 'patient' && (!visitId || !authStore().patientOwnsVisit(user.id, visitId))) return null;
+  return user;
 }
 
 export function tokenFrom(request: Request): string | null {
@@ -37,6 +42,15 @@ export function tokenFrom(request: Request): string | null {
 
 export function clientKey(request: Request): string {
   return request.headers.get('x-forwarded-for')?.split(',')[0].trim() || request.headers.get('x-real-ip') || 'local';
+}
+
+/** Signs a patient in straight after registering on their own phone (never on a shared kiosk). */
+export function signInPatient(request: Request, username: string, temporaryPassword: string): string | null {
+  try {
+    return sessionCookie(request, authStore().login(username, temporaryPassword, clientKey(request)).token);
+  } catch {
+    return null;
+  }
 }
 
 function secureCookies(request: Request): boolean {
@@ -74,7 +88,8 @@ export function sameOrigin(request: Request): boolean {
 }
 
 export interface GuardOptions {
-  roles: readonly StaffRole[];
+  /** Including 'patient' allows a patient, but only for their own visit (`visitId` is then required). */
+  roles: readonly AccountRole[];
   /** Audit action name, e.g. "care_plan.structure". */
   action: string;
   visitId?: string | null;
@@ -108,6 +123,10 @@ export function guard(request: Request, options: GuardOptions): GuardResult {
     store.audit({ user, visitId, action: options.action, result: 'denied' });
     return { response: Response.json({ error: "You don't have access to this.", reason: 'role' }, { status: 403, headers: noStore }) };
   }
+  if (user.role === 'patient' && (!visitId || !store.patientOwnsVisit(user.id, visitId))) {
+    store.audit({ user, visitId, action: options.action, result: 'denied' });
+    return { response: Response.json({ error: "You don't have access to this visit.", reason: 'visit' }, { status: 403, headers: noStore }) };
+  }
   if (visitId || options.write) store.audit({ user, visitId, action: options.action, result: 'allowed' });
   return { user };
 }
@@ -116,7 +135,11 @@ export function guard(request: Request, options: GuardOptions): GuardResult {
  * Existing request bodies still carry actorRole; it must agree exactly with the session role.
  * An admin is never allowed to act as a doctor (clinical confirmation stays with doctors).
  */
-const actorRoleFor: Record<string, StaffRole> = { doctor: 'doctor', mitra: 'desk', desk: 'desk', nurse: 'nurse', admin: 'admin' };
+const actorRoleFor: Record<string, AccountRole> = { doctor: 'doctor', mitra: 'desk', desk: 'desk', nurse: 'nurse', admin: 'admin', patient: 'patient' };
+
+/** Staff roles plus the patient themself: who may read a visit. */
+export const VISIT_READERS: readonly AccountRole[] = ['doctor', 'nurse', 'desk', 'admin', 'patient'];
+export type { StaffRole };
 export function actorRoleMismatch(user: SessionUser | null, bodyRole: unknown): Response | null {
   if (!user || bodyRole === undefined || bodyRole === null) return null;
   const mapped = typeof bodyRole === 'string' ? actorRoleFor[bodyRole] : undefined;
