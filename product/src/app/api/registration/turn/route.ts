@@ -22,7 +22,7 @@ export async function POST(request: Request): Promise<Response> {
   // Staff-assisted registration records the signed-in desk or nurse on the consent record.
   const session = authStore().session(tokenFrom(request));
   const recordedBy = 'user' in session && ['desk', 'nurse', 'admin'].includes(session.user.role)
-    ? { id: session.user.id, name: session.user.name } : null;
+    ? { id: session.user.id, name: session.user.name, role: session.user.role } : null;
   try {
     return Response.json(await registrationTurns().turn(input, { dataMode: dataMode(), client: clientKey(request), recordedBy }), { headers });
   } catch (error) {

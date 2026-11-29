@@ -186,7 +186,7 @@ test('hospital question speech is reviewable before an answer is returned', asyn
     } });
   });
   await page.goto('/h/demo-ggh/ask');
-  await page.getByRole('button', { name: /Speak/ }).click();
+  await page.getByRole('button', { name: 'Speak', exact: true }).click();
   await expect(page.getByLabel('Ask in your own words')).toHaveValue('Where is the lab?');
   await expect(page.getByText(/Demo Room 104/)).toHaveCount(0);
   await page.getByRole('button', { name: 'Get answer' }).click();

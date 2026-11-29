@@ -286,6 +286,30 @@ tablet after food", "how many days for paracetamol", "how many times a day", "wh
 visit", "what should I avoid", "when should I come back"). Every other question, including any question in
 Hindi or Tamil, is saved for the doctor exactly as today (`kind: "deferred"`, `saved: true`).
 
+**Backend change (2026-11-29, `be/phase4`): Hindi, Tamil and Hinglish.**
+- **Questions:** the same questions are understood in Hindi, Tamil and Hinglish, for example "दवा कितने दिन लेनी है?",
+  "எத்தனை முறை சாப்பிட வேண்டும்?" or "kaun si dawa khane ke baad". The answer is still only the confirmed plan, in the
+  playback language: **English until that language's pack is reviewed**. Responses now carry `language` (of `answer`):
+  - answered: `notice`, e.g. "Playback is in English. Hindi is awaiting review by a fluent speaker." (`null` in English);
+  - deferred: `draft` (true for the Hindi and Tamil "saved for the doctor" reply, a draft translation).
+- **P2 structure** now accepts `language` `en`, `hi` or `ta`; an unsupported language is `422`. Notes may be dictated in
+  Hindi, Tamil or a mix with English. Only whole phrases with one meaning are read, for example "दिन में तीन बार",
+  "खाने के बाद", "5 दिन तक", "एक गोली", "सुबह-शाम" (1-0-1), "ஒரு நாளைக்கு மூன்று முறை", "சாப்பாட்டுக்கு பின்",
+  "5 दिन बाद फिर आना", "CBC टेस्ट आज". Each item keeps the doctor's own words in `exactText`, and medicine names stay as
+  written (any script). Nothing is guessed. These go to `unparsed` for the doctor to write out:
+  - a bare "दो बार" (per day or per week was not said);
+  - "कल" (yesterday or tomorrow);
+  - "ज़रूरत हो तो" (if needed);
+  - any negation ("मत", "வேண்டாம்") inside a medicine or test sentence;
+  - a conditional "don't" ("अगर पेट खराब हो तो दूध मत पीजिए"): the doctor splits it into a warning or writes it out.
+- **Warnings and avoid items** in Hindi, Tamil and Hinglish are read (added on `be/phase5`):
+  - a warning needs both a condition ("अगर … हो तो", "இருந்தால்", "agar") and a come-back-now phrase ("तुरंत वापस आएं",
+    "உடனே வாருங்கள்", "emergency");
+  - an avoid item must end in "मत खाइए", "से बचें", "சாப்பிட வேண்டாம்", "mat piyo" and similar.
+  Both keep the doctor's words as their `text`.
+- The dose guard highlights the drug names, numbers, frequency, food and duration phrases in the doctor's words, in any script.
+- Patient playback is unchanged: English (reviewed) until a pack is reviewed, with the medicine name inserted verbatim.
+
 ---
 
 ## P8. New UI text keys (`GET /api/i18n/[code]`, every pack)
@@ -307,4 +331,5 @@ No `forDays` key: durations come ready-made in `medicine.duration.text` and in `
 | --- | --- |
 | 2026-11-29 | Phase 2 draft by frontend: P1–P8. Open questions: OPD visit ids; withdrawing a proposed item. |
 | 2026-11-29 | (backend) P6 implemented: `withheld` status for clinical doctor turns; `shown` doctor turns are visible to the patient untranslated; patient-view filtering is server-side. P5 and P7 implemented as written; P7 answers carry `factIds`. |
+| 2026-11-29 | (backend) Hindi, Tamil and Hinglish: P2 structures hi/ta notes (whole phrases only, doctor's words kept); P7 understands hi/ta questions, answers in reviewed English with `language` and `notice`; deferred replies in hi/ta carry `draft`. |
 | 2026-11-29 | Backend review: endpoints serve every existing visit (registered OPD visits and `SYN-IPD-001`), not just the demo case; `withdraw` command added; one fact per test (`test.name`, `test.when`); `care-followup-<n>`; values must equal their words' parse (422 otherwise); `missing` per item and `blockers` in P3; `slots`/`schedule` only when a pattern is dictated; `duration` is `{count, unit, text}`; dose guard adds `meal` and offsets; card labels use the playback language; bridge has no translation without keys; care questions English-only in Phase 2; `forDays` key dropped. |
