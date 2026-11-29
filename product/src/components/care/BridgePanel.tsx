@@ -15,16 +15,18 @@ interface Props {
   /** The speaker's language: the patient's chosen one, or English for the doctor. */
   language: LanguageInfo;
   title: string;
-  labels: MicLabels & { typeHere: string; send: string; draftBadge: string };
+  labels: MicLabels & { typeHere: string; send: string; draftBadge: string; doctorOwnWords: string };
   infoFor: (code: string) => LanguageInfo | null;
 }
 
-/** What the patient may see of a doctor turn: approved translation, or the doctor's own non-clinical words. */
-function patientText(turn: BridgeTurn): { text: string; language: string; draft: boolean } | null {
-  if (turn.clinical) return null;
-  if (turn.translation.status === 'approved' && turn.translation.text) return { text: turn.translation.text, language: turn.translation.language, draft: turn.translation.draft };
-  if (turn.translation.method === 'none') return { text: turn.exactText, language: turn.language, draft: false };
-  return null; // a translation exists but the doctor has not approved it yet
+/** What the patient may see of a doctor turn: an approved translation, or the doctor's own non-clinical words
+ *  ("shown": no translation available). Clinical ("withheld") and unapproved turns never reach the patient.
+ *  The server's patient view already filters these; this is a second check. */
+function patientText(turn: BridgeTurn): { text: string; language: string; draft: boolean; untranslated: boolean } | null {
+  if (turn.clinical || turn.translation.status === 'withheld') return null;
+  if (turn.translation.status === 'approved' && turn.translation.text) return { text: turn.translation.text, language: turn.translation.language, draft: turn.translation.draft, untranslated: false };
+  if (turn.translation.status === 'shown') return { text: turn.exactText, language: turn.language, draft: false, untranslated: true };
+  return null;
 }
 
 export default function BridgePanel({ visitId, role, language, title, labels, infoFor }: Props) {
@@ -35,8 +37,8 @@ export default function BridgePanel({ visitId, role, language, title, labels, in
   const spoken = useRef(new Set<string>());
 
   const refresh = useCallback(async () => {
-    try { setTurns(await listBridge(visitId)); } catch { /* the endpoint may not be live yet; keep the last list */ }
-  }, [visitId]);
+    try { setTurns(await listBridge(visitId, role)); } catch { /* keep the last list; the next poll retries */ }
+  }, [visitId, role]);
   useEffect(() => {
     void refresh();
     const timer = window.setInterval(() => void refresh(), 3000);
@@ -84,6 +86,7 @@ export default function BridgePanel({ visitId, role, language, title, labels, in
         const shown = patientText(turn)!;
         return <li key={turn.id} className="bridge-turn theirs" lang={infoFor(shown.language)?.bcp47}>
           <span className="bridge-speaker">👩‍⚕️</span> {shown.text} {shown.draft && <span className="draft-badge">{labels.draftBadge}</span>}
+          {shown.untranslated && <span className="hint"> ({labels.doctorOwnWords})</span>}
           <button type="button" className="secondary-button" aria-label="Listen" onClick={() => { unlockAudio(); say(shown.text, shown.language); }}>🔊</button>
         </li>;
       }
@@ -92,13 +95,15 @@ export default function BridgePanel({ visitId, role, language, title, labels, in
         <p lang={infoFor(turn.language)?.bcp47}>{turn.exactText}</p>
         {role === 'doctor' && turn.speaker === 'patient' && turn.translation.text && <p className="bridge-translation">
           Machine translation: {turn.translation.text} {turn.translation.draft && <span className="draft-badge">Draft</span>}</p>}
-        {role === 'doctor' && turn.speaker === 'doctor' && (turn.clinical
-          ? <p className="missing-line">Clinical words are not sent through the conversation. Add this to the care plan instead.</p>
-          : turn.translation.text ? <div className="bridge-translation">
-            <p>Proposed {turn.translation.language} translation: <span lang={infoFor(turn.translation.language)?.bcp47}>{turn.translation.text}</span></p>
-            {turn.translation.status === 'approved' ? <span className="status confirmed">Shown to patient</span>
-              : <button type="button" className="secondary-button" disabled={busy} onClick={() => void approve(turn)}>Approve and show to patient</button>}
-          </div> : <p className="hint">No translation (no AI key). The patient sees your original words.</p>)}
+        {role === 'doctor' && turn.speaker === 'doctor' && (turn.clinical || turn.translation.status === 'withheld'
+          ? <p className="missing-line">Not shown to the patient: it has a medicine, number, dose, timing or &quot;do not&quot;. Add this to the care plan instead.</p>
+          : turn.translation.status === 'shown'
+            ? <p className="hint">No translation available, so the patient sees your own words, marked as untranslated.</p>
+            : <div className="bridge-translation">
+              <p>Proposed {turn.translation.language} translation: <span lang={infoFor(turn.translation.language)?.bcp47}>{turn.translation.text}</span></p>
+              {turn.translation.status === 'approved' ? <span className="status confirmed">Shown to patient</span>
+                : <button type="button" className="secondary-button" disabled={busy} onClick={() => void approve(turn)}>Approve and show to patient</button>}
+            </div>)}
       </li>;
     })}</ol>
     {role === 'doctor' && <p className="hint">Dictate with Wispr Flow or type. Keep medicines, doses and numbers in the care plan, not here.</p>}

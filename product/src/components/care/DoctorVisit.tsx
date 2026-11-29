@@ -16,6 +16,6 @@ export default function DoctorVisit({ visitId }: { visitId: string }) {
     <DoctorCarePlan visitId={visitId} />
     <BridgePanel visitId={visitId} role="doctor" language={infoFor('en') ?? english} title="Talking with the patient" infoFor={infoFor}
       labels={{ speak: 'Speak', stop: 'Stop', listening: 'Listening…', micUnavailable: 'Microphone is unavailable. Please type or use Wispr Flow.',
-        notHeard: 'Sorry, please say that again.', typeHere: 'Your words to the patient', send: 'Send', draftBadge: 'Draft translation' }} />
+        notHeard: 'Sorry, please say that again.', typeHere: 'Your words to the patient', send: 'Send', draftBadge: 'Draft translation', doctorOwnWords: 'untranslated' }} />
   </>;
 }

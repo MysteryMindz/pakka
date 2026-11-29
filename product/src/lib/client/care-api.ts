@@ -76,7 +76,7 @@ export interface BridgeTurn {
   speaker: 'doctor' | 'patient';
   language: LanguageCode;
   exactText: string;
-  translation: { language: LanguageCode; text: string | null; method: 'ai' | 'none'; status: 'proposed' | 'approved' | 'shown'; draft: boolean };
+  translation: { language: LanguageCode; text: string | null; method: 'ai' | 'none'; status: 'proposed' | 'approved' | 'shown' | 'withheld'; draft: boolean };
   clinical: boolean;
   at: string;
 }
@@ -115,8 +115,9 @@ export async function publishPlayback(visitId: string, expectedRevision: number)
   await json(await post(`${visit(visitId)}/playback`, { expectedRevision, actionId: crypto.randomUUID(), actorRole: 'doctor' }));
 }
 
-export async function listBridge(visitId: string): Promise<BridgeTurn[]> {
-  return (await json<{ turns: BridgeTurn[] }>(await fetch(`${visit(visitId)}/bridge`, { cache: 'no-store' }))).turns;
+/** The doctor view has every turn; the patient view (always used for a signed-in patient) only what they may see. */
+export async function listBridge(visitId: string, view: 'doctor' | 'patient'): Promise<BridgeTurn[]> {
+  return (await json<{ turns: BridgeTurn[] }>(await fetch(`${visit(visitId)}/bridge?view=${view}`, { cache: 'no-store' }))).turns;
 }
 
 export async function sendBridge(visitId: string, speaker: 'doctor' | 'patient', language: LanguageCode, exactText: string): Promise<BridgeTurn> {

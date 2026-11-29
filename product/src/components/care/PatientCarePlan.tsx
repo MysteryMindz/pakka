@@ -144,6 +144,7 @@ export default function PatientCarePlan({ visitId }: { visitId: string }) {
     micLabels={{ speak: pack.ui.speak, stop: pack.ui.stop, listening: pack.ui.listening, micUnavailable: pack.ui.micUnavailable, notHeard: pack.ui.notHeard }} />
   <BridgePanel visitId={visitId} role="patient" language={info} title={ui('talkingWithDoctor')} infoFor={infoFor}
     labels={{ speak: pack.ui.speak, stop: pack.ui.stop, listening: pack.ui.listening, micUnavailable: pack.ui.micUnavailable,
-      notHeard: pack.ui.notHeard, typeHere: pack.ui.typeHere, send: pack.ui.send, draftBadge: pack.ui.draftBadge }} />
+      notHeard: pack.ui.notHeard, typeHere: pack.ui.typeHere, send: pack.ui.send, draftBadge: pack.ui.draftBadge,
+      doctorOwnWords: pack.ui.doctorOwnWords ?? 'the doctor’s own words, not translated' }} />
   </>;
 }

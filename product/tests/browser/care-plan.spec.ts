@@ -172,3 +172,27 @@ test('patient questions are answered only from the published plan; others are sa
   await page.reload();
   await expect(page.getByRole('region', { name: 'Patient questions for doctor' })).toContainText('Can I drink alcohol with this?', { timeout: 15_000 });
 });
+
+test('the conversation bridge: patient words reach the doctor; clinical doctor words never reach the patient', async ({ page, browser, baseURL }) => {
+  test.setTimeout(120_000);
+  const visit = await registerVisit(browser, baseURL!);
+  const patient = await signInAsPatient(browser, baseURL!, visit.username, visit.password);
+  await patient.getByRole('radio', { name: /Hindi/ }).click();
+  const patientBridge = patient.locator('section.bridge'); // its title is in the patient's chosen language
+  await patient.locator('#bridge-patient').fill('मुझे रात में ज़्यादा बुखार आता है');
+  await patientBridge.getByRole('button', { name: 'भेजें' }).click();
+
+  await page.goto(`/doctor/${visit.id}`);
+  const doctorBridge = page.getByRole('region', { name: 'Talking with the patient' });
+  await expect(doctorBridge).toContainText('मुझे रात में ज़्यादा बुखार आता है', { timeout: 15_000 });
+
+  await page.locator('#bridge-doctor').fill('Please wait outside, the nurse will call you');
+  await doctorBridge.getByRole('button', { name: 'Send' }).click();
+  await expect(doctorBridge).toContainText('the patient sees your own words');
+  await page.locator('#bridge-doctor').fill('Take two tablets of Paracetamol at night');
+  await doctorBridge.getByRole('button', { name: 'Send' }).click();
+  await expect(doctorBridge).toContainText('Add this to the care plan instead');
+
+  await expect(patientBridge).toContainText('Please wait outside, the nurse will call you', { timeout: 15_000 });
+  await expect(patientBridge).not.toContainText('Paracetamol');
+});
