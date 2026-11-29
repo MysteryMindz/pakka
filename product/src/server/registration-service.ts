@@ -124,7 +124,53 @@ export class RegistrationService {
         fingerprint TEXT NOT NULL,
         result TEXT NOT NULL
       );
+      CREATE TABLE IF NOT EXISTS consents (
+        id TEXT PRIMARY KEY,
+        session_id TEXT,
+        encounter_id TEXT,
+        version TEXT NOT NULL,
+        language TEXT NOT NULL,
+        accepted_at TEXT NOT NULL,
+        recorded_by_user_id TEXT,
+        recorded_by_name TEXT
+      );
+      CREATE INDEX IF NOT EXISTS consents_session ON consents (session_id);
+      CREATE TABLE IF NOT EXISTS registration_rate (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        client TEXT NOT NULL,
+        at INTEGER NOT NULL
+      );
     `);
+  }
+
+  // ---- Consent (A7) and kiosk rate limit ----------------------------------------------------
+
+  /** Stores an accepted consent. `recordedBy` is the desk user for staff-assisted registration. */
+  recordConsent(input: { sessionId?: string | null; encounterId?: string | null; version: string; language: string;
+    recordedBy?: { id: string; name: string } | null }): string {
+    const id = randomUUID();
+    this.db.prepare(`INSERT INTO consents (id, session_id, encounter_id, version, language, accepted_at, recorded_by_user_id, recorded_by_name)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?)`).run(id, input.sessionId ?? null, input.encounterId ?? null, input.version, input.language,
+      new Date().toISOString(), input.recordedBy?.id ?? null, input.recordedBy?.name ?? null);
+    return id;
+  }
+
+  consentFor(input: { sessionId?: string; encounterId?: string }): { version: string; language: string; acceptedAt: string; recordedBy: string | null } | null {
+    const row = (input.encounterId
+      ? this.db.prepare('SELECT * FROM consents WHERE encounter_id = ? ORDER BY accepted_at DESC LIMIT 1').get(input.encounterId)
+      : this.db.prepare('SELECT * FROM consents WHERE session_id = ? ORDER BY accepted_at DESC LIMIT 1').get(input.sessionId ?? '')) as
+      { version: string; language: string; accepted_at: string; recorded_by_name: string | null } | undefined;
+    return row ? { version: row.version, language: row.language, acceptedAt: row.accepted_at, recordedBy: row.recorded_by_name } : null;
+  }
+
+  /** New public registrations per device: at most `limit` per hour. Returns seconds to wait, or null. */
+  takeRegistrationSlot(client: string, now = Date.now(), limit = 30): number | null {
+    const hour = 60 * 60 * 1000;
+    this.db.prepare('DELETE FROM registration_rate WHERE at <= ?').run(now - hour);
+    const rows = this.db.prepare('SELECT at FROM registration_rate WHERE client = ? ORDER BY at').all(client) as { at: number }[];
+    if (rows.length >= limit) return Math.ceil((rows[rows.length - limit].at + hour - now) / 1000);
+    this.db.prepare('INSERT INTO registration_rate (client, at) VALUES (?, ?)').run(client, now);
+    return null;
   }
 
   close(): void { this.db.close(); }
@@ -154,12 +200,16 @@ export class RegistrationService {
     const session = this.getSession(input.sessionId);
     if (!session) throw new SessionNotFound();
     const fingerprint = createHash('sha256').update(`session:${session.id}`).digest('hex');
-    return this.issueOnce(input.actionId, fingerprint, () => {
+    const receipt = this.issueOnce(input.actionId, fingerprint, () => {
       const { draft, language } = session.state;
+      if (!this.consentFor({ sessionId: session.id })) throw new Error('Consent is required before registration starts.');
       if (draft.warning) throw new Error('This registration stopped at an emergency warning; staff must help in person');
       if (nextQuestion(draft)) throw new Error(`Missing ${nextQuestion(draft)} answer`);
       return { draft, language };
     });
+    // The consent given for this registration now belongs to the visit it created.
+    this.db.prepare('UPDATE consents SET encounter_id = ? WHERE session_id = ? AND encounter_id IS NULL').run(receipt.encounterId, session.id);
+    return receipt;
   }
 
   /** Idempotent token issue: the same action ID returns the same receipt; a reused ID with other input fails. */
@@ -294,7 +344,7 @@ export class RegistrationService {
     try {
       const ids = this.db.prepare('SELECT encounter_id FROM registrations').all() as { encounter_id: string }[];
       if (ids.some(row => !row.encounter_id.startsWith('SYN-OPD-'))) throw new Error('Only synthetic OPD registrations may be reset');
-      this.db.exec('DELETE FROM safety_alerts; DELETE FROM queue_actions; DELETE FROM queue_state; DELETE FROM queue_versions; DELETE FROM registrations; DELETE FROM registration_turns; DELETE FROM registration_sessions;');
+      this.db.exec('DELETE FROM safety_alerts; DELETE FROM queue_actions; DELETE FROM queue_state; DELETE FROM queue_versions; DELETE FROM registrations; DELETE FROM registration_turns; DELETE FROM registration_sessions; DELETE FROM consents; DELETE FROM registration_rate;');
       // The visit engine (store.ts) keeps rows that reference these encounters; remove them first,
       // or the foreign keys roll the whole reset back. Only tables that exist in this database.
       const present = new Set((this.db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all() as { name: string }[]).map(row => row.name));

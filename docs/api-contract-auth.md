@@ -137,6 +137,12 @@ text in their language.
   `status`: `draft` \| `approved`. **Consent text, English included, is `draft` until the hospital approves the
   wording** (its legal or data-protection officer), not just a fluent speaker. A draft shows the draft badge and is
   allowed only in `synthetic` mode (A0). The desk can read it aloud from `spokenText`.
+- Live response fields: `version`, `language`, `status`, `approvedBy`, `title`, `sections[4]` (heading, text),
+  `acceptLabel`, `declineLabel`, `declinedText` (show it and send the patient to the desk when they decline),
+  `spokenText`. A turn that fails the consent check returns `422 { "reason": "consent_required" }`, and a kiosk over
+  its limit (30 new registrations per device per hour; desk-assisted ones are not counted) returns `429` with
+  `retryAfterSeconds`. The one-shot `POST /api/registration` with `answers` also needs `consent` (same shape) while
+  logins are enforced.
 - The Phase 1 opening turn (`POST /api/registration/turn` with `exactText: ""` and no `sessionId`) gains
   `"consent": { "version": "2026-12-01", "language": "hi", "accepted": true }`. The server stores a consent record
   (version, language, time, session). **No consent → `422`, no session, nothing saved.** Every later turn on that

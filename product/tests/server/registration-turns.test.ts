@@ -4,9 +4,15 @@ import type { AiProvider, ExtractFieldsInput, FieldProposal } from '../../src/se
 import { RegistrationService, SESSION_TTL_MS, SessionConflict, SessionNotFound } from '../../src/server/registration-service';
 import { RegistrationTurns, parseTurnInput, type TurnInput } from '../../src/server/registration-turns';
 import { newSessionState } from '../../src/domain/registration-turn';
+import { consentTexts, ConsentRequired } from '../../src/domain/consent';
+import { RegistrationRateLimited } from '../../src/server/registration-turns';
 
+const consentFor = (language: TurnInput['language']) => ({ version: consentTexts[language].version, language, accepted: true });
+
+/** Opening turns (no sessionId) carry the patient's consent, as the API requires. */
 function turnInput(partial: Partial<TurnInput>): TurnInput {
-  return { sessionId: null, language: 'en', exactText: '', field: null, sttLanguage: null, actionId: randomUUID(), ...partial };
+  const input: TurnInput = { sessionId: null, language: 'en', exactText: '', field: null, sttLanguage: null, actionId: randomUUID(), ...partial };
+  return input.sessionId === null && !('consent' in partial) ? { ...input, consent: consentFor(input.language) } : input;
 }
 
 class FakeAi implements AiProvider {
@@ -99,6 +105,33 @@ describe('server-side registration turns', () => {
     service.saveTurn({ sessionId: live.id, expectedRevision: 0, actionId: randomUUID(), fingerprint: 'a', state: live.state, result: {} });
     expect(() => service.saveTurn({ sessionId: live.id, expectedRevision: 0, actionId: randomUUID(), fingerprint: 'b', state: live.state, result: {} }))
       .toThrow(SessionConflict);
+    service.close();
+  });
+
+  it('starts nothing without consent to the current text, and links the consent to the visit', async () => {
+    const service = new RegistrationService(':memory:');
+    const turns = new RegistrationTurns(service, null);
+    await expect(turns.turn(turnInput({ consent: undefined }))).rejects.toBeInstanceOf(ConsentRequired);
+    await expect(turns.turn(turnInput({ consent: { ...consentFor('hi'), accepted: false }, language: 'hi' }))).rejects.toThrow(/consent/i);
+    await expect(turns.turn(turnInput({ consent: { ...consentFor('ta'), version: '2020-01-01' }, language: 'ta' }))).rejects.toThrow(/changed/);
+    await expect(turns.turn(turnInput({ consent: consentFor('ta') }), { dataMode: 'real', client: 'kiosk' })).rejects.toThrow(/not been approved/);
+    expect(service.list()).toHaveLength(0);
+
+    const view = await register(turns, 'hi', ['रमेश नायक', '45', 'पुरुष', '9841023456', 'गंजाम, ओडिशा', 'fever', '3 दिन']);
+    expect(service.consentFor({ sessionId: view.sessionId })).toMatchObject({ language: 'hi', version: consentTexts.hi.version, recordedBy: null });
+    const receipt = service.registerSession({ sessionId: view.sessionId, actionId: randomUUID(), syntheticAcknowledged: true });
+    expect(service.consentFor({ encounterId: receipt.encounterId })).toMatchObject({ language: 'hi' });
+    service.close();
+  });
+
+  it('records the desk user for assisted registration and rate-limits new kiosk sessions per device', async () => {
+    const service = new RegistrationService(':memory:');
+    const turns = new RegistrationTurns(service, null);
+    const assisted = await turns.turn(turnInput({}), { dataMode: 'synthetic', client: 'desk-pc', recordedBy: { id: 'u_desk', name: 'Desk Anu' } });
+    expect(service.consentFor({ sessionId: assisted.sessionId })?.recordedBy).toBe('Desk Anu');
+    for (let i = 0; i < 30; i++) await turns.turn(turnInput({}), { dataMode: 'synthetic', client: 'kiosk-1' });
+    await expect(turns.turn(turnInput({}), { dataMode: 'synthetic', client: 'kiosk-1' })).rejects.toBeInstanceOf(RegistrationRateLimited);
+    expect((await turns.turn(turnInput({}), { dataMode: 'synthetic', client: 'kiosk-2' })).sessionId).toBeTruthy();
     service.close();
   });
 
