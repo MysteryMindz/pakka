@@ -3,10 +3,21 @@ import { mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import type { Encounter, Fact } from '../domain/model';
-import { answerRegistration, departmentFor, emptyRegistration, hasDangerPhrase, nextQuestion, registrationFields, type RegistrationField } from '../domain/registration';
+import { isLanguageCode, type LanguageCode } from '../domain/languages';
+import { answerRegistration, departmentFor, emptyRegistration, hasDangerPhrase, nextQuestion, registrationFields, type RegistrationDraft, type RegistrationField } from '../domain/registration';
+import type { RegistrationSessionState } from '../domain/registration-turn';
+import { defaultDatabasePath } from './auth-store';
+import { openText, sealText } from './data-crypto';
+import { dataMode } from './config';
+import { newOpdVisitId } from './visit-ids';
 
 export interface RegisterInput {
   answers: Partial<Record<RegistrationField, string>>;
+  actionId: string;
+  syntheticAcknowledged: boolean;
+}
+export interface RegisterSessionInput {
+  sessionId: string;
   actionId: string;
   syntheticAcknowledged: boolean;
 }
@@ -17,6 +28,23 @@ export interface RegistrationReceipt {
   room: string;
   reviewNeeded: boolean;
   day: string;
+  /** Language the patient registered in (voice-turn registrations only). */
+  language?: LanguageCode;
+}
+export interface StoredSession {
+  id: string;
+  revision: number;
+  state: RegistrationSessionState;
+}
+
+/** Sessions are short-lived synthetic drafts. */
+export const SESSION_TTL_MS = 30 * 60 * 1000;
+
+export class SessionNotFound extends Error {
+  constructor() { super('Registration session not found or expired; start again'); this.name = 'SessionNotFound'; }
+}
+export class SessionConflict extends Error {
+  constructor() { super('Registration session changed; refresh and try again'); this.name = 'SessionConflict'; }
 }
 export interface RegistrationRecord extends RegistrationReceipt { encounter: Encounter; }
 export interface QueueItem { encounterId: string; token: string; room: string; status: 'waiting' | 'called'; }
@@ -32,14 +60,19 @@ export interface SafetyAlert {
   reviewedAt: string | null;
 }
 
-function indiaDay(now = new Date()): string {
+/** With synthetic data the user must say so; in real mode there is nothing to acknowledge. */
+function requireSyntheticAcknowledgment(acknowledged: boolean): void {
+  if (dataMode() === 'synthetic' && !acknowledged) throw new Error('Synthetic demo acknowledgment required; do not enter real patient data');
+}
+
+export function indiaDay(now = new Date()): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
 }
 
 export class RegistrationService {
   private db: DatabaseSync;
 
-  constructor(path = resolve(process.cwd(), 'data', 'pakka.db')) {
+  constructor(path = defaultDatabasePath()) {
     if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true });
     this.db = new DatabaseSync(path);
     this.db.exec(`
@@ -88,26 +121,74 @@ export class RegistrationService {
         reviewed_at TEXT,
         acknowledgment_action_id TEXT UNIQUE
       );
+      CREATE TABLE IF NOT EXISTS registration_sessions (
+        id TEXT PRIMARY KEY,
+        revision INTEGER NOT NULL,
+        state TEXT NOT NULL,
+        updated_at INTEGER NOT NULL
+      );
+      CREATE TABLE IF NOT EXISTS registration_turns (
+        action_id TEXT PRIMARY KEY,
+        session_id TEXT NOT NULL,
+        fingerprint TEXT NOT NULL,
+        result TEXT NOT NULL
+      );
+      CREATE TABLE IF NOT EXISTS consents (
+        id TEXT PRIMARY KEY,
+        session_id TEXT,
+        encounter_id TEXT,
+        version TEXT NOT NULL,
+        language TEXT NOT NULL,
+        accepted_at TEXT NOT NULL,
+        recorded_by_user_id TEXT,
+        recorded_by_name TEXT
+      );
+      CREATE INDEX IF NOT EXISTS consents_session ON consents (session_id);
+      CREATE TABLE IF NOT EXISTS registration_rate (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        client TEXT NOT NULL,
+        at INTEGER NOT NULL
+      );
     `);
+  }
+
+  // ---- Consent (A7) and kiosk rate limit ----------------------------------------------------
+
+  /** Stores an accepted consent. `recordedBy` is the desk user for staff-assisted registration. */
+  recordConsent(input: { sessionId?: string | null; encounterId?: string | null; version: string; language: string;
+    recordedBy?: { id: string; name: string } | null }): string {
+    const id = randomUUID();
+    this.db.prepare(`INSERT INTO consents (id, session_id, encounter_id, version, language, accepted_at, recorded_by_user_id, recorded_by_name)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?)`).run(id, input.sessionId ?? null, input.encounterId ?? null, input.version, input.language,
+      new Date().toISOString(), input.recordedBy?.id ?? null, input.recordedBy?.name ?? null);
+    return id;
+  }
+
+  consentFor(input: { sessionId?: string; encounterId?: string }): { version: string; language: string; acceptedAt: string; recordedBy: string | null } | null {
+    const row = (input.encounterId
+      ? this.db.prepare('SELECT * FROM consents WHERE encounter_id = ? ORDER BY accepted_at DESC LIMIT 1').get(input.encounterId)
+      : this.db.prepare('SELECT * FROM consents WHERE session_id = ? ORDER BY accepted_at DESC LIMIT 1').get(input.sessionId ?? '')) as
+      { version: string; language: string; accepted_at: string; recorded_by_name: string | null } | undefined;
+    return row ? { version: row.version, language: row.language, acceptedAt: row.accepted_at, recordedBy: row.recorded_by_name } : null;
+  }
+
+  /** New public registrations per device: at most `limit` per hour. Returns seconds to wait, or null. */
+  takeRegistrationSlot(client: string, now = Date.now(), limit = 30): number | null {
+    const hour = 60 * 60 * 1000;
+    this.db.prepare('DELETE FROM registration_rate WHERE at <= ?').run(now - hour);
+    const rows = this.db.prepare('SELECT at FROM registration_rate WHERE client = ? ORDER BY at').all(client) as { at: number }[];
+    if (rows.length >= limit) return Math.ceil((rows[rows.length - limit].at + hour - now) / 1000);
+    this.db.prepare('INSERT INTO registration_rate (client, at) VALUES (?, ?)').run(client, now);
+    return null;
   }
 
   close(): void { this.db.close(); }
 
   register(input: RegisterInput): RegistrationReceipt {
-    if (!input.syntheticAcknowledged) throw new Error('Synthetic demo acknowledgment required; do not enter real patient data');
+    requireSyntheticAcknowledgment(input.syntheticAcknowledged);
     if (!/^[A-Za-z0-9-]{8,100}$/.test(input.actionId)) throw new Error('Valid action ID required');
     const fingerprint = createHash('sha256').update(JSON.stringify(input.answers)).digest('hex');
-    this.db.exec('BEGIN IMMEDIATE');
-    try {
-      const previous = this.db.prepare('SELECT encounter_id, fingerprint FROM registrations WHERE action_id = ?')
-        .get(input.actionId) as { encounter_id: string; fingerprint: string } | undefined;
-      if (previous) {
-        if (previous.fingerprint !== fingerprint) throw new Error('Action ID reused with different answers');
-        const receipt = this.get(previous.encounter_id)!;
-        this.db.exec('COMMIT');
-        return { encounterId: receipt.encounterId, token: receipt.token, department: receipt.department,
-          room: receipt.room, reviewNeeded: receipt.reviewNeeded, day: receipt.day };
-      }
+    return this.issueOnce(input.actionId, fingerprint, () => {
       let draft = emptyRegistration();
       for (const field of registrationFields) {
         const text = input.answers[field];
@@ -117,28 +198,120 @@ export class RegistrationService {
         if (draft.error) throw new Error(`${field}: ${draft.error}`);
       }
       if (nextQuestion(draft)) throw new Error(`Missing ${nextQuestion(draft)} answer`);
+      return { draft, language: null };
+    });
+  }
+
+  /** Issues the token for a completed voice-turn session (docs/api-contract.md §7). */
+  registerSession(input: RegisterSessionInput): RegistrationReceipt {
+    requireSyntheticAcknowledgment(input.syntheticAcknowledged);
+    if (!/^[A-Za-z0-9-]{8,100}$/.test(input.actionId)) throw new Error('Valid action ID required');
+    const session = this.getSession(input.sessionId);
+    if (!session) throw new SessionNotFound();
+    const fingerprint = createHash('sha256').update(`session:${session.id}`).digest('hex');
+    const receipt = this.issueOnce(input.actionId, fingerprint, () => {
+      const { draft, language } = session.state;
+      if (!this.consentFor({ sessionId: session.id })) throw new Error('Consent is required before registration starts.');
+      if (draft.warning) throw new Error('This registration stopped at an emergency warning; staff must help in person');
+      if (nextQuestion(draft)) throw new Error(`Missing ${nextQuestion(draft)} answer`);
+      return { draft, language };
+    });
+    // The consent given for this registration now belongs to the visit it created.
+    this.db.prepare('UPDATE consents SET encounter_id = ? WHERE session_id = ? AND encounter_id IS NULL').run(receipt.encounterId, session.id);
+    return receipt;
+  }
+
+  /** Idempotent token issue: the same action ID returns the same receipt; a reused ID with other input fails. */
+  private issueOnce(actionId: string, fingerprint: string,
+    build: () => { draft: RegistrationDraft; language: LanguageCode | null }): RegistrationReceipt {
+    this.db.exec('BEGIN IMMEDIATE');
+    try {
+      const previous = this.db.prepare('SELECT encounter_id, fingerprint FROM registrations WHERE action_id = ?')
+        .get(actionId) as { encounter_id: string; fingerprint: string } | undefined;
+      if (previous) {
+        if (previous.fingerprint !== fingerprint) throw new Error('Action ID reused with different answers');
+        const { encounter: _encounter, ...receipt } = this.get(previous.encounter_id)!;
+        this.db.exec('COMMIT');
+        return receipt;
+      }
+      const { draft, language } = build();
       const department = departmentFor(draft.fields.problem!.value, Number(draft.fields.age!.value));
       const day = indiaDay();
       const row = this.db.prepare('SELECT COALESCE(MAX(sequence), 0) + 1 AS next_number FROM registrations WHERE day = ? AND department_code = ?')
         .get(day, department.code) as { next_number: number };
       const sequence = row.next_number;
-      const encounterId = `SYN-OPD-${randomUUID()}`;
+      const encounterId = newOpdVisitId(dataMode());
       const facts: Fact[] = registrationFields.map(field => ({
         id: randomUUID(), kind: `registration_${field}`, value: draft.fields[field]!.value,
-        source: { kind: 'patient_turn', id: `${input.actionId}:${field}`, exactText: draft.fields[field]!.exactText },
+        source: { kind: 'patient_turn', id: `${actionId}:${field}`, exactText: draft.fields[field]!.exactText },
         status: 'confirmed', revision: 1,
       }));
+      if (language) {
+        facts.push({ id: randomUUID(), kind: 'registration_language', value: language,
+          source: { kind: 'staff_entry', id: `${actionId}:language` }, status: 'confirmed', revision: 1 });
+        for (const field of registrationFields) {
+          const spoken = draft.fields[field]!.language;
+          if (spoken) facts.push({ id: randomUUID(), kind: `registration_${field}_language`, value: spoken,
+            source: { kind: 'staff_entry', id: `${actionId}:${field}:language` }, status: 'confirmed', revision: 1 });
+        }
+      }
       const encounter: Encounter = { id: encounterId, kind: 'opd', revision: 1, facts };
       this.db.prepare('INSERT INTO encounters (id, revision, payload) VALUES (?, ?, ?)')
-        .run(encounterId, 1, JSON.stringify(encounter));
+        .run(encounterId, 1, sealText(JSON.stringify(encounter), 'encounter'));
       this.db.prepare(`INSERT INTO registrations
         (encounter_id, action_id, fingerprint, day, department_code, department, room, review_needed, sequence)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`)
-        .run(encounterId, input.actionId, fingerprint, day, department.code, department.name,
+        .run(encounterId, actionId, fingerprint, day, department.code, department.name,
           department.room, department.reviewNeeded ? 1 : 0, sequence);
       this.db.exec('COMMIT');
       return { encounterId, token: `${department.code}-${String(sequence).padStart(3, '0')}`,
-        department: department.name, room: department.room, reviewNeeded: department.reviewNeeded, day };
+        department: department.name, room: department.room, reviewNeeded: department.reviewNeeded, day,
+        ...(language ? { language } : {}) };
+    } catch (error) {
+      this.db.exec('ROLLBACK');
+      throw error;
+    }
+  }
+
+  // ---- Voice-turn sessions ----------------------------------------------------------------
+
+  createSession(state: RegistrationSessionState, now = Date.now()): StoredSession {
+    const id = randomUUID();
+    this.db.prepare('INSERT INTO registration_sessions (id, revision, state, updated_at) VALUES (?, 0, ?, ?)')
+      .run(id, sealText(JSON.stringify(state), 'registration_session'), now);
+    return { id, revision: 0, state };
+  }
+
+  getSession(id: string, now = Date.now()): StoredSession | null {
+    if (!/^[0-9a-f-]{36}$/.test(id)) return null;
+    const row = this.db.prepare('SELECT id, revision, state, updated_at FROM registration_sessions WHERE id = ?')
+      .get(id) as { id: string; revision: number; state: string; updated_at: number } | undefined;
+    if (!row || now - row.updated_at > SESSION_TTL_MS) return null;
+    const state = JSON.parse(openText(row.state, 'registration_session')) as RegistrationSessionState;
+    if (!isLanguageCode(state.language)) return null;
+    return { id: row.id, revision: row.revision, state };
+  }
+
+  /** A stored turn result for an action ID; throws if the ID was used for a different request. */
+  findTurn(actionId: string, fingerprint: string): unknown | null {
+    const row = this.db.prepare('SELECT fingerprint, result FROM registration_turns WHERE action_id = ?')
+      .get(actionId) as { fingerprint: string; result: string } | undefined;
+    if (!row) return null;
+    if (row.fingerprint !== fingerprint) throw new Error('Action ID reused with a different answer');
+    return JSON.parse(openText(row.result, 'registration_turn'));
+  }
+
+  /** Saves a turn atomically; rejects if another turn changed the session first. */
+  saveTurn(input: { sessionId: string; expectedRevision: number; actionId: string; fingerprint: string;
+    state: RegistrationSessionState; result: unknown; now?: number }): void {
+    this.db.exec('BEGIN IMMEDIATE');
+    try {
+      const changed = this.db.prepare(`UPDATE registration_sessions SET revision = revision + 1, state = ?, updated_at = ?
+        WHERE id = ? AND revision = ?`).run(sealText(JSON.stringify(input.state), 'registration_session'), input.now ?? Date.now(), input.sessionId, input.expectedRevision);
+      if (changed.changes !== 1) throw new SessionConflict();
+      this.db.prepare('INSERT INTO registration_turns (action_id, session_id, fingerprint, result) VALUES (?, ?, ?, ?)')
+        .run(input.actionId, input.sessionId, input.fingerprint, sealText(JSON.stringify(input.result), 'registration_turn'));
+      this.db.exec('COMMIT');
     } catch (error) {
       this.db.exec('ROLLBACK');
       throw error;
@@ -153,9 +326,12 @@ export class RegistrationService {
       room: string; review_needed: number; sequence: number;
     } | undefined;
     if (!row) return null;
-    return { encounterId: id, encounter: JSON.parse(row.payload) as Encounter,
+    const encounter = JSON.parse(openText(row.payload, 'encounter')) as Encounter;
+    const language = encounter.facts.find(fact => fact.kind === 'registration_language')?.value;
+    return { encounterId: id, encounter,
       token: `${row.department_code}-${String(row.sequence).padStart(3, '0')}`,
-      department: row.department, room: row.room, reviewNeeded: Boolean(row.review_needed), day: row.day };
+      department: row.department, room: row.room, reviewNeeded: Boolean(row.review_needed), day: row.day,
+      ...(isLanguageCode(language) ? { language } : {}) };
   }
 
   list(): RegistrationRecord[] {
@@ -164,14 +340,30 @@ export class RegistrationService {
     return ids.map(row => this.get(row.encounter_id)!);
   }
 
+  /** One day's registrations in the order they arrived, with their queue state. */
+  listForDay(day: string): { record: RegistrationRecord; called: boolean }[] {
+    const rows = this.db.prepare(`SELECT r.encounter_id, q.status FROM registrations r
+      LEFT JOIN queue_state q ON q.encounter_id = r.encounter_id WHERE r.day = ? ORDER BY r.rowid`)
+      .all(day) as { encounter_id: string; status: string | null }[];
+    return rows.map(row => ({ record: this.get(row.encounter_id)!, called: row.status === 'called' }));
+  }
+
   resetSyntheticRegistrations(): void {
     this.db.exec('BEGIN IMMEDIATE');
     try {
       const ids = this.db.prepare('SELECT encounter_id FROM registrations').all() as { encounter_id: string }[];
       if (ids.some(row => !row.encounter_id.startsWith('SYN-OPD-'))) throw new Error('Only synthetic OPD registrations may be reset');
-      this.db.exec('DELETE FROM safety_alerts; DELETE FROM queue_actions; DELETE FROM queue_state; DELETE FROM queue_versions; DELETE FROM registrations;');
+      this.db.exec('DELETE FROM safety_alerts; DELETE FROM queue_actions; DELETE FROM queue_state; DELETE FROM queue_versions; DELETE FROM registrations; DELETE FROM registration_turns; DELETE FROM registration_sessions; DELETE FROM consents; DELETE FROM registration_rate;');
+      // The visit engine (store.ts) keeps rows that reference these encounters; remove them first,
+      // or the foreign keys roll the whole reset back. Only tables that exist in this database.
+      const present = new Set((this.db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all() as { name: string }[]).map(row => row.name));
+      const dependents = ['outputs', 'audit_events', 'actions', 'attachments', 'claim_acknowledgments', 'care_questions'].filter(table => present.has(table));
+      const removeDependents = dependents.map(table => this.db.prepare(`DELETE FROM ${table} WHERE encounter_id = ?`));
       const remove = this.db.prepare('DELETE FROM encounters WHERE id = ?');
-      for (const row of ids) remove.run(row.encounter_id);
+      for (const row of ids) {
+        for (const statement of removeDependents) statement.run(row.encounter_id);
+        remove.run(row.encounter_id);
+      }
       this.db.exec('COMMIT');
     } catch (error) { this.db.exec('ROLLBACK'); throw error; }
   }
@@ -243,7 +435,7 @@ export class RegistrationService {
   }
 
   private alertFromRow(row: Record<string, unknown>): SafetyAlert {
-    return { id: String(row.id), exactText: String(row.exact_text),
+    return { id: String(row.id), exactText: openText(String(row.exact_text), 'safety_alert'),
       status: row.status as SafetyAlert['status'], revision: Number(row.revision),
       createdAt: String(row.created_at), reviewedBy: row.reviewed_by as string | null,
       reviewedAt: row.reviewed_at as string | null };
@@ -269,7 +461,7 @@ export class RegistrationService {
       const id = randomUUID();
       this.db.prepare(`INSERT INTO safety_alerts
         (id, action_id, fingerprint, exact_text, status, revision, created_at)
-        VALUES (?, ?, ?, ?, 'pending', 0, ?)`).run(id, input.actionId, fingerprint, input.exactText, new Date().toISOString());
+        VALUES (?, ?, ?, ?, 'pending', 0, ?)`).run(id, input.actionId, fingerprint, sealText(input.exactText, 'safety_alert'), new Date().toISOString());
       const row = this.db.prepare('SELECT * FROM safety_alerts WHERE id = ?').get(id) as Record<string, unknown>;
       this.db.exec('COMMIT');
       return this.alertFromRow(row);

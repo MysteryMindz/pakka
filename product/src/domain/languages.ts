@@ -1,0 +1,189 @@
+// Language registry and pack validation. Packs are data (seed/i18n/<code>.json);
+// adding a language means adding a pack and a registry row, not changing rules.
+
+// Prototype languages. Draft te/bn/or packs are parked in seed/i18n/later/ until after the prototype.
+export const languageCodes = ['en', 'hi', 'ta'] as const;
+export type LanguageCode = typeof languageCodes[number];
+
+export interface LanguageInfo {
+  code: LanguageCode;
+  /** Browser speech tag (SpeechRecognition / speechSynthesis). */
+  bcp47: string;
+  /** Sarvam API code; differs from bcp47 for Odia (od-IN). */
+  sarvamCode: string;
+  name: string;
+  nativeName: string;
+  script: string;
+  /** Unicode block used for script detection; null for Latin. */
+  scriptRange: [number, number] | null;
+}
+
+export const languageInfo: Record<LanguageCode, LanguageInfo> = {
+  en: { code: 'en', bcp47: 'en-IN', sarvamCode: 'en-IN', name: 'English', nativeName: 'English', script: 'Latin', scriptRange: null },
+  hi: { code: 'hi', bcp47: 'hi-IN', sarvamCode: 'hi-IN', name: 'Hindi', nativeName: 'हिन्दी', script: 'Devanagari', scriptRange: [0x0900, 0x097f] },
+  ta: { code: 'ta', bcp47: 'ta-IN', sarvamCode: 'ta-IN', name: 'Tamil', nativeName: 'தமிழ்', script: 'Tamil', scriptRange: [0x0b80, 0x0bff] },
+};
+// Later rows (keep in sync with seed/i18n/later/):
+//   te: te-IN / te-IN, Telugu, [0x0c00, 0x0c7f]   bn: bn-IN / bn-IN, Bengali, [0x0980, 0x09ff]
+//   or: or-IN / od-IN (Sarvam uses od-IN), Odia, [0x0b00, 0x0b7f]
+
+export function isLanguageCode(value: unknown): value is LanguageCode {
+  return typeof value === 'string' && (languageCodes as readonly string[]).includes(value);
+}
+
+export function languageFromSarvam(code: string | null | undefined): LanguageCode | null {
+  if (!code) return null;
+  return languageCodes.find(item => languageInfo[item].sarvamCode === code) ?? null;
+}
+
+export const uiKeys = [
+  'welcome', 'chooseLanguage', 'speak', 'stop', 'listening', 'typeHere', 'send', 'reviewWords', 'fromYourWords',
+  'readbackTitle', 'yesCorrect', 'changeSomething', 'whichToChange', 'switchedTo', 'notHeard', 'micUnavailable',
+  'voiceUnavailable', 'emergencyTitle', 'draftBadge', 'demoBanner', 'tokenTitle',
+  'fieldLabels.name', 'fieldLabels.age', 'fieldLabels.sex', 'fieldLabels.mobile', 'fieldLabels.location',
+  'fieldLabels.problem', 'fieldLabels.duration',
+  'hearAgain', 'stillNeeded', 'filledCount', 'newWordsFor', 'cancel', 'gettingToken', 'sessionExpired', 'connectionError',
+  // Phase 2 patient screen (P8). Medicine-card labels are clinical: show them from the playback language's pack.
+  'carePlanTitle', 'medicines', 'tests', 'warnings', 'avoid', 'followUp', 'morning', 'afternoon', 'night',
+  'beforeFood', 'afterFood', 'withFood', 'listen', 'repeatBack', 'repeatBackSend', 'askQuestion', 'talkingWithDoctor',
+  'waitingForDoctor', 'planChanged', 'awaitingReview',
+  // Consent note, kiosk sign-in slip, patient questions and bridge labels.
+  'consentDraft', 'receiptSignIn', 'receiptId', 'receiptPassword', 'receiptWriteDown', 'receiptReturning', 'receiptClears',
+  'receiptDone', 'receiptOpen', 'receiptReview', 'askHint', 'askSend', 'fromDoctorWords', 'savedForDoctor', 'yourQuestions',
+  'doctorWords', 'doctorOwnWords',
+] as const;
+export type UiKey = typeof uiKeys[number];
+
+export const packFields = ['name', 'age', 'sex', 'mobile', 'location', 'problem', 'duration'] as const;
+export type PackField = typeof packFields[number];
+export const durationUnits = ['day', 'week', 'month', 'year'] as const;
+export type DurationUnit = typeof durationUnits[number];
+export const sexValues = ['male', 'female', 'other'] as const;
+export type SexValue = typeof sexValues[number];
+
+export interface LanguagePack {
+  code: LanguageCode;
+  /** Only a human-reviewed pack may carry clinical playback. */
+  status: 'draft' | 'reviewed';
+  reviewedBy: string | null;
+  ui: Record<UiKey, string>;
+  questions: Record<PackField, string>;
+  errors: Record<PackField | 'generic', string>;
+  emergencyMessage: string;
+  /** Placeholders: {name} {age} {sex} {mobile} {location} {problem} {duration}. */
+  readbackTemplate: string;
+  words: {
+    yes: string[];
+    no: string[];
+    sex: Record<SexValue, string[]>;
+    sexLabels: Record<SexValue, string>;
+    /** Number words (lower case) to values; digits in any Indian script are handled separately. */
+    numbers: Record<string, number>;
+    durationUnits: Record<DurationUnit, string[]>;
+    durationLabels: Record<DurationUnit, string>;
+    /** Leading phrases stripped from a name answer, e.g. "my name is". */
+    namePrefixes: string[];
+    /** Trailing words stripped from a name answer, e.g. Hindi "है". */
+    nameSuffixes: string[];
+    /** Uncertainty words ("maybe", "about", "or"). A numeric answer containing one is refused, never guessed. */
+    hedges: string[];
+    /** Words that follow a number to mean "times" ("two times", "दो बार", "இரண்டு வேளை"). */
+    timesWords: string[];
+    /** Single words meaning a count of times a day ("once", "twice"). */
+    frequencyWords: Record<string, number>;
+    /** Phrases for food timing in a repeat-back. */
+    beforeFood: string[];
+    afterFood: string[];
+    /** Words for a tablet or capsule ("tablet", "गोली", "மாத்திரை"). */
+    tabletWords: string[];
+  };
+  /** Danger phrases (lower case). A limited phrase check, not triage. */
+  danger: string[];
+  /** Phrases that explicitly ask to switch to this language. */
+  switchPhrases: string[];
+  /** Romanised words that suggest this language in Latin-script text (e.g. Hinglish "hai"). */
+  latinMarkers: string[];
+}
+
+function fail(code: string, path: string): never {
+  throw new Error(`Language pack ${code}: invalid or missing ${path}`);
+}
+
+function isText(value: unknown): value is string {
+  return typeof value === 'string' && value.trim().length > 0 && value.length <= 600;
+}
+
+function textRecord<K extends string>(code: string, path: string, value: unknown, keys: readonly K[]): Record<K, string> {
+  if (!value || typeof value !== 'object') fail(code, path);
+  const record = value as Record<string, unknown>;
+  for (const key of keys) if (!isText(record[key])) fail(code, `${path}.${key}`);
+  return Object.fromEntries(keys.map(key => [key, (record[key] as string).trim()])) as Record<K, string>;
+}
+
+function wordList(code: string, path: string, value: unknown, allowEmpty = false): string[] {
+  if (!Array.isArray(value) || (!allowEmpty && value.length === 0) || !value.every(isText)) fail(code, path);
+  return (value as string[]).map(word => word.trim().toLowerCase());
+}
+
+/** Validates untrusted pack JSON. Throws with the first missing or invalid path. */
+export function validatePack(expected: LanguageCode, data: unknown): LanguagePack {
+  if (!data || typeof data !== 'object') fail(expected, 'pack');
+  const pack = data as Record<string, unknown>;
+  if (pack.code !== expected) fail(expected, 'code');
+  if (pack.status !== 'draft' && pack.status !== 'reviewed') fail(expected, 'status');
+  const reviewedBy = pack.reviewedBy === null ? null : isText(pack.reviewedBy) ? pack.reviewedBy.trim() : fail(expected, 'reviewedBy');
+  if (pack.status === 'reviewed' && !reviewedBy) fail(expected, 'reviewedBy (required for a reviewed pack)');
+  const words = pack.words as Record<string, unknown> | undefined;
+  if (!words || typeof words !== 'object') fail(expected, 'words');
+  const sex = words.sex as Record<string, unknown> | undefined;
+  if (!sex || typeof sex !== 'object') fail(expected, 'words.sex');
+  const units = words.durationUnits as Record<string, unknown> | undefined;
+  if (!units || typeof units !== 'object') fail(expected, 'words.durationUnits');
+  const numbers = words.numbers as Record<string, unknown> | undefined;
+  if (!numbers || typeof numbers !== 'object' || Object.keys(numbers).length === 0) fail(expected, 'words.numbers');
+  for (const [word, value] of Object.entries(numbers)) {
+    if (!Number.isInteger(value) || (value as number) < 0 || (value as number) > 100) fail(expected, `words.numbers.${word}`);
+  }
+  const readbackTemplate = isText(pack.readbackTemplate) ? pack.readbackTemplate : fail(expected, 'readbackTemplate');
+  for (const slot of packFields) if (!readbackTemplate.includes(`{${slot}}`)) fail(expected, `readbackTemplate slot {${slot}}`);
+  const ui = textRecord(expected, 'ui', pack.ui, uiKeys);
+  if (!ui.switchedTo.includes('{language}')) fail(expected, 'ui.switchedTo slot {language}');
+  if (!ui.receiptClears.includes('{seconds}')) fail(expected, 'ui.receiptClears slot {seconds}');
+  return {
+    code: expected,
+    status: pack.status,
+    reviewedBy,
+    ui,
+    questions: textRecord(expected, 'questions', pack.questions, packFields),
+    errors: textRecord(expected, 'errors', pack.errors, [...packFields, 'generic'] as const),
+    emergencyMessage: isText(pack.emergencyMessage) ? pack.emergencyMessage.trim() : fail(expected, 'emergencyMessage'),
+    readbackTemplate,
+    words: {
+      yes: wordList(expected, 'words.yes', words.yes),
+      no: wordList(expected, 'words.no', words.no),
+      sex: { male: wordList(expected, 'words.sex.male', sex.male), female: wordList(expected, 'words.sex.female', sex.female),
+        other: wordList(expected, 'words.sex.other', sex.other) },
+      sexLabels: textRecord(expected, 'words.sexLabels', words.sexLabels, sexValues),
+      numbers: Object.fromEntries(Object.entries(numbers).map(([word, value]) => [word.trim().toLowerCase(), value as number])),
+      durationUnits: { day: wordList(expected, 'words.durationUnits.day', units.day), week: wordList(expected, 'words.durationUnits.week', units.week),
+        month: wordList(expected, 'words.durationUnits.month', units.month), year: wordList(expected, 'words.durationUnits.year', units.year) },
+      durationLabels: textRecord(expected, 'words.durationLabels', words.durationLabels, durationUnits),
+      namePrefixes: wordList(expected, 'words.namePrefixes', words.namePrefixes, true),
+      nameSuffixes: wordList(expected, 'words.nameSuffixes', words.nameSuffixes, true),
+      hedges: wordList(expected, 'words.hedges', words.hedges),
+      timesWords: wordList(expected, 'words.timesWords', words.timesWords),
+      frequencyWords: (() => {
+        const value = words.frequencyWords as Record<string, unknown> | undefined;
+        if (!value || typeof value !== 'object') fail(expected, 'words.frequencyWords');
+        for (const [word, count] of Object.entries(value)) if (!Number.isInteger(count) || (count as number) < 1 || (count as number) > 6) fail(expected, `words.frequencyWords.${word}`);
+        return Object.fromEntries(Object.entries(value).map(([word, count]) => [word.trim().toLowerCase(), count as number]));
+      })(),
+      beforeFood: wordList(expected, 'words.beforeFood', words.beforeFood),
+      afterFood: wordList(expected, 'words.afterFood', words.afterFood),
+      tabletWords: wordList(expected, 'words.tabletWords', words.tabletWords),
+    },
+    danger: wordList(expected, 'danger', pack.danger),
+    switchPhrases: wordList(expected, 'switchPhrases', pack.switchPhrases),
+    latinMarkers: wordList(expected, 'latinMarkers', pack.latinMarkers, true),
+  };
+}

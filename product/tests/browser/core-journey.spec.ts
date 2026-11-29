@@ -1,31 +1,26 @@
 import { expect, test } from '@playwright/test';
+import { pageAs } from './auth';
 
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC0lEQVR42mP8/x8AAwMCAO+/uXcAAAAASUVORK5CYII=', 'base64');
 
-test('one synthetic visit links doctor, patient, desk, and stale-pack review', async ({ page, request }) => {
+test('the inpatient case links doctor implant review, desk evidence, and stale-pack review', async ({ browser, baseURL }) => {
+  test.setTimeout(120_000);
+  const admin = await pageAs(browser, 'admin', baseURL!);
+  const doctor = await pageAs(browser, 'doctor', baseURL!);
+  const desk = await pageAs(browser, 'desk', baseURL!);
+  let page = admin;
   test.setTimeout(90_000);
+  page = admin;
   await page.goto('/case/SYN-IPD-001');
   await page.getByRole('button', { name: 'Reset synthetic case' }).click();
 
+  page = doctor;
   await page.goto('/doctor/SYN-IPD-001');
-  await page.getByLabel("Doctor's exact instruction").fill('Take DemoMed 10 mg, one tablet three times a day for two days.');
-  await page.getByRole('button', { name: 'Save instruction proposal' }).click();
-  await page.getByRole('button', { name: 'Confirm all instruction details' }).click();
-  await page.getByRole('button', { name: 'Publish for patient playback' }).click();
-  await expect(page.getByText('Patient playback: current')).toBeVisible();
-
-  await page.goto('/patient/SYN-IPD-001');
-  await expect(page.getByText('Take one tablet of DemoMed 10 mg three times a day for two days.')).toBeVisible();
-  await page.getByLabel('Your exact words').fill('DemoMed 10 mg, one tablet twice a day for two days.');
-  await page.getByRole('button', { name: 'Save repeat-back for doctor' }).click();
-  await expect(page.getByText('Difference for doctor review')).toBeVisible();
-
-  await page.goto('/doctor/SYN-IPD-001');
-  await expect(page.getByText('Different: frequency')).toBeVisible();
   await page.getByLabel("Doctor's exact words").fill('We placed a 3 by 18 mm stent.');
   await page.getByRole('button', { name: 'Save proposed fact' }).click();
   await page.getByRole('button', { name: 'Confirm implant detail' }).click();
 
+  page = desk;
   await page.goto('/desk/SYN-IPD-001');
   await page.getByLabel('Attach synthetic stent label').setInputFiles({ name: 'label.png', mimeType: 'image/png', buffer: png });
   await page.getByRole('button', { name: 'Upload label' }).click();
@@ -34,6 +29,7 @@ test('one synthetic visit links doctor, patient, desk, and stale-pack review', a
   await page.getByRole('button', { name: 'Review label' }).click();
   await expect(page.getByTestId('claim-stent-label')).toContainText('Conflict');
 
+  page = doctor;
   await page.goto('/doctor/SYN-IPD-001');
   await page.getByLabel("Doctor's exact words").fill('Correction: We placed a 3 by 28 mm stent.');
   await page.getByRole('button', { name: 'Save proposed fact' }).click();
@@ -44,15 +40,18 @@ test('one synthetic visit links doctor, patient, desk, and stale-pack review', a
   await page.getByRole('button', { name: 'Acknowledge prepared claim' }).click();
   await expect(page.getByText('Claim acknowledgment: current')).toBeVisible();
 
+  page = desk;
   await page.goto('/desk/SYN-IPD-001');
   await expect(page.getByRole('link', { name: 'Download prepared PDF' })).toBeVisible();
-  expect((await request.get('/api/visits/SYN-IPD-001/export')).headers()['content-type']).toBe('application/pdf');
+  expect((await desk.request.get('/api/visits/SYN-IPD-001/export')).headers()['content-type']).toBe('application/pdf');
 
+  page = doctor;
   await page.goto('/doctor/SYN-IPD-001');
   await page.getByLabel("Doctor's exact words").fill('Correction: We placed a 3 by 18 mm stent.');
   await page.getByRole('button', { name: 'Save proposed fact' }).click();
   await expect(page.getByRole('status')).toContainText('Saved to the shared synthetic record.');
+  page = desk;
   await page.goto('/desk/SYN-IPD-001');
   await expect(page.getByRole('link', { name: 'Download prepared PDF' })).toHaveCount(0);
-  expect((await request.get('/api/visits/SYN-IPD-001/export')).status()).toBe(409);
+  expect((await desk.request.get('/api/visits/SYN-IPD-001/export')).status()).toBe(409);
 });

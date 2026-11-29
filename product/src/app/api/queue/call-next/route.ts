@@ -1,8 +1,11 @@
+import { guard } from '@/server/auth';
 import { registrationService } from '@/server/registration-demo';
 
 export const runtime = 'nodejs';
 
 export async function POST(request: Request): Promise<Response> {
+  const check = guard(request, { roles: ['nurse', 'doctor'], action: 'queue.call_next', write: true });
+  if ('response' in check) return check.response;
   try {
     const text = await request.text();
     if (text.length > 1000) throw new Error('Queue action too large');

@@ -1,0 +1,28 @@
+{
+  "version": "2026-11-29",
+  "language": "en",
+  "status": "draft",
+  "approvedBy": null,
+  "title": "Before we register you",
+  "sections": [
+    {
+      "heading": "What we collect",
+      "text": "Your name, age, sex, mobile number, area and home state, the health problem you tell us about and how long you have had it, and the exact words you speak or type. Later, the doctor's care plan for this visit, your repeat-back of it and any questions you ask."
+    },
+    {
+      "heading": "Why",
+      "text": "To register your hospital visit, give you a token, help the doctor understand you, and give you the doctor's instructions in a form you can hear and read again."
+    },
+    {
+      "heading": "Who can see it",
+      "text": "Only hospital staff who need it for your care: the registration desk, nurses, doctors and the Ayushman desk, each seeing only what their role allows. You can see your own visit with your patient ID and password. Every time staff open your record it is logged. If speech or AI services are switched on at this hospital, your words are sent to those service providers only to be turned into text or understood; they are not used to advertise to you."
+    },
+    {
+      "heading": "How long we keep it",
+      "text": "For as long as the hospital's medical records rules require, then it is deleted. You can ask at the registration desk to see your information, correct it, or ask for it to be erased where the law allows."
+    }
+  ],
+  "acceptLabel": "I agree. Register me.",
+  "declineLabel": "I do not agree",
+  "declinedText": "That is your choice. Please go to the registration desk; staff will help you in person."
+}

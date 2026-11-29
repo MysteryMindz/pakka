@@ -43,15 +43,18 @@ jobs:
         run: docker compose build pakka
       - name: Start keyless main screen
         run: docker compose up -d pakka
-      - name: Check main screen and synthetic case
+      - name: Check main screen, synthetic keyless mode, and that patient data needs a login
         run: |
           for attempt in $(seq 1 20); do
             if curl --fail --silent http://localhost:3000/ > /tmp/pakka-home.html; then break; fi
             sleep 2
           done
           grep -q 'Synthetic demonstration' /tmp/pakka-home.html
-          curl --fail --silent http://localhost:3000/api/visits/SYN-IPD-001 > /tmp/pakka-case.json
-          grep -q 'SYN-IPD-001' /tmp/pakka-case.json
+          curl --fail --silent http://localhost:3000/api/config > /tmp/pakka-config.json
+          grep -q '"dataMode":"synthetic"' /tmp/pakka-config.json
+          grep -q '"authEnforced":true' /tmp/pakka-config.json
+          status=$(curl --silent --output /dev/null --write-out '%{http_code}' http://localhost:3000/api/visits/SYN-IPD-001)
+          test "$status" = "401"
       - name: Stop disposable CI case
         if: always()
         run: docker compose down -v

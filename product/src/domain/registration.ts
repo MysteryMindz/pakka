@@ -1,56 +1,152 @@
+import { packFor } from './language-packs';
+import { findDangerPhrase } from './language';
+import { durationUnits, sexValues, type DurationUnit, type LanguageCode, type LanguagePack } from './languages';
+import { asciiDigits, normalizeText, tokens } from './text';
+
 export const registrationFields = ['name', 'age', 'sex', 'mobile', 'location', 'problem', 'duration'] as const;
 export type RegistrationField = typeof registrationFields[number];
-export interface SpokenField { value: string; exactText: string; }
+export interface SpokenField {
+  value: string;
+  exactText: string;
+  /** Language the answer was spoken in; set by the server-side turn flow. */
+  language?: LanguageCode;
+}
 export interface RegistrationDraft {
   fields: Partial<Record<RegistrationField, SpokenField>>;
   error: string | null;
   warning: string | null;
 }
 
-export const questions: Record<RegistrationField, string> = {
-  name: 'What is your full name?',
-  age: 'How old are you?',
-  sex: 'What sex should be recorded: male, female, or other?',
-  mobile: 'What is your ten-digit mobile number?',
-  location: 'What area and home state are you from?',
-  problem: 'What brings you to the hospital today?',
-  duration: 'How long has this been happening? Say a number and days, weeks, or months.',
-};
+export function isRegistrationField(value: unknown): value is RegistrationField {
+  return typeof value === 'string' && (registrationFields as readonly string[]).includes(value);
+}
 
-const emergencyPhrases = [/\bchest pain\b/i, /\bcan['’]?t breathe\b/i, /\bsevere bleeding\b/i, /\bunconscious\b/i];
-export const EMERGENCY_MESSAGE = 'Please seek emergency staff now. This phrase check cannot diagnose or decide urgency. Do not wait for an OPD token.';
+/** English questions, kept for screens that have not moved to the turn API. */
+export const questions: Record<RegistrationField, string> = packFor('en').questions;
+
+export const EMERGENCY_MESSAGE = packFor('en').emergencyMessage;
+
+/** Danger phrase in any supported language. A limited phrase check that cannot diagnose. */
 export function hasDangerPhrase(exactText: string): boolean {
-  return emergencyPhrases.some(phrase => phrase.test(exactText));
+  return findDangerPhrase(exactText) !== null;
 }
-const unitWords: Record<string, number> = { zero: 0, oh: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9 };
-const teenWords: Record<string, number> = { ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19 };
-const tensWords: Record<string, number> = { twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90 };
 
-function spokenNumber(text: string): number | null {
-  const words = text.toLowerCase().replace(/-/g, ' ').replace(/\band\b/g, '').trim().split(/\s+/);
-  if (words.length === 1 && /^\d{1,3}$/.test(words[0])) return Number(words[0]);
-  if (words.length === 1) return unitWords[words[0]] ?? teenWords[words[0]] ?? tensWords[words[0]] ?? null;
-  if (words.length === 2 && tensWords[words[0]] !== undefined && unitWords[words[1]] !== undefined)
-    return tensWords[words[0]] + unitWords[words[1]];
-  if (words[0] === 'one' && words[1] === 'hundred') {
-    if (words.length === 2) return 100;
-    const tail = spokenNumber(words.slice(2).join(' '));
-    return tail !== null && tail <= 20 ? 100 + tail : null;
+// ---- Numbers -------------------------------------------------------------------------------
+
+interface FoundNumber { value: number; digits: string; }
+
+/**
+ * Finds numbers in a sentence: ASCII/Indian-script digits, or pack number words. A tens word
+ * followed by a unit word is joined ("forty five" → 45).
+ */
+function findNumbers(text: string, pack: LanguagePack): FoundNumber[] {
+  const words = tokens(asciiDigits(text).replace(/-/g, ' '));
+  const found: FoundNumber[] = [];
+  for (let index = 0; index < words.length; index += 1) {
+    const word = words[index];
+    if (/^\d+$/.test(word)) { found.push({ value: Number(word), digits: word }); continue; }
+    const value = pack.words.numbers[word];
+    if (value === undefined) continue;
+    const next = pack.words.numbers[words[index + 1]];
+    if (value >= 20 && value % 10 === 0 && value < 100 && next !== undefined && next > 0 && next < 10) {
+      found.push({ value: value + next, digits: String(value + next) });
+      index += 1;
+    } else if (value === 100 && index + 1 < words.length && pack.words.numbers[words[index + 1]] !== undefined
+      && pack.words.numbers[words[index + 1]] <= 20) {
+      const tail = pack.words.numbers[words[index + 1]];
+      found.push({ value: 100 + tail, digits: String(100 + tail) });
+      index += 1;
+    } else {
+      found.push({ value, digits: String(value) });
+    }
   }
-  return null;
+  return found;
 }
 
-function spokenPhone(text: string): string | null {
-  const words = text.trim().toLowerCase().split(/[\s,-]+/);
+function hasHedge(text: string, pack: LanguagePack): boolean {
+  const words = tokens(text);
+  return pack.words.hedges.some(hedge => {
+    const normal = normalizeText(hedge);
+    return normal.includes(' ') ? ` ${words.join(' ')} `.includes(` ${normal} `) : words.includes(normal);
+  });
+}
+
+/** Exactly one number and no uncertainty words; otherwise null (never guess). */
+function singleNumber(text: string, pack: LanguagePack): number | null {
+  if (hasHedge(text, pack)) return null;
+  const numbers = findNumbers(text, pack);
+  return numbers.length === 1 ? numbers[0].value : null;
+}
+
+/** Ten digits, spoken or typed, with no other words. */
+function spokenPhone(text: string, pack: LanguagePack): string | null {
+  const words = asciiDigits(text).trim().toLowerCase().split(/[\s,.-]+/).filter(Boolean);
   if (!words.length) return null;
   let digits = '';
   for (const word of words) {
-    if (/^\d+$/.test(word)) digits += word;
-    else if (unitWords[word] !== undefined) digits += String(unitWords[word]);
-    else return null;
+    if (/^\d+$/.test(word)) { digits += word; continue; }
+    const value = pack.words.numbers[word];
+    if (value === undefined || value > 9) return null;
+    digits += String(value);
   }
   return /^\d{10}$/.test(digits) ? digits : null;
 }
+
+function durationUnitIn(text: string, pack: LanguagePack): DurationUnit | null {
+  const words = tokens(text);
+  const matches = durationUnits.filter(unit => pack.words.durationUnits[unit].some(unitWord =>
+    words.some(word => word === unitWord || (unitWord.length >= 2 && word.startsWith(unitWord)))));
+  return matches.length === 1 ? matches[0] : null;
+}
+
+function stripName(text: string, pack: LanguagePack): string {
+  let value = text.trim().replace(/[.,!?।]+$/u, '').trim();
+  const lower = value.toLowerCase();
+  const prefix = [...pack.words.namePrefixes].sort((a, b) => b.length - a.length)
+    .find(item => lower === item || lower.startsWith(`${item} `));
+  if (prefix) value = value.slice(prefix.length).trim();
+  for (const suffix of pack.words.nameSuffixes) {
+    if (value.toLowerCase().endsWith(` ${suffix}`)) value = value.slice(0, -suffix.length - 1).trim();
+  }
+  return value.replace(/[.,!?।]+$/u, '').trim();
+}
+
+// ---- Field parsing ---------------------------------------------------------------------------
+
+/** Parses one field from the patient's words, using the session language's pack. */
+export function parseField(field: RegistrationField, exactText: string, pack: LanguagePack = packFor('en')): { value?: string; error?: string } {
+  const text = exactText.trim();
+  if (field === 'name') {
+    const value = stripName(text, pack);
+    return /^[\p{L}][\p{L}\p{M} .'-]{1,78}$/u.test(value) && [...value].length >= 3
+      ? { value } : { error: pack.errors.name };
+  }
+  if (field === 'age') {
+    const age = singleNumber(text, pack);
+    return age !== null && Number.isInteger(age) && age >= 0 && age <= 120
+      ? { value: String(age) } : { error: pack.errors.age };
+  }
+  if (field === 'sex') {
+    const words = tokens(text);
+    const matches = sexValues.filter(sex => pack.words.sex[sex].some(word => words.includes(word)));
+    return matches.length === 1 ? { value: matches[0] } : { error: pack.errors.sex };
+  }
+  if (field === 'mobile') {
+    const digits = spokenPhone(text, pack);
+    return digits ? { value: digits } : { error: pack.errors.mobile };
+  }
+  if (field === 'duration') {
+    const count = singleNumber(text, pack);
+    const unit = durationUnitIn(text, pack);
+    return count !== null && count > 0 && count <= 120 && unit
+      ? { value: `${count} ${unit}${count === 1 ? '' : 's'}` }
+      : { error: pack.errors.duration };
+  }
+  return text.length >= 3 && text.length <= 200 && !/[\u0000-\u001f]/.test(text)
+    ? { value: text } : { error: pack.errors[field] };
+}
+
+// ---- Draft ------------------------------------------------------------------------------------
 
 export function emptyRegistration(): RegistrationDraft {
   return { fields: {}, error: null, warning: null };
@@ -61,65 +157,55 @@ export function nextQuestion(draft: RegistrationDraft): RegistrationField | null
   return registrationFields.find(field => !draft.fields[field]) ?? null;
 }
 
-function parseField(field: RegistrationField, exactText: string): { value?: string; error?: string } {
-  const text = exactText.trim();
-  if (field === 'name') {
-    const value = text.replace(/^(?:my name is|i am|i'm)\s+/i, '').trim();
-    return /^[\p{L}][\p{L}\p{M} .'-]{1,78}$/u.test(value) && value.length >= 3
-      ? { value } : { error: 'Please say or type your full name.' };
-  }
-  if (field === 'age') {
-    const clean = text.replace(/^(?:i am|i'm)\s+/i, '').replace(/\s+years?(?:\s+old)?$/i, '');
-    const age = spokenNumber(clean);
-    return age !== null && Number.isInteger(age) && age >= 0 && age <= 120
-      ? { value: String(age) } : { error: 'Please give an age from 0 to 120.' };
-  }
-  if (field === 'sex') {
-    const value = text.toLowerCase();
-    return ['male', 'female', 'other'].includes(value)
-      ? { value } : { error: 'Please choose male, female, or other.' };
-  }
-  if (field === 'mobile') {
-    const digits = spokenPhone(text);
-    return digits
-      ? { value: digits } : { error: 'Please say exactly ten digits, with no other words.' };
-  }
-  if (field === 'duration') {
-    const match = text.match(/^(.+)\s+(days?|weeks?|months?|years?)$/i);
-    const count = match ? spokenNumber(match[1]) : null;
-    return match && count !== null && count > 0
-      ? { value: `${count} ${match[2].toLowerCase()}` }
-      : { error: 'Please give a number and a duration, such as 3 days.' };
-  }
-  return text.length >= 3 && text.length <= 200 && !/[\u0000-\u001f]/.test(text)
-    ? { value: text } : { error: 'Please give a short, clear answer.' };
+export interface AnswerOptions {
+  pack?: LanguagePack;
+  /** Records the spoken language on the field (turn flow only). */
+  language?: LanguageCode;
 }
 
-export function answerRegistration(draft: RegistrationDraft, field: RegistrationField, exactText: string): RegistrationDraft {
-  if (hasDangerPhrase(exactText)) {
-    return { ...draft, error: null, warning: EMERGENCY_MESSAGE };
-  }
-  const parsed = parseField(field, exactText);
-  if (!parsed.value) return { ...draft, error: parsed.error ?? 'Please try again.', warning: null };
-  return {
-    fields: { ...draft.fields, [field]: { value: parsed.value, exactText } },
-    error: null,
-    warning: null,
-  };
+export function answerRegistration(draft: RegistrationDraft, field: RegistrationField, exactText: string, options: AnswerOptions = {}): RegistrationDraft {
+  const pack = options.pack ?? packFor('en');
+  if (hasDangerPhrase(exactText)) return { ...draft, error: null, warning: pack.emergencyMessage };
+  const parsed = parseField(field, exactText, pack);
+  if (!parsed.value) return { ...draft, error: parsed.error ?? pack.errors.generic, warning: null };
+  const spoken: SpokenField = { value: parsed.value, exactText, ...(options.language ? { language: options.language } : {}) };
+  return { fields: { ...draft.fields, [field]: spoken }, error: null, warning: null };
 }
 
-export function registrationReadback(draft: RegistrationDraft): string | null {
+// ---- Read-back --------------------------------------------------------------------------------
+
+function durationLabel(value: string, pack: LanguagePack): string {
+  if (pack.code === 'en') return value;
+  const match = /^(\d+) (day|week|month|year)s?$/.exec(value);
+  return match ? `${match[1]} ${pack.words.durationLabels[match[2] as DurationUnit]}` : value;
+}
+
+function sexLabel(value: string, pack: LanguagePack): string {
+  return (sexValues as readonly string[]).includes(value) ? pack.words.sexLabels[value as typeof sexValues[number]] : value;
+}
+
+function fillReadback(draft: RegistrationDraft, pack: LanguagePack, spokenDigits: boolean): string | null {
   if (nextQuestion(draft) !== null || draft.warning) return null;
   const f = draft.fields;
-  return `${f.name!.value}, age ${f.age!.value}, ${f.sex!.value}, mobile ${f.mobile!.value}, from ${f.location!.value}; ${f.problem!.value} for ${f.duration!.value}. Is that correct?`;
+  const mobile = spokenDigits ? f.mobile!.value.split('').join(', ') : f.mobile!.value;
+  const slots: Record<RegistrationField, string> = {
+    name: f.name!.value, age: f.age!.value, sex: sexLabel(f.sex!.value, pack), mobile,
+    location: f.location!.value, problem: f.problem!.value, duration: durationLabel(f.duration!.value, pack),
+  };
+  return pack.readbackTemplate.replace(/\{(\w+)\}/g, (whole, key: string) =>
+    key in slots ? slots[key as RegistrationField] : whole);
 }
 
-export function registrationSpokenReadback(draft: RegistrationDraft): string | null {
-  const readback = registrationReadback(draft);
-  if (!readback) return null;
-  const mobile = draft.fields.mobile!.value;
-  return readback.replace(`mobile ${mobile}`, `mobile ${mobile.split('').join(', ')}`);
+export function registrationReadback(draft: RegistrationDraft, pack: LanguagePack = packFor('en')): string | null {
+  return fillReadback(draft, pack, false);
 }
+
+/** Read-back for speech: the mobile number is read digit by digit. */
+export function registrationSpokenReadback(draft: RegistrationDraft, pack: LanguagePack = packFor('en')): string | null {
+  return fillReadback(draft, pack, true);
+}
+
+// ---- Department -------------------------------------------------------------------------------
 
 export interface Department { code: string; name: string; room: string; reviewNeeded: boolean; }
 export function departmentFor(problem: string, age: number): Department {

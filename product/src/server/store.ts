@@ -6,6 +6,7 @@ import type { Encounter, OutputKind } from '../domain/model';
 import { createEncounter } from '../domain/model';
 import type { AttachmentMeta } from '../domain/claims';
 import { demoAngioplastyRule, evaluateClaim } from '../domain/claims';
+import { openBytes, openNullable, openText, sealBytes, sealText } from './data-crypto';
 
 export type OutputStatus = 'not_created' | 'current' | 'stale';
 export interface OutputState { status: OutputStatus; sourceRevision: number | null; }
@@ -131,7 +132,7 @@ export class VisitStore {
 
   create(encounter: Encounter): void {
     this.db.prepare('INSERT INTO encounters (id, revision, payload) VALUES (?, ?, ?)')
-      .run(encounter.id, encounter.revision, JSON.stringify(encounter));
+      .run(encounter.id, encounter.revision, sealText(JSON.stringify(encounter), 'encounter'));
   }
 
   resetSyntheticCase(id: string): VisitSnapshot {
@@ -148,7 +149,7 @@ export class VisitStore {
       this.db.prepare('DELETE FROM care_questions WHERE encounter_id = ?').run(id);
       this.db.prepare('DELETE FROM encounters WHERE id = ?').run(id);
       this.db.prepare('INSERT INTO encounters (id, revision, payload) VALUES (?, ?, ?)')
-        .run(id, 0, JSON.stringify(fresh));
+        .run(id, 0, sealText(JSON.stringify(fresh), 'encounter'));
       this.db.exec('COMMIT');
     } catch (error) {
       this.db.exec('ROLLBACK');
@@ -171,8 +172,8 @@ export class VisitStore {
     const acknowledgmentRow = this.db.prepare('SELECT id, revision, source_revision, typed_name, registration, rule_version, evidence_sha256, at FROM claim_acknowledgments WHERE encounter_id = ? ORDER BY revision DESC LIMIT 1').get(id) as
       { id: string; revision: number; source_revision: number; typed_name: string; registration: string; rule_version: string; evidence_sha256: string; at: string } | undefined;
     return {
-      encounter: JSON.parse(row.payload) as Encounter,
-      attachments: attachmentRows.map(item => ({ id: item.id, name: item.name, mime: item.mime, sha256: item.sha256, bytes: item.bytes, uploadedRevision: item.uploaded_revision, reviewedValue: item.reviewed_value, reviewedBy: item.reviewed_by, reviewedAt: item.reviewed_at })),
+      encounter: JSON.parse(openText(row.payload, 'encounter')) as Encounter,
+      attachments: attachmentRows.map(item => ({ id: item.id, name: openText(item.name, 'attachment_name'), mime: item.mime, sha256: item.sha256, bytes: item.bytes, uploadedRevision: item.uploaded_revision, reviewedValue: openNullable(item.reviewed_value, 'attachment_review'), reviewedBy: item.reviewed_by, reviewedAt: item.reviewed_at })),
       acknowledgment: acknowledgmentRow ? { id: acknowledgmentRow.id, revision: acknowledgmentRow.revision, sourceRevision: acknowledgmentRow.source_revision, typedName: acknowledgmentRow.typed_name, registration: acknowledgmentRow.registration, ruleVersion: acknowledgmentRow.rule_version, evidenceSha256: acknowledgmentRow.evidence_sha256, at: acknowledgmentRow.at } : null,
       outputs,
       events: events.map(event => ({ id: event.id, type: event.type, actorRole: event.actor_role, factId: event.fact_id, revision: event.revision, at: event.at }))
@@ -183,13 +184,13 @@ export class VisitStore {
     const meta = this.get(encounterId)?.attachments.find(item => item.id === id);
     if (!meta) return null;
     const row = this.db.prepare('SELECT content FROM attachments WHERE encounter_id = ? AND id = ?').get(encounterId, id) as { content: Uint8Array } | undefined;
-    return row ? { meta, bytes: Buffer.from(row.content) } : null;
+    return row ? { meta, bytes: Buffer.from(openBytes(row.content, 'attachment')) } : null;
   }
 
   listCareQuestions(encounterId: string): CareQuestion[] {
     const rows = this.db.prepare('SELECT id, exact_text, plan_revision, at FROM care_questions WHERE encounter_id = ? ORDER BY rowid')
       .all(encounterId) as { id: string; exact_text: string; plan_revision: number | null; at: string }[];
-    return rows.map(row => ({ id: row.id, exactText: row.exact_text, planRevision: row.plan_revision, at: row.at }));
+    return rows.map(row => ({ id: row.id, exactText: openText(row.exact_text, 'care_question'), planRevision: row.plan_revision, at: row.at }));
   }
 
   addCareQuestion(encounterId: string, actionId: string, exactText: string, planRevision: number | null): CareQuestion {
@@ -198,14 +199,15 @@ export class VisitStore {
       const prior = this.db.prepare('SELECT encounter_id, id, exact_text, plan_revision, at FROM care_questions WHERE action_id = ?')
         .get(actionId) as { encounter_id: string; id: string; exact_text: string; plan_revision: number | null; at: string } | undefined;
       if (prior) {
-        if (prior.encounter_id !== encounterId || prior.exact_text !== exactText) throw new Error('Action ID reused with different input');
+        const priorText = openText(prior.exact_text, 'care_question');
+        if (prior.encounter_id !== encounterId || priorText !== exactText) throw new Error('Action ID reused with different input');
         this.db.exec('COMMIT');
-        return { id: prior.id, exactText: prior.exact_text, planRevision: prior.plan_revision, at: prior.at };
+        return { id: prior.id, exactText: priorText, planRevision: prior.plan_revision, at: prior.at };
       }
       if (!this.db.prepare('SELECT 1 FROM encounters WHERE id = ?').get(encounterId)) throw new Error('Visit not found');
       const question = { id: randomUUID(), exactText, planRevision, at: new Date().toISOString() };
       this.db.prepare('INSERT INTO care_questions (id, encounter_id, action_id, exact_text, plan_revision, at) VALUES (?, ?, ?, ?, ?, ?)')
-        .run(question.id, encounterId, actionId, exactText, planRevision, question.at);
+        .run(question.id, encounterId, actionId, sealText(exactText, 'care_question'), planRevision, question.at);
       this.db.exec('COMMIT');
       return question;
     } catch (error) {
@@ -221,7 +223,8 @@ export class VisitStore {
         ON CONFLICT(encounter_id, id) DO UPDATE SET name = excluded.name, mime = excluded.mime, sha256 = excluded.sha256,
           bytes = excluded.bytes, content = excluded.content, uploaded_revision = excluded.uploaded_revision,
           reviewed_value = NULL, reviewed_by = NULL, reviewed_at = NULL`)
-        .run(id, input.attachmentId, input.name, input.mime, input.sha256, input.bytes.length, Buffer.from(input.bytes), expectedRevision + 1);
+        .run(id, input.attachmentId, sealText(input.name, 'attachment_name'), input.mime, input.sha256, input.bytes.length,
+          Buffer.from(sealBytes(input.bytes, 'attachment')), expectedRevision + 1);
       return { encounter: { ...encounter, revision: expectedRevision + 1 }, invalidated: ['claim_pack'] as OutputKind[] };
     });
   }
@@ -231,7 +234,7 @@ export class VisitStore {
       const attachment = this.db.prepare('SELECT id FROM attachments WHERE encounter_id = ? AND id = ?').get(id, input.attachmentId);
       if (!attachment) throw new Error('Attachment not found');
       this.db.prepare('UPDATE attachments SET reviewed_value = ?, reviewed_by = ?, reviewed_at = ? WHERE encounter_id = ? AND id = ?')
-        .run(input.value, input.reviewer, new Date().toISOString(), id, input.attachmentId);
+        .run(sealText(input.value, 'attachment_review'), input.reviewer, new Date().toISOString(), id, input.attachmentId);
       return { encounter: { ...encounter, revision: expectedRevision + 1 }, invalidated: ['claim_pack'] as OutputKind[] };
     });
   }
@@ -274,7 +277,7 @@ export class VisitStore {
       if (prior) {
         if (prior.fingerprint !== fingerprint) throw new Error('Action ID reused with different input');
         this.db.exec('COMMIT');
-        return JSON.parse(prior.result_json) as T & { eventId: string };
+        return JSON.parse(openText(prior.result_json, 'action_result')) as T & { eventId: string };
       }
 
       const snapshot = this.get(id);
@@ -284,7 +287,7 @@ export class VisitStore {
       if (transition.encounter.revision !== expectedRevision + 1) throw new Error('Command must advance visit revision once');
 
       this.db.prepare('UPDATE encounters SET revision = ?, payload = ? WHERE id = ?')
-        .run(transition.encounter.revision, JSON.stringify(transition.encounter), id);
+        .run(transition.encounter.revision, sealText(JSON.stringify(transition.encounter), 'encounter'), id);
       for (const kind of transition.invalidated) {
         this.db.prepare("UPDATE outputs SET status = 'stale' WHERE encounter_id = ? AND kind = ? AND status = 'current'")
           .run(id, kind);
@@ -299,7 +302,7 @@ export class VisitStore {
         .run(eventId, id, eventType, actorRole, factId, transition.encounter.revision, new Date().toISOString());
       const result = { ...transition, eventId };
       this.db.prepare('INSERT INTO actions (action_id, encounter_id, fingerprint, result_json) VALUES (?, ?, ?, ?)')
-        .run(actionId, id, fingerprint, JSON.stringify(result));
+        .run(actionId, id, fingerprint, sealText(JSON.stringify(result), 'action_result'));
       this.db.exec('COMMIT');
       return result;
     } catch (error) {

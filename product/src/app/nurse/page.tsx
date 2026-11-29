@@ -1,14 +1,22 @@
 import Link from 'next/link';
 import NurseQueue from './queue';
 import NurseAlerts from './alerts';
+import DeskPatientAccounts from '@/components/DeskPatientAccounts';
+import Forbidden from '@/components/Forbidden';
+import StaffGate from '@/components/StaffGate';
+import { guardPage } from '@/lib/page-guard';
 
-export default function NursePage() {
+export default async function NursePage() {
+  if (!(await guardPage(['nurse', 'desk', 'admin'], '/nurse')).allowed) return <Forbidden />;
   return <main className="shell">
-    <div className="eyebrow">Synthetic hospital · staff demonstration</div>
+    <div className="eyebrow">Nurse and registration desk</div>
     <h1>Registration queue</h1>
-    <p className="lead">Call the next OPD token. This is a demo control without authenticated staff access or a hospital queue feed.</p>
-    <NurseAlerts />
-    <NurseQueue />
+    <p className="lead">Danger-phrase alerts first, then call the next OPD token.</p>
+    <StaffGate roles={['nurse', 'desk', 'admin']}>
+      <NurseAlerts />
+      <NurseQueue />
+      <DeskPatientAccounts />
+    </StaffGate>
     <p className="note"><Link href="/board">Public token board</Link> · <Link href="/h/demo-ggh/register">Voice registration</Link> · <Link href="/">Back to Pakka</Link></p>
   </main>;
 }
