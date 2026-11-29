@@ -32,7 +32,8 @@ export type SttResult =
   | { kind: 'fallback' } // 501 or 502: use browser recognition or typing
   | { kind: 'rejected'; message: string }; // 422: bad audio
 
-export interface FilledField { value: string; exactText: string; language: LanguageCode; }
+/** `display` is in the session language (shown to the patient); `value` is the canonical form for staff screens. */
+export interface FilledField { value: string; display: string; exactText: string; language: LanguageCode; }
 
 export interface TurnRequest {
   sessionId?: string | null;

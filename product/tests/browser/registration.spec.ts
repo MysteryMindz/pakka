@@ -20,16 +20,20 @@ async function openRegister(page: Page) {
   await expect(page.locator('#registration-words')).toBeVisible();
 }
 
-test('one sentence fills several fields; a correction changes one field; the read-back issues a token', async ({ page }) => {
+// Keyless server rules fill only the asked field (contract change log); several fields per sentence need
+// an AI key, or the fake API.
+test('one sentence fills several fields (AI extractor or fake API)', async ({ page }) => {
+  test.skip(process.env.PW_FAKE_API !== '1' && !process.env.PW_AI, 'needs PW_FAKE_API=1 or an AI key (PW_AI=1)');
   await openRegister(page);
   await answer(page, 'My name is Ramesh Nayak, I am 45, fever for 3 days');
   for (const field of ['name', 'age', 'problem', 'duration']) await expect(row(page, field)).toHaveClass(/fresh/);
   await expect(row(page, 'name')).toContainText('Ramesh Nayak');
   await expect(row(page, 'sex')).toContainText('Still needed');
+});
 
-  await answer(page, 'male');
-  await answer(page, '98410 23456');
-  await answer(page, 'Ganjam Odisha');
+test('answers one by one; a correction changes one field; the read-back issues a token', async ({ page }) => {
+  await openRegister(page);
+  for (const words of ['My name is Ramesh Nayak', '45', 'male', '98410 23456', 'Ganjam Odisha', 'fever', '3 days']) await answer(page, words);
   await expect(page.getByRole('heading', { name: 'Is this correct?' })).toBeVisible();
   await expect(page.getByText(/Ramesh Nayak, age 45/)).toBeVisible();
 

@@ -218,7 +218,7 @@ export default function RegistrationWorkbench() {
             <button type="button" className="form-row-button" aria-expanded={open} disabled={!filled}
               onClick={() => setOpenRow(open ? null : field)}>
               <span className="form-row-label">{label(field)}</span>
-              <span className="form-row-value">{filled ? filled.value : ui.stillNeeded}</span>
+              <span className="form-row-value">{filled ? filled.display ?? filled.value : ui.stillNeeded}</span>
             </button>
             {open && filled && <p className="from-words">{ui.fromYourWords}: “{filled.exactText}”</p>}
           </li>;

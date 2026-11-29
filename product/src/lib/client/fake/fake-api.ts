@@ -147,12 +147,13 @@ function respond(session: Session, switched: boolean, filledThisTurn: FieldKey[]
   const fields: TurnResponse['fields'] = {};
   for (const field of fieldKeys) {
     const stored = session.fields[field];
-    if (stored) fields[field] = { value: display(stored, field, session.language), exactText: stored.exactText, language: stored.language };
+    if (stored) fields[field] = { value: stored.sex ?? (stored.unit ? `${stored.count} ${englishUnits[stored.unit]}` : stored.value),
+      display: display(stored, field, session.language), exactText: stored.exactText, language: stored.language };
   }
   const missing = fieldKeys.find(field => !session.fields[field]) ?? null;
   let readback: TurnResponse['readback'] = null;
   if (!missing && !session.warning) {
-    const values = Object.fromEntries(fieldKeys.map(field => [field, fields[field]!.value]));
+    const values = Object.fromEntries(fieldKeys.map(field => [field, fields[field]!.display]));
     const text = fill(pack.readbackTemplate, values);
     const mobile = fields.mobile!.value;
     readback = { text, spokenText: text.replace(mobile, mobile.split('').join(' ')) };
