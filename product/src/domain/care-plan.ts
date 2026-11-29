@@ -23,7 +23,7 @@ export interface MedicineItem {
   unparsed: string[];
   exactText: string;
 }
-export interface TestItem { type: 'test'; name: string; exactText: string; }
+export interface TestItem { type: 'test'; name: string; when: string | null; exactText: string; }
 export interface WarningItem { type: 'warning'; text: string; exactText: string; }
 export interface AvoidItem { type: 'avoid'; text: string; exactText: string; }
 export interface FollowUpItem { type: 'followup'; after: Count | null; place: string | null; text: string; exactText: string; }
@@ -105,7 +105,8 @@ export function parseMedicine(exactText: string): MedicineItem | null {
   const duration = durationMatch ? { count: toNumber(durationMatch[1]), unit: unitOf(durationMatch[2])! } : null;
 
   const doseMatch = take(new RegExp(`\\b${NUMBER}\\s+(tablets?|tabs?|capsules?|caps?|teaspoons?|spoons?|ml|puffs?|drops?)\\b`, 'i'));
-  const dose = doseMatch ? { count: toNumber(doseMatch[1]), form: doseMatch[2].toLowerCase().replace(/^tabs?$/, 'tablet').replace(/^caps?$/, 'capsule') } : null;
+  const singular = (form: string) => form === 'ml' ? form : form.replace(/^tabs?$/, 'tablet').replace(/^caps?$/, 'capsule').replace(/s$/, '');
+  const dose = doseMatch ? { count: toNumber(doseMatch[1]), form: singular(doseMatch[2].toLowerCase()) } : null;
 
   rest = rest.replace(/^\s*(take|tab\.?|tablet|cap\.?|capsule|syrup|give|start)\s+/i, ' ');
   const nameMatch = rest.match(/^\s*([a-z][a-z-]*(?:\s+[a-z][a-z-]*){0,3}?)\s+(\d+(?:\.\d+)?)\s*(mg|mcg|g|ml|iu|units?)?\b/i)
@@ -141,12 +142,15 @@ const TEST_WORDS = /\b(tests?|cbc|x-?ray|scan|ultrasound|usg|ecg|ekg|echo|ns1|lf
 export function parseTests(exactText: string): TestItem[] | null {
   const text = clean(exactText);
   if (!TEST_WORDS.test(text) || NEGATION.test(text) || HEDGE.test(text)) return null;
-  const body = text.replace(/^(please\s+)?(get|do|send for|order|advise|advised)\s+(a\s+|an\s+)?/i, '');
+  const whenMatch = text.match(/\b(today|tomorrow|tonight|now|this evening|tomorrow morning|before the next visit)\b/i);
+  const when = whenMatch ? whenMatch[1].toLowerCase() : null;
+  const body = text.replace(/^(please\s+)?(get|do|send for|order|advise|advised)\s+(a\s+|an\s+)?/i, '')
+    .replace(/\b(today|tomorrow morning|tomorrow|tonight|now|this evening|before the next visit)\b/ig, ' ');
   const names = body.split(/\s*,\s*|\s+and\s+/i)
     .map(part => part.replace(/\b(blood\s+)?tests?\b/ig, '').replace(/\breports?\b/ig, '').replace(/\s+/g, ' ').trim())
     .filter(Boolean);
   if (!names.length || names.some(name => !/^[A-Za-z0-9][A-Za-z0-9 .\-/]{0,39}$/.test(name))) return null;
-  return names.map(name => ({ type: 'test', name, exactText: text }));
+  return names.map(name => ({ type: 'test', name, when, exactText: text }));
 }
 
 export function parseFollowUp(exactText: string): FollowUpItem | null {
@@ -247,14 +251,14 @@ const durationText = (d: Count) => `${countWord(d.count)} ${d.unit}${d.count ===
 
 export function formatCareItem(item: CareItem): string {
   if (item.type === 'medicine') {
-    const dose = item.dose ? `${countWord(item.dose.count)} ${item.dose.form}${item.dose.count > 1 && !item.dose.form.endsWith('s') && item.dose.form !== 'ml' ? 's' : ''} of ` : '';
+    const dose = item.dose ? `${countWord(item.dose.count)} ${item.dose.form}${item.dose.count > 1 && item.dose.form !== 'ml' ? 's' : ''} of ` : '';
     const strength = item.strength ? ` ${item.strength}` : '';
     const schedule = item.schedule ? ` (${item.schedule})` : '';
     const meal = item.mealTiming ? ` ${item.mealTiming}` : '';
     const duration = item.duration ? ` for ${durationText(item.duration)}` : '';
     return `Take ${dose}${item.name}${strength} ${timesWord(item.timesPerDay!)} a day${schedule}${meal}${duration}.`;
   }
-  if (item.type === 'test') return `Test: ${item.name}.`;
+  if (item.type === 'test') return `Test: ${item.name}${item.when ? `, ${item.when}` : ''}.`;
   if (item.type === 'followup') return `Next visit: ${item.text}.`;
   if (item.type === 'warning') return `Warning from your doctor: ${item.text}.`;
   return `Your doctor said: ${item.text}.`;

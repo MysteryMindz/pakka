@@ -6,6 +6,9 @@ import { readInstruction } from '../domain/instructions';
 import { answerCareQuestion } from '../domain/care-questions';
 import { canonicalImplantSize, demoAngioplastyRule, evaluateClaim } from '../domain/claims';
 import { buildClaimPackPdf } from './exports';
+import { currentCarePlan, isCareKind, planBlockers } from '../domain/care-plan';
+import { carePlanView, structureView, type StructureView } from '../domain/care-plan-view';
+import type { LanguageCode } from '../domain/languages';
 import type { Encounter, OutputKind } from '../domain/model';
 import { RevisionConflict, VisitStore, type CareQuestion, type VisitSnapshot } from './store';
 
@@ -142,6 +145,24 @@ export class VisitService {
     );
   }
 
+  /** P2: dictated notes → proposed items and dose guard. Writes nothing. */
+  structureCarePlan(id: string, input: { actorRole: ActorRole; notesText: string; language: string }): StructureView {
+    if (input.actorRole !== 'doctor') throw new Error('Only a doctor can structure care plan notes');
+    if (input.language !== 'en') throw new Error('Phase 2 structures English notes only');
+    const notes = input.notesText.trim();
+    if (!notes || notes.length > 4000) throw new Error('Notes must be 1 to 4000 characters');
+    const snapshot = this.store.get(id);
+    if (!snapshot) throw new Error('Visit not found');
+    return structureView(snapshot.encounter, notes);
+  }
+
+  /** P3: one server-computed view of the care plan. */
+  carePlan(id: string, language: LanguageCode, view: 'doctor' | 'patient') {
+    const snapshot = this.store.get(id);
+    if (!snapshot) throw new Error('Visit not found');
+    return carePlanView(snapshot.encounter, snapshot.outputs.patient_playback, language, view);
+  }
+
   publishOutput(id: string, kind: OutputKind, expectedRevision: number, actionId: string, actorRole: ActorRole): CommandResult {
     if (kind !== 'patient_playback') throw new Error('Only patient playback publication is available in the core service');
     const result = this.store.run(
@@ -149,6 +170,13 @@ export class VisitService {
       JSON.stringify({ id, kind, expectedRevision, actionId, actorRole }),
       actorRole, null, 'output.published',
       encounter => {
+        if (actorRole !== 'doctor') throw new Error('A doctor must publish the care plan');
+        // Multi-item care plan (P4): every item confirmed and complete.
+        if (encounter.facts.some(fact => isCareKind(fact.kind))) {
+          const blockers = planBlockers(currentCarePlan(encounter));
+          if (blockers.length) throw new Error(`Care plan not ready: ${blockers[0]}`);
+          return { encounter: { ...encounter, revision: encounter.revision + 1 }, invalidated: [], published: [kind] };
+        }
         const fact = currentFact(encounter, 'care-instruction');
         if (actorRole !== 'doctor' || !fact || fact.kind !== 'clinical_instruction' || fact.status !== 'confirmed')
           throw new Error('A doctor-confirmed clinical instruction is required');

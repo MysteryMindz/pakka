@@ -1,16 +1,16 @@
-import { demoService, DEMO_ID } from '@/server/demo';
+import { demoService } from '@/server/demo';
 
 export const runtime = 'nodejs';
 
 export async function GET(_request: Request, context: { params: Promise<{ id: string }> }): Promise<Response> {
   const { id } = await context.params;
-  if (id !== DEMO_ID) return Response.json({ error: 'Visit not found' }, { status: 404 });
+  if (!demoService().get(id)) return Response.json({ error: 'Visit not found' }, { status: 404 });
   return Response.json(demoService().listCareQuestions(id), { headers: { 'Cache-Control': 'no-store' } });
 }
 
 export async function POST(request: Request, context: { params: Promise<{ id: string }> }): Promise<Response> {
   const { id } = await context.params;
-  if (id !== DEMO_ID) return Response.json({ error: 'Visit not found' }, { status: 404 });
+  if (!demoService().get(id)) return Response.json({ error: 'Visit not found' }, { status: 404 });
   try {
     const text = await request.text();
     if (text.length > 1000) throw new Error('Question request too large');
