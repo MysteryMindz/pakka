@@ -16,7 +16,10 @@ export interface HospitalDetails {
   name: LocalText; address: LocalText; helpDesk: LocalText; emergencyEntrance: LocalText; openingHours: LocalText;
   phone?: string;
 }
-export interface Room { id: string; name: LocalText; floor: string; directions: LocalText; }
+/** What a room is for, so the hospital guide (B4) can send a patient there. */
+export const roomServices = ['lab', 'xray', 'scan', 'ecg', 'pharmacy'] as const;
+export type RoomService = typeof roomServices[number];
+export interface Room { id: string; name: LocalText; floor: string; directions: LocalText; services?: RoomService[]; }
 export interface Department {
   code: string; name: LocalText; roomId: string; avgMinutesPerPatient: number; doctorsOnDuty: number;
   keywords: LocalList; ageRule: { maxAge: number } | { minAge: number } | null; fallback: boolean;
@@ -41,7 +44,7 @@ export class ContentShapeError extends Error {
 
 const isObject = (value: unknown): value is Record<string, unknown> => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 const LIST_KINDS: Record<Exclude<ContentKind, 'hospital'>, readonly string[]> = {
-  rooms: ['id', 'name', 'floor', 'directions'],
+  rooms: ['id', 'name', 'floor', 'directions', 'services'],
   departments: ['code', 'name', 'roomId', 'avgMinutesPerPatient', 'doctorsOnDuty', 'keywords', 'ageRule', 'fallback'],
   answers: ['id', 'questions', 'answer', 'roomId'],
 };
@@ -79,6 +82,10 @@ export function checkShape(kind: ContentKind, data: unknown): void {
     for (const key of Object.keys(item)) if (!allowed.includes(key)) throw new ContentShapeError(`${path}.${key}`, 'unknown field');
     for (const field of TEXT_FIELDS[kind]) if (item[field] !== undefined) shapeText(item[field], path ? `${path}.${field}` : field);
     for (const field of LIST_FIELDS[kind]) if (item[field] !== undefined) shapeList(item[field], path ? `${path}.${field}` : field);
+    if (kind === 'rooms' && item.services !== undefined
+      && (!Array.isArray(item.services) || !item.services.every(service => (roomServices as readonly unknown[]).includes(service)))) {
+      throw new ContentShapeError(`${path}.services`, `expected a list of ${roomServices.join(', ')}`);
+    }
   };
   if (kind === 'hospital') { record(data, HOSPITAL_FIELDS, ''); return; }
   if (!Array.isArray(data) || data.length > 300) throw new ContentShapeError(kind, 'expected a list of up to 300 entries');
@@ -168,6 +175,19 @@ export function validate(kind: ContentKind, data: unknown): Validation {
       }
     }
   });
+  if (kind === 'rooms') {
+    const holder = new Map<string, string>();
+    list.forEach((item, index) => {
+      for (const service of new Set((item.services as string[] | undefined) ?? [])) {
+        const other = holder.get(service);
+        if (other !== undefined) issues.errors.push({ path: `${index}.services`, message: `${service} is already on room "${other}"; a service belongs to one room.` });
+        else holder.set(service, String(item.id));
+      }
+    });
+    for (const service of ['lab', 'pharmacy']) {
+      if (!holder.has(service)) issues.warnings.push({ path: '', message: `No room is marked ${service}: the guide will send patients to the help desk for it.` });
+    }
+  }
   if (kind === 'departments' && list.filter(item => item.fallback === true).length !== 1) {
     issues.errors.push({ path: '', message: 'Exactly one department must be the fallback (where a visit goes when nothing matches).' });
   }
@@ -219,6 +239,16 @@ export function localized(value: LocalText, language: LanguageCode): { text: str
 
 const listFor = (list: LocalList, language: LanguageCode): string[] => [...new Set([...(list[language] ?? []), ...(list.en ?? [])])];
 
+/**
+ * `padded` is the normalised sentence with a space at each end. A phrase of 4+ characters matches at a word start
+ * (so "rash" finds "rashes" and Tamil endings still match); a shorter one only as a whole word ("ear" never finds "early").
+ */
+export function hasPhrase(padded: string, phrase: string): boolean {
+  const normal = normalizeText(phrase);
+  if (!normal) return false;
+  return [...normal].length >= 4 ? padded.includes(` ${normal}`) : padded.includes(` ${normal} `);
+}
+
 /** Routing (replaces departmentFor): an age rule first, then complaint words in the visit language and English, then the fallback. */
 export function routeDepartment(departments: Department[], problem: string, age: number, language: LanguageCode = 'en'): Department {
   const byAge = departments.find(department => department.ageRule && (
@@ -226,7 +256,7 @@ export function routeDepartment(departments: Department[], problem: string, age:
   if (byAge) return byAge;
   const words = ` ${normalizeText(problem)} `;
   const matched = departments.filter(department => !department.fallback
-    && listFor(department.keywords, language).some(keyword => words.includes(` ${normalizeText(keyword)}`)));
+    && listFor(department.keywords, language).some(keyword => hasPhrase(words, keyword)));
   if (matched.length === 1) return matched[0];
   return departments.find(department => department.fallback)!;
 }
@@ -239,7 +269,7 @@ export type AnswerResult = { kind: 'found'; entry: HospitalAnswerEntry } | { kin
 export function answerFromContent(answers: HospitalAnswerEntry[], question: string, language: LanguageCode): AnswerResult {
   if (!question.trim() || question.length > 300 || CLINICAL_QUESTION.test(question)) return { kind: 'unknown' };
   const words = ` ${tokens(question).join(' ')} `;
-  const matches = answers.filter(entry => listFor(entry.questions, language).some(phrase => words.includes(` ${normalizeText(phrase)}`)));
+  const matches = answers.filter(entry => listFor(entry.questions, language).some(phrase => hasPhrase(words, phrase)));
   return matches.length === 1 ? { kind: 'found', entry: matches[0] } : { kind: 'unknown' };
 }
 

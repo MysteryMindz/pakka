@@ -70,6 +70,8 @@ export interface SafetyAlert {
   createdAt: string;
   reviewedBy: string | null;
   reviewedAt: string | null;
+  /** The visit the alert was raised in, or null when it came from registration (before a visit exists). */
+  encounterId: string | null;
 }
 
 /** With synthetic data the user must say so; in real mode there is nothing to acknowledge. */
@@ -164,6 +166,9 @@ export class RegistrationService {
         at INTEGER NOT NULL
       );
     `);
+    // Alerts raised during a visit (the hospital guide, G5) name it; registration alerts come before a visit exists.
+    const alertColumns = this.db.prepare('PRAGMA table_info(safety_alerts)').all() as { name: string }[];
+    if (!alertColumns.some(column => column.name === 'encounter_id')) this.db.exec('ALTER TABLE safety_alerts ADD COLUMN encounter_id TEXT');
   }
 
   // ---- Consent (A7) and kiosk rate limit ----------------------------------------------------
@@ -461,7 +466,7 @@ export class RegistrationService {
     return { id: String(row.id), exactText: openText(String(row.exact_text), 'safety_alert'),
       status: row.status as SafetyAlert['status'], revision: Number(row.revision),
       createdAt: String(row.created_at), reviewedBy: row.reviewed_by as string | null,
-      reviewedAt: row.reviewed_at as string | null };
+      reviewedAt: row.reviewed_at as string | null, encounterId: (row.encounter_id as string | null) ?? null };
   }
 
   listSafetyAlerts(): SafetyAlert[] {
@@ -469,7 +474,7 @@ export class RegistrationService {
     return rows.map(row => this.alertFromRow(row));
   }
 
-  createSafetyAlert(input: { exactText: string; actionId: string }): SafetyAlert {
+  createSafetyAlert(input: { exactText: string; actionId: string; encounterId?: string | null }): SafetyAlert {
     if (!/^[A-Za-z0-9-]{8,100}$/.test(input.actionId)) throw new Error('Valid action ID required');
     if (input.exactText.length > 300 || !hasDangerPhrase(input.exactText)) throw new Error('An exact danger phrase is required');
     const fingerprint = createHash('sha256').update(input.exactText).digest('hex');
@@ -483,8 +488,8 @@ export class RegistrationService {
       }
       const id = randomUUID();
       this.db.prepare(`INSERT INTO safety_alerts
-        (id, action_id, fingerprint, exact_text, status, revision, created_at)
-        VALUES (?, ?, ?, ?, 'pending', 0, ?)`).run(id, input.actionId, fingerprint, sealText(input.exactText, 'safety_alert'), new Date().toISOString());
+        (id, action_id, fingerprint, exact_text, status, revision, created_at, encounter_id)
+        VALUES (?, ?, ?, ?, 'pending', 0, ?, ?)`).run(id, input.actionId, fingerprint, sealText(input.exactText, 'safety_alert'), new Date().toISOString(), input.encounterId ?? null);
       const row = this.db.prepare('SELECT * FROM safety_alerts WHERE id = ?').get(id) as Record<string, unknown>;
       this.db.exec('COMMIT');
       return this.alertFromRow(row);

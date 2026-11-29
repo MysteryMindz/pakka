@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthStore } from '../../src/server/auth-store';
 import { ContentStore } from '../../src/server/content-store';
+import seed from '../../seed/content/demo.json';
 import { consentTexts } from '../../src/domain/consent';
 import { realModeProblems } from '../../src/server/real-mode';
 import { RegistrationService } from '../../src/server/registration-service';
@@ -68,6 +69,7 @@ async function routes() {
 }
 
 const reviewed = (text: string) => ({ text, status: 'reviewed', reviewedBy: 'Records office' });
+const SEED_ROOMS = seed.rooms.length;
 
 describe('hospital content editing (B13, C2–C5, C9)', () => {
   it('admins edit drafts, publish them in the right order, and every step is audited', async () => {
@@ -92,7 +94,7 @@ describe('hospital content editing (B13, C2–C5, C9)', () => {
     expect(created.status).toBe(201);
     const draft = await created.json() as Json;
     expect(draft).toMatchObject({ version: 1, createdBy: { name: 'Asha Admin' } });
-    expect(draft.data).toHaveLength(6);
+    expect(draft.data).toHaveLength(SEED_ROOMS);
     const again = await api.draft.POST(request('/api/admin/content/rooms/draft', { method: 'POST', cookie: asha, body: {} }), rooms);
     expect([again.status, (await again.json() as Json).reason]).toEqual([409, 'draft_exists']);
     expect((await api.draft.POST(request('/api/admin/content/wards/draft', { method: 'POST', cookie: asha, body: {} }), params({ kind: 'wards' }))).status).toBe(404);
@@ -102,9 +104,10 @@ describe('hospital content editing (B13, C2–C5, C9)', () => {
     data.push({ id: 'opd-22', name: { en: reviewed('Room 22'), hi: reviewed('कमरा 22') }, floor: '', directions: { en: reviewed('Second floor, by the lift.') } });
     const save = (body: unknown) => api.draft.PUT(request('/api/admin/content/rooms/draft', { method: 'PUT', cookie: asha, body }), rooms);
     const saved = await (await save({ data, expectedUpdatedAt: draft.updatedAt })).json() as Json;
-    expect(saved.data[6].name.hi).toEqual({ text: 'कमरा 22', status: 'draft', reviewedBy: null });
-    expect(saved.data[6].name.en.status).toBe('draft');
-    expect(saved.validation.errors).toContainEqual({ path: '6.floor', message: 'Floor is 1 to 60 characters.' });
+    const added = SEED_ROOMS; // index of the new room
+    expect(saved.data[added].name.hi).toEqual({ text: 'कमरा 22', status: 'draft', reviewedBy: null });
+    expect(saved.data[added].name.en.status).toBe('draft');
+    expect(saved.validation.errors).toContainEqual({ path: `${added}.floor`, message: 'Floor is 1 to 60 characters.' });
     const stale = await save({ data, expectedUpdatedAt: draft.updatedAt });
     expect(stale.status).toBe(409);
     expect(await stale.json()).toMatchObject({ reason: 'draft_changed', draft: { updatedAt: saved.updatedAt } });
@@ -115,11 +118,11 @@ describe('hospital content editing (B13, C2–C5, C9)', () => {
     const publish = (kind: string, body: unknown, cookie = asha) =>
       api.publish(request(`/api/admin/content/${kind}/draft/publish`, { method: 'POST', cookie, body }), params({ kind }));
     const invalid = await publish('rooms', { expectedUpdatedAt: saved.updatedAt });
-    expect(await invalid.json()).toMatchObject({ reason: 'invalid', validation: { errors: [{ path: '6.floor' }] } });
-    data[6].floor = 'Second floor';
-    data[6].name.en = { text: 'Room 22', status: 'reviewed', reviewedBy: 'Records office' };
+    expect(await invalid.json()).toMatchObject({ reason: 'invalid', validation: { errors: [{ path: `${added}.floor` }] } });
+    data[added].floor = 'Second floor';
+    data[added].name.en = { text: 'Room 22', status: 'reviewed', reviewedBy: 'Records office' };
     const fixed = await (await save({ data, expectedUpdatedAt: saved.updatedAt })).json() as Json;
-    expect(fixed.data[6].name.en.status).toBe('reviewed'); // unchanged words may now be marked reviewed
+    expect(fixed.data[added].name.en.status).toBe('reviewed'); // unchanged words may now be marked reviewed
     expect((await publish('rooms', { expectedUpdatedAt: 'old' })).status).toBe(409);
     const live = await publish('rooms', { expectedUpdatedAt: fixed.updatedAt, note: 'Added room 22' });
     expect(live.status).toBe(200);
@@ -154,7 +157,7 @@ describe('hospital content editing (B13, C2–C5, C9)', () => {
     expect(roomsView).toMatchObject({ kind: 'rooms', published: { version: 1 }, draft: null, history: [{ version: 0, fictional: true }] });
     const seedVersion = await (await api.version(request('/api/admin/content/rooms/versions/0', { cookie: asha }), params({ kind: 'rooms', version: '0' }))).json() as Json;
     expect(seedVersion).toMatchObject({ version: 0, fictional: true, status: 'archived' });
-    expect(seedVersion.data).toHaveLength(6);
+    expect(seedVersion.data).toHaveLength(SEED_ROOMS);
     expect((await api.version(request('/api/admin/content/rooms/versions/9', { cookie: asha }), params({ kind: 'rooms', version: '9' }))).status).toBe(404);
     expect((await api.version(request('/api/admin/content/rooms/versions/x', { cookie: asha }), params({ kind: 'rooms', version: 'x' }))).status).toBe(404);
 
@@ -228,8 +231,15 @@ describe('public hospital reads and routing from published content (C6–C8)', (
       directions: { roomId: 'demo-counter-1', floor: 'Ground floor', directions: { text: 'Just inside the main entrance, on the right.' } },
     });
     expect(await (await ask({ exactText: 'Where is the pharmacy', language: 'en' })).json()).toMatchObject({
-      kind: 'answered', answer: { text: expect.stringContaining('Demo Counter 3 on the ground floor'), language: 'en' }, directions: null,
+      kind: 'answered', answer: { text: expect.stringContaining('Demo Counter 3 on the ground floor'), language: 'en' },
+      directions: { roomId: 'demo-counter-3', floor: 'Ground floor' },
     });
+    // B2: Hindi and Tamil questions find the same entries; their answers are labelled draft translations.
+    expect(await (await ask({ exactText: 'दवाई कहाँ मिलेगी?', language: 'hi' })).json()).toMatchObject({
+      kind: 'answered', answerId: 'pharmacy', answer: { language: 'hi', draft: true, text: expect.stringContaining('Demo Counter 3') } });
+    expect(await (await ask({ exactText: 'கழிப்பறை எங்கே?', language: 'ta' })).json()).toMatchObject({
+      kind: 'answered', answerId: 'toilet', answer: { language: 'ta', draft: true } });
+    expect(await (await ask({ exactText: 'Where is the toilet', language: 'en' })).json()).toMatchObject({ kind: 'answered', directions: null });
     expect(await (await ask({ exactText: 'How many tablets should I take?', language: 'ta' })).json()).toMatchObject({
       kind: 'unknown', answer: { language: 'ta', draft: true, text: expect.stringContaining('Demo Counter 1') },
     });

@@ -55,7 +55,8 @@ describe('hospital content shapes and validation (C1)', () => {
   });
 
   it('finds rooms that are not published', () => {
-    expect(missingRooms('departments', seed.departments, ['demo-room-12'])).toEqual(['demo-room-14', 'demo-room-18', 'demo-room-20', 'demo-room-21', 'demo-counter-1']);
+    expect(missingRooms('departments', seed.departments, ['demo-room-12'])).toEqual(['demo-room-14', 'demo-room-18', 'demo-room-20', 'demo-room-21',
+      'demo-room-22', 'demo-room-24', 'demo-room-26', 'demo-counter-1']);
     expect(missingRooms('rooms', seed.rooms, [])).toEqual([]);
   });
 });
@@ -97,6 +98,32 @@ describe('using published content (C6–C8)', () => {
     expect(route('Back pain', 45)).toBe('GD');
     // Two departments match: nobody guesses, the desk reviews it.
     expect(route('Fever and skin rash', 45)).toBe('GD');
+  });
+
+  it('has the 9 departments of the plan, routed in every language, with short words matched only whole (B3)', () => {
+    expect(seed.departments.map(item => item.code)).toEqual(['PD', 'GM', 'DE', 'OP', 'DN', 'EN', 'OR', 'OG', 'GD']);
+    const route = (problem: string, lang: 'en' | 'hi' | 'ta' = 'en') => routeDepartment(seed.departments, problem, 40, lang).code;
+    expect(route('Pain in my ear')).toBe('EN');
+    expect(route('कान में दर्द', 'hi')).toBe('EN');
+    expect(route('முழங்கால் வலி', 'ta')).toBe('OR');
+    expect(route('Missed periods, maybe pregnant')).toBe('OG');
+    expect(route('Fever early in the morning')).toBe('GM'); // "ear" is not "early"
+    expect(route('பல்வேறு பிரச்சனை', 'ta')).toBe('GD'); // "பல்" (tooth) is not "பல்வேறு" (various)
+    expect(route('பல் வலி', 'ta')).toBe('DN');
+    expect(route('Cough and sore throat')).toBe('GD'); // two departments: the desk decides
+  });
+
+  it('rooms say which service they hold; one room per service; warns when the lab or pharmacy has none', () => {
+    expect(() => checkShape('rooms', [{ id: 'r-1', services: ['canteen'] }])).toThrow('0.services');
+    const rooms = structuredClone(seed.rooms);
+    rooms[0].services = ['pharmacy'];
+    const pharmacy = rooms.findIndex(room => room.id === 'demo-counter-3');
+    expect(validate('rooms', rooms).errors).toContainEqual({ path: `${pharmacy}.services`, message: 'pharmacy is already on room "demo-room-12"; a service belongs to one room.' });
+    const none = seed.rooms.map(room => ({ ...room, services: [] }));
+    expect(validate('rooms', none).warnings.map(issue => issue.message)).toEqual(expect.arrayContaining([
+      'No room is marked lab: the guide will send patients to the help desk for it.',
+      'No room is marked pharmacy: the guide will send patients to the help desk for it.',
+    ]));
   });
 
   it('supports a minimum-age rule', () => {
