@@ -1,5 +1,6 @@
 // Nurse vitals endpoints (B10, docs/api-contract-vitals.md V2–V6).
-import { parseVitals, rangesApply } from '../domain/vitals';
+import { parseVitals, rangesApply, type VitalKind } from '../domain/vitals';
+import { registrationService } from './registration-demo';
 import { authStore, guard } from './auth';
 import type { SessionUser } from './auth-store';
 import { dataMode } from './config';
@@ -8,6 +9,9 @@ import { isVisitIdForMode } from './visit-ids';
 import { VitalsRefusal, VitalsService } from './vitals-service';
 
 const noStore = { 'Cache-Control': 'no-store' };
+const VITAL_NAMES: Record<VitalKind, string> = {
+  bp: 'BP', pulse: 'pulse', temperature: 'temperature', spo2: 'SpO2', rr: 'breathing rate', weight: 'weight', height: 'height', sugar: 'blood sugar',
+};
 const RECORDERS = ['nurse', 'doctor'] as const;
 const READERS = ['doctor', 'nurse', 'admin', 'patient'] as const;
 
@@ -77,7 +81,12 @@ export async function saveResponse(request: Request, id: string): Promise<Respon
       authStore().audit({ user: check.user, visitId: id, action: 'vitals.saved', result: 'allowed',
         detail: JSON.stringify({ kinds: record.readings.map(reading => reading.kind) }) });
     }
-    return Response.json({ record, latest: vitalsService().view(id, rangesApply(age)) }, { status: 201, headers: noStore });
+    // Automation (B10): urgent readings reach the nurse and doctor alert list at once. One alert per record; a
+    // replayed save finds the same alert by its action ID.
+    const urgent = record.readings.filter(reading => reading.flag === 'urgent');
+    const alert = urgent.length ? registrationService().createVitalsAlert({ encounterId: id, actionId: `vitals-${record.id}`,
+      text: `Urgent vitals, tell the doctor now: ${urgent.map(reading => `${VITAL_NAMES[reading.kind]} ${reading.value} ${reading.unit}`).join(', ')}. Recorded by ${record.recordedBy.name}.` }) : null;
+    return Response.json({ record, latest: vitalsService().view(id, rangesApply(age)), alertId: alert?.id ?? null }, { status: 201, headers: noStore });
   } catch (caught) {
     return failure(caught);
   }

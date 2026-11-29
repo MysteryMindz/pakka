@@ -49,6 +49,19 @@ describe('Hindi, Tamil and Hinglish dictation (B6)', () => {
     expect(parseCareSentence('ஒரு வாரம் கழித்து மீண்டும் வாருங்கள்')).toMatchObject([{ type: 'followup', after: { count: 1, unit: 'week' } }]);
   });
 
+  it('reads Hindi, Tamil and Hinglish warnings (a condition and "come back now") and avoid items, in the doctor\'s words', () => {
+    expect(parseCareSentence('अगर बुखार 102 से ज़्यादा हो तो तुरंत वापस आएं')).toEqual([
+      { type: 'warning', text: 'अगर बुखार 102 से ज़्यादा हो तो तुरंत वापस आएं', exactText: 'अगर बुखार 102 से ज़्यादा हो तो तुरंत वापस आएं' }]);
+    expect(parseCareSentence('மூச்சு விட கஷ்டமாக இருந்தால் உடனே அவசர பிரிவுக்கு வாருங்கள்')).toMatchObject([{ type: 'warning' }]);
+    expect(parseCareSentence('agar saans phoole to turant emergency aana')).toMatchObject([{ type: 'warning' }]);
+    expect(parseCareSentence('तेल वाला खाना मत खाइए।')).toEqual([{ type: 'avoid', text: 'तेल वाला खाना मत खाइए', exactText: 'तेल वाला खाना मत खाइए' }]);
+    expect(parseCareSentence('இனிப்பு சாப்பிட வேண்டாம்')).toMatchObject([{ type: 'avoid' }]);
+    expect(parseCareSentence('thanda pani mat piyo')).toMatchObject([{ type: 'avoid' }]);
+    // A condition without "come back now" is not a warning, and "if … then don't" is not a plain avoid item.
+    expect(parseCareSentence('अगर बुखार हो तो आराम करें')).toEqual([]);
+    expect(parseCareSentence('अगर पेट खराब हो तो दूध मत पीजिए')).toEqual([]);
+  });
+
   it('a stored item is valid only if it is exactly what its own words parse to, in any language', () => {
     const [item] = parseCareSentence('पैरासिटामोल 650 mg दिन में तीन बार खाने के बाद 5 दिन');
     expect(readCareItem(JSON.stringify(item), item.exactText)).toEqual(item);

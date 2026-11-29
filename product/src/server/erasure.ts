@@ -22,6 +22,8 @@ const VISIT_TABLES: { table: string; column: string }[] = [
   { table: 'bridge_turns', column: 'encounter_id' },
   { table: 'guide_progress', column: 'encounter_id' },
   { table: 'vitals_records', column: 'encounter_id' },
+  { table: 'phone_calls', column: 'encounter_id' },
+  { table: 'claim_case_events', column: 'encounter_id' },
   { table: 'safety_alerts', column: 'encounter_id' },
   { table: 'registrations', column: 'encounter_id' },
   { table: 'patient_visits', column: 'visit_id' },
@@ -69,6 +71,10 @@ export class Erasure {
           if (present.has('registration_sessions')) removedRows += Number(this.db.prepare('DELETE FROM registration_sessions WHERE id = ?').run(session).changes);
         }
         removedRows += Number(this.db.prepare('DELETE FROM consents WHERE encounter_id = ?').run(visitId).changes);
+      }
+      // Phone registration (B7): the call's saved inputs, then the call itself (below, by visit id).
+      if (present.has('phone_inputs') && present.has('phone_calls')) {
+        removedRows += Number(this.db.prepare('DELETE FROM phone_inputs WHERE call_id IN (SELECT id FROM phone_calls WHERE encounter_id = ?)').run(visitId).changes);
       }
       const owner = present.has('patient_visits')
         ? (this.db.prepare('SELECT user_id FROM patient_visits WHERE visit_id = ?').get(visitId) as { user_id: string } | undefined)?.user_id
@@ -133,6 +139,14 @@ export class Erasure {
       removed += Number(this.db.prepare('DELETE FROM registration_sessions WHERE id = ?').run(id).changes);
     }
     if (present.has('registration_rate')) this.db.prepare('DELETE FROM registration_rate WHERE at < ?').run(now - 60 * 60 * 1000);
+    // Phone calls that never finished (B7), with their saved inputs: they hold the caller's number and words.
+    if (present.has('phone_calls')) {
+      const calls = (this.db.prepare("SELECT id FROM phone_calls WHERE status != 'completed' AND updated_at < ?").all(now - 30 * 60 * 1000) as { id: string }[]).map(row => row.id);
+      for (const id of calls) {
+        if (present.has('phone_inputs')) this.db.prepare('DELETE FROM phone_inputs WHERE call_id = ?').run(id);
+        removed += Number(this.db.prepare('DELETE FROM phone_calls WHERE id = ?').run(id).changes);
+      }
+    }
     return removed;
   }
 }

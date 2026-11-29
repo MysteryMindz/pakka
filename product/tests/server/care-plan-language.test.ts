@@ -19,9 +19,9 @@ describe('a Hindi care plan end to end (B6, P2–P7)', () => {
       ['care-medicine-1', 'पैरासिटामोल 650 mg एक गोली दिन में तीन बार खाने के बाद 5 दिन तक'],
       ['care-test-1', 'CBC टेस्ट आज'],
       ['care-followup-1', '5 दिन बाद फिर आना'],
+      ['care-avoid-1', 'तेल वाला खाना मत खाइए'],
     ]);
-    // A Hindi "do not" sentence is not read: the doctor writes it as an English avoid item, nothing is guessed.
-    expect(structured.unparsed.map(entry => entry.exactText)).toEqual(['तेल वाला खाना मत खाइए।']);
+    expect(structured.unparsed).toEqual([]);
     expect(structured.items[0].medicine).toMatchObject({ name: 'पैरासिटामोल', strength: '650 mg', timesPerDay: 3, food: 'after', duration: { count: 5, unit: 'day' } });
     expect(structured.doseGuard.filter(span => span.factId === 'care-medicine-1').map(span => span.type)).toEqual(['drug', 'number', 'number', 'frequency', 'meal', 'duration']);
 

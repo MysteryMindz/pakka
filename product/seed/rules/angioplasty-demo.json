@@ -5,5 +5,7 @@
   "source": "Illustrative demo checklist, not an official PM-JAY rule",
   "implantFactId": "implant-size",
   "documentId": "stent-label",
-  "question": "Which stent size was placed?"
+  "question": "Which stent size was placed?",
+  "claimTargetDays": 7,
+  "claimTargetSource": "Illustrative demo reminder carried over from the first prototype, not an official PM-JAY timeline. Load the official rule before real use."
 }

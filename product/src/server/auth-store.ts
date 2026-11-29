@@ -477,6 +477,12 @@ export class AuthStore {
     return Boolean(this.db.prepare('SELECT 1 FROM patient_visits WHERE user_id = ? AND visit_id = ?').get(userId, visitId));
   }
 
+  /** The same patient account's other visits, newest link first (for the doctor's pre-visit summary). */
+  otherVisitsOfPatient(visitId: string): string[] {
+    return (this.db.prepare(`SELECT visit_id FROM patient_visits WHERE user_id = (SELECT user_id FROM patient_visits WHERE visit_id = ?)
+      AND visit_id != ? ORDER BY linked_at DESC`).all(visitId, visitId) as { visit_id: string }[]).map(row => row.visit_id);
+  }
+
   patientForVisit(visitId: string): string | null {
     const row = this.db.prepare(`SELECT u.username FROM patient_visits v JOIN staff_users u ON u.id = v.user_id WHERE v.visit_id = ?`)
       .get(visitId) as { username: string } | undefined;

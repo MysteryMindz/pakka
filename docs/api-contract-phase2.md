@@ -300,8 +300,13 @@ Hindi or Tamil, is saved for the doctor exactly as today (`kind: "deferred"`, `s
   - a bare "दो बार" (per day or per week was not said);
   - "कल" (yesterday or tomorrow);
   - "ज़रूरत हो तो" (if needed);
-  - any negation ("मत", "வேண்டாம்");
-  - Hindi and Tamil warnings and avoid items (write these in English for now).
+  - any negation ("मत", "வேண்டாம்") inside a medicine or test sentence;
+  - a conditional "don't" ("अगर पेट खराब हो तो दूध मत पीजिए"): the doctor splits it into a warning or writes it out.
+- **Warnings and avoid items** in Hindi, Tamil and Hinglish are read (added on `be/phase5`):
+  - a warning needs both a condition ("अगर … हो तो", "இருந்தால்", "agar") and a come-back-now phrase ("तुरंत वापस आएं",
+    "உடனே வாருங்கள்", "emergency");
+  - an avoid item must end in "मत खाइए", "से बचें", "சாப்பிட வேண்டாம்", "mat piyo" and similar.
+  Both keep the doctor's words as their `text`.
 - The dose guard highlights the drug names, numbers, frequency, food and duration phrases in the doctor's words, in any script.
 - Patient playback is unchanged: English (reviewed) until a pack is reviewed, with the medicine name inserted verbatim.
 
