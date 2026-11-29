@@ -6,6 +6,9 @@ product/node_modules
 product/.next
 product/.npm-cache
 product/data
+**/.env
+**/.env.*
+!product/.env.example
 product/test-results
 product/playwright-report
 product/.gitignore
