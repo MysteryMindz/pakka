@@ -1,3 +1,5 @@
+import { realModeProblems } from './real-mode';
+
 // Optional providers. With no keys Pakka runs fully on rules and browser speech (demo mode).
 // Keys come only from the environment (product/.env.local), never from git.
 
@@ -9,12 +11,14 @@ export interface ProviderConfig {
 
 export type DataMode = 'synthetic' | 'real';
 
-/** PAKKA_DATA_MODE (docs/api-contract-auth.md A0). Real mode cannot start until every protection exists. */
+/** PAKKA_DATA_MODE (docs/api-contract-auth.md A0). Real mode is refused while anything it needs is missing. */
 export function dataMode(env: Record<string, string | undefined> = process.env): DataMode {
   const mode = env.PAKKA_DATA_MODE?.trim() || 'synthetic';
   if (mode === 'synthetic') return 'synthetic';
   if (mode === 'real') {
-    throw new Error('PAKKA_DATA_MODE=real is refused: encryption at rest, retention, consent approval and patient-link access (A6, A7, A10) are not all in place yet.');
+    const problems = realModeProblems(env);
+    if (problems.length) throw new Error(`PAKKA_DATA_MODE=real is refused until these are resolved:\n- ${problems.join('\n- ')}`);
+    return 'real';
   }
   throw new Error(`Unknown PAKKA_DATA_MODE "${mode}"; use synthetic or real.`);
 }

@@ -12,6 +12,7 @@ import type { Encounter } from '../domain/model';
 import { doseGuard } from '../domain/notes';
 import type { AiProvider } from './adapters/ai/types';
 import { defaultDatabasePath } from './auth-store';
+import { openNullable, openText, sealNullable, sealText } from './data-crypto';
 
 export type Speaker = 'doctor' | 'patient';
 export type TranslationStatus = 'shown' | 'proposed' | 'approved' | 'withheld';
@@ -35,9 +36,12 @@ export class BridgeError extends Error {
 type Row = { id: string; speaker: Speaker; language: LanguageCode; exact_text: string; to_language: LanguageCode;
   translation: string | null; method: 'ai' | 'none'; status: TranslationStatus; clinical: number; at: string };
 
-const toTurn = (row: Row): BridgeTurn => ({
-  id: row.id, speaker: row.speaker, language: row.language, exactText: row.exact_text,
-  translation: { language: row.to_language, text: row.translation, method: row.method, status: row.status, draft: row.method === 'ai' },
+/** Rows hold sealed text (A10); a freshly built row holds plain text and is passed with `sealed: false`. */
+const toTurn = (row: Row, sealed = true): BridgeTurn => ({
+  id: row.id, speaker: row.speaker, language: row.language,
+  exactText: sealed ? openText(row.exact_text, 'bridge_text') : row.exact_text,
+  translation: { language: row.to_language, text: sealed ? openNullable(row.translation, 'bridge_translation') : row.translation,
+    method: row.method, status: row.status, draft: row.method === 'ai' },
   clinical: row.clinical === 1, at: row.at,
 });
 
@@ -85,7 +89,7 @@ export class BridgeService {
   close(): void { this.db.close(); }
 
   list(encounterId: string, view: 'doctor' | 'patient'): BridgeTurn[] {
-    const turns = (this.db.prepare('SELECT * FROM bridge_turns WHERE encounter_id = ? ORDER BY at, rowid').all(encounterId) as Row[]).map(toTurn);
+    const turns = (this.db.prepare('SELECT * FROM bridge_turns WHERE encounter_id = ? ORDER BY at, rowid').all(encounterId) as Row[]).map(row => toTurn(row));
     return view === 'patient' ? turns.filter(visibleToPatient) : turns;
   }
 
@@ -123,14 +127,14 @@ export class BridgeService {
     try {
       this.db.prepare(`INSERT INTO bridge_turns (id, encounter_id, action_id, fingerprint, speaker, language, exact_text, to_language, translation, method, status, clinical, at)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(row.id, input.encounterId, input.actionId, fingerprint, row.speaker, row.language,
-        row.exact_text, row.to_language, row.translation, row.method, row.status, row.clinical, row.at);
+        sealText(row.exact_text, 'bridge_text'), row.to_language, sealNullable(row.translation, 'bridge_translation'), row.method, row.status, row.clinical, row.at);
     } catch (error) {
       // A concurrent resend of the same action won the insert: return that turn.
       const again = this.db.prepare('SELECT * FROM bridge_turns WHERE action_id = ?').get(input.actionId) as Row | undefined;
       if (again) return toTurn(again);
       throw error;
     }
-    return toTurn(row);
+    return toTurn(row, false);
   }
 
   /** P6a: the doctor approves a proposed translation of their own non-clinical turn. */
@@ -143,6 +147,6 @@ export class BridgeService {
     }
     this.db.prepare("UPDATE bridge_turns SET status = 'approved', approved_by = ?, approve_action_id = ? WHERE id = ?")
       .run(input.approvedBy, input.actionId, input.turnId);
-    return toTurn({ ...row, status: 'approved' });
+    return toTurn({ ...row, status: 'approved' }); // row came from the database, so it is still sealed
   }
 }

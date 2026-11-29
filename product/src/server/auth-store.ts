@@ -5,6 +5,7 @@ import { createHash, randomBytes, randomUUID, scryptSync, timingSafeEqual } from
 import { mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { openText, sealText } from './data-crypto.ts';
 
 export const staffRoles = ['doctor', 'nurse', 'desk', 'admin'] as const;
 export type StaffRole = typeof staffRoles[number];
@@ -128,12 +129,14 @@ type UserRow = { id: string; username: string; name: string; role: AccountRole; 
   must_change: number; disabled: number; last_login_at: string | null };
 
 function toSessionUser(row: UserRow): SessionUser {
-  return { kind: row.role === 'patient' ? 'patient' : 'staff', id: row.id, username: row.username, name: row.name,
+  return { kind: row.role === 'patient' ? 'patient' : 'staff', id: row.id, username: row.username, name: nameOf(row),
     role: row.role, mustChangePassword: row.must_change === 1 };
 }
 
+const nameOf = (row: UserRow) => openText(row.name, 'account_name');
+
 function toUser(row: UserRow): StaffUser {
-  return { id: row.id, username: row.username, name: row.name, role: row.role, disabled: row.disabled === 1,
+  return { id: row.id, username: row.username, name: nameOf(row), role: row.role, disabled: row.disabled === 1,
     mustChangePassword: row.must_change === 1, lastLoginAt: row.last_login_at };
 }
 
@@ -255,7 +258,7 @@ export class AuthStore {
     if (this.db.prepare('SELECT 1 FROM staff_users WHERE username = ?').get(username)) throw new AuthError(409, 'That username is taken.');
     const id = `u_${randomUUID()}`;
     this.db.prepare(`INSERT INTO staff_users (id, username, name, role, password_hash, must_change, disabled, created_at)
-      VALUES (?, ?, ?, ?, ?, ?, 0, ?)`).run(id, username, name, input.role, hashPassword(input.password),
+      VALUES (?, ?, ?, ?, ?, ?, 0, ?)`).run(id, username, sealText(name, 'account_name'), input.role, hashPassword(input.password),
       input.mustChangePassword === false ? 0 : 1, new Date().toISOString());
     return this.getUser(id)!;
   }
@@ -265,12 +268,12 @@ export class AuthStore {
     if (!row || row.role === 'patient') throw new AuthError(404, 'User not found.');
     const role = patch.role ?? row.role;
     const disabled = patch.disabled ?? row.disabled === 1;
-    const name = patch.name?.trim() ?? row.name;
+    const name = patch.name?.trim() ?? nameOf(row);
     if (!(staffRoles as readonly string[]).includes(role)) throw new AuthError(422, 'Unknown role.');
     if (!name || name.length > 80) throw new AuthError(422, 'A name of up to 80 characters is required.');
     const losesAdmin = row.role === 'admin' && row.disabled === 0 && (role !== 'admin' || disabled);
     if (losesAdmin && this.countActiveAdmins() <= 1) throw new AuthError(422, 'The last active admin cannot be disabled or demoted.');
-    this.db.prepare('UPDATE staff_users SET role = ?, disabled = ?, name = ? WHERE id = ?').run(role, disabled ? 1 : 0, name, id);
+    this.db.prepare('UPDATE staff_users SET role = ?, disabled = ?, name = ? WHERE id = ?').run(role, disabled ? 1 : 0, sealText(name, 'account_name'), id);
     // A disabled user, or one whose role changed, must sign in again.
     if (disabled || role !== row.role) this.endSessionsFor(id);
     return this.getUser(id)!;
@@ -392,7 +395,7 @@ export class AuthStore {
       const id = `u_${randomUUID()}`;
       const now = new Date().toISOString();
       this.db.prepare(`INSERT INTO staff_users (id, username, name, role, password_hash, must_change, disabled, created_at)
-        VALUES (?, ?, ?, 'patient', ?, 0, 0, ?)`).run(id, username, name.trim().slice(0, 80) || 'Patient', hashPassword(digits), now);
+        VALUES (?, ?, ?, 'patient', ?, 0, 0, ?)`).run(id, username, sealText(name.trim().slice(0, 80) || 'Patient', 'account_name'), hashPassword(digits), now);
       this.db.prepare('INSERT INTO patient_visits (visit_id, user_id, linked_at) VALUES (?, ?, ?)').run(visitId, id, now);
       this.db.exec('COMMIT');
       return { username, temporaryPassword: AuthStore.displayPassword(digits), isNew: true };
@@ -486,7 +489,8 @@ export class AuthStore {
 
   audit(event: { user: { id: string; name: string; role: string } | null; visitId: string | null; action: string; result: 'allowed' | 'denied' }): void {
     this.db.prepare('INSERT INTO access_audit (at, user_id, user_name, role, visit_id, action, result) VALUES (?, ?, ?, ?, ?, ?, ?)')
-      .run(new Date().toISOString(), event.user?.id ?? null, event.user?.name ?? null, event.user?.role ?? null,
+      // A patient's name is patient data: the audit keeps only their account id and role.
+      .run(new Date().toISOString(), event.user?.id ?? null, event.user && event.user.role !== 'patient' ? event.user.name : null, event.user?.role ?? null,
         event.visitId, event.action.slice(0, 80), event.result);
   }
 
