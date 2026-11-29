@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { useStaffUser } from '@/components/StaffGate';
+import ContentAdmin from '@/components/content/ContentAdmin';
 import { authRedirect, createUser, eraseVisit, listAudit, listUsers, resetUserPassword, roleLabel, updateUser, type AuditEvent, type StaffAccount, type StaffRole } from '@/lib/client/auth-api';
 
 const roles: StaffRole[] = ['doctor', 'nurse', 'desk', 'admin'];
@@ -157,13 +158,14 @@ function Erase() {
 }
 
 export default function AdminConsole() {
-  const [tab, setTab] = useState<'users' | 'audit' | 'erase'>('users');
+  const [tab, setTab] = useState<'users' | 'content' | 'audit' | 'erase'>('users');
   return <>
     <div className="tabs" role="tablist" aria-label="Administration">
       <button type="button" role="tab" aria-selected={tab === 'users'} className={tab === 'users' ? 'tab on' : 'tab'} onClick={() => setTab('users')}>Staff accounts</button>
+      <button type="button" role="tab" aria-selected={tab === 'content'} className={tab === 'content' ? 'tab on' : 'tab'} onClick={() => setTab('content')}>Hospital content</button>
       <button type="button" role="tab" aria-selected={tab === 'audit'} className={tab === 'audit' ? 'tab on' : 'tab'} onClick={() => setTab('audit')}>Access audit</button>
       <button type="button" role="tab" aria-selected={tab === 'erase'} className={tab === 'erase' ? 'tab on' : 'tab'} onClick={() => setTab('erase')}>Erase a visit</button>
     </div>
-    {tab === 'users' ? <Users /> : tab === 'audit' ? <Audit /> : <Erase />}
+    {tab === 'users' ? <Users /> : tab === 'content' ? <ContentAdmin /> : tab === 'audit' ? <Audit /> : <Erase />}
   </>;
 }
