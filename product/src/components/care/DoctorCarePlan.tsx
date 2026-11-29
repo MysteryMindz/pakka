@@ -183,7 +183,7 @@ export default function DoctorCarePlan({ visitId }: { visitId: string }) {
       <button type="button" onClick={() => void structure()} disabled={!notes.trim() || busy}>Structure notes</button>
     </div>
 
-    {(drafts.length > 0 || unparsed.length > 0) && <div className="fact-box" aria-label="Proposed items">
+    {(drafts.length > 0 || unparsed.length > 0) && <section className="fact-box" aria-label="Proposed items">
       <h3>Proposed items <span className="status proposed">Not saved</span></h3>
       <ul className="care-items">{drafts.map(draft => <li key={draft.factId} className={`care-item ${draft.kind}`}>
         <div className="care-item-head"><span className="kind-tag">{kindLabels[draft.kind]}</span> <strong>{draft.summary}</strong>{draft.mode === 'correct' && <span className="status proposed">Correction</span>}</div>
@@ -232,9 +232,9 @@ export default function DoctorCarePlan({ visitId }: { visitId: string }) {
 
       <button type="button" disabled={!canConfirm} onClick={() => void confirmAll()}>Confirm {drafts.length} item{drafts.length === 1 ? '' : 's'}</button>
       {!canConfirm && drafts.length > 0 && <p className="hint">{unparsed.length ? 'Rewrite or drop every sentence that was not understood.' : !allChecked ? `Tick ${guard.filter(entry => !checked.has(entry.id)).length} more dose-guard detail(s).` : ''}</p>}
-    </div>}
+    </section>}
 
-    <div className="fact-box" aria-label="Saved care plan" aria-live="polite">
+    <section className="fact-box" aria-label="Saved care plan" aria-live="polite">
       <h3>Saved plan</h3>
       {!view?.items.length ? <p className="hint">No care items are saved yet.</p> : <ul className="care-items">{view.items.map(item => <li key={item.factId} className={`care-item ${item.kind}`}>
         <div className="care-item-head"><span className="kind-tag">{kindLabels[item.kind]}</span> <strong>{item.summary}</strong> <span className={`status ${item.status}`}>{statusText[item.status]}</span></div>
@@ -261,9 +261,9 @@ export default function DoctorCarePlan({ visitId }: { visitId: string }) {
         <ul>{view.blockers.map(blocker => <li key={blocker}>{blocker}</li>)}</ul>
       </div>}
       {drafts.length > 0 && <p className="hint">Confirm or remove the proposed items above before publishing.</p>}
-    </div>
+    </section>
 
-    <div className="fact-box" aria-label="Patient teach-back" aria-live="polite">
+    <section className="fact-box" aria-label="Patient teach-back" aria-live="polite">
       <h3>Patient teach-back</h3>
       {!teach || teach.status === 'none' ? <p className="hint">No teach-back yet.</p>
         : teach.status === 'stale' ? <p className="hint">The earlier teach-back is out of date after a plan change.</p>
@@ -276,7 +276,7 @@ export default function DoctorCarePlan({ visitId }: { visitId: string }) {
             {item.repeated.length > 0 && <> · Repeated: {item.repeated.join(', ')}</>}
           </li>)}</ul>
         </>}
-    </div>
+    </section>
     {message && <p role="status" className="notice">{message}</p>}
   </section>;
 }
