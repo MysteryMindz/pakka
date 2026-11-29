@@ -8,6 +8,8 @@ import { answerRegistration, departmentFor, emptyRegistration, hasDangerPhrase, 
 import type { RegistrationSessionState } from '../domain/registration-turn';
 import { defaultDatabasePath } from './auth-store';
 import { openText, sealText } from './data-crypto';
+import { dataMode } from './config';
+import { newOpdVisitId } from './visit-ids';
 
 export interface RegisterInput {
   answers: Partial<Record<RegistrationField, string>>;
@@ -56,6 +58,11 @@ export interface SafetyAlert {
   createdAt: string;
   reviewedBy: string | null;
   reviewedAt: string | null;
+}
+
+/** With synthetic data the user must say so; in real mode there is nothing to acknowledge. */
+function requireSyntheticAcknowledgment(acknowledged: boolean): void {
+  if (dataMode() === 'synthetic' && !acknowledged) throw new Error('Synthetic demo acknowledgment required; do not enter real patient data');
 }
 
 export function indiaDay(now = new Date()): string {
@@ -178,7 +185,7 @@ export class RegistrationService {
   close(): void { this.db.close(); }
 
   register(input: RegisterInput): RegistrationReceipt {
-    if (!input.syntheticAcknowledged) throw new Error('Synthetic demo acknowledgment required; do not enter real patient data');
+    requireSyntheticAcknowledgment(input.syntheticAcknowledged);
     if (!/^[A-Za-z0-9-]{8,100}$/.test(input.actionId)) throw new Error('Valid action ID required');
     const fingerprint = createHash('sha256').update(JSON.stringify(input.answers)).digest('hex');
     return this.issueOnce(input.actionId, fingerprint, () => {
@@ -197,7 +204,7 @@ export class RegistrationService {
 
   /** Issues the token for a completed voice-turn session (docs/api-contract.md §7). */
   registerSession(input: RegisterSessionInput): RegistrationReceipt {
-    if (!input.syntheticAcknowledged) throw new Error('Synthetic demo acknowledgment required; do not enter real patient data');
+    requireSyntheticAcknowledgment(input.syntheticAcknowledged);
     if (!/^[A-Za-z0-9-]{8,100}$/.test(input.actionId)) throw new Error('Valid action ID required');
     const session = this.getSession(input.sessionId);
     if (!session) throw new SessionNotFound();
@@ -233,7 +240,7 @@ export class RegistrationService {
       const row = this.db.prepare('SELECT COALESCE(MAX(sequence), 0) + 1 AS next_number FROM registrations WHERE day = ? AND department_code = ?')
         .get(day, department.code) as { next_number: number };
       const sequence = row.next_number;
-      const encounterId = `SYN-OPD-${randomUUID()}`;
+      const encounterId = newOpdVisitId(dataMode());
       const facts: Fact[] = registrationFields.map(field => ({
         id: randomUUID(), kind: `registration_${field}`, value: draft.fields[field]!.value,
         source: { kind: 'patient_turn', id: `${actionId}:${field}`, exactText: draft.fields[field]!.exactText },

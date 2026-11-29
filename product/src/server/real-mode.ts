@@ -8,7 +8,7 @@ import { retentionDays } from './erasure';
 
 /** Work in the code itself that real data still needs. Remove an entry only when it is done. */
 const CODE_BLOCKERS = [
-  'Visit ids still start with SYN- and several checks only accept synthetic ids; real ids and those checks must change first.',
+  "The hospital information, departments, rooms and directions are fictional demo content; load the hospital's own (admin content editing, B13) first.",
 ];
 
 let cache: { at: number; key: string; problems: string[] } | null = null;
