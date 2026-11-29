@@ -19,6 +19,9 @@ export const questions: Record<RegistrationField, string> = {
 
 const emergencyPhrases = [/\bchest pain\b/i, /\bcan['’]?t breathe\b/i, /\bsevere bleeding\b/i, /\bunconscious\b/i];
 export const EMERGENCY_MESSAGE = 'Please seek emergency staff now. This phrase check cannot diagnose or decide urgency. Do not wait for an OPD token.';
+export function hasDangerPhrase(exactText: string): boolean {
+  return emergencyPhrases.some(phrase => phrase.test(exactText));
+}
 const unitWords: Record<string, number> = { zero: 0, oh: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9 };
 const teenWords: Record<string, number> = { ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19 };
 const tensWords: Record<string, number> = { twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90 };
@@ -93,7 +96,7 @@ function parseField(field: RegistrationField, exactText: string): { value?: stri
 }
 
 export function answerRegistration(draft: RegistrationDraft, field: RegistrationField, exactText: string): RegistrationDraft {
-  if (emergencyPhrases.some(phrase => phrase.test(exactText))) {
+  if (hasDangerPhrase(exactText)) {
     return { ...draft, error: null, warning: EMERGENCY_MESSAGE };
   }
   const parsed = parseField(field, exactText);

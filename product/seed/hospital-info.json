@@ -1,0 +1,14 @@
+{
+  "version": "demo-ggh-2026-11-29",
+  "label": "Synthetic Demo General Hospital information, not a real facility",
+  "entries": [
+    { "id": "pharmacy", "triggers": ["pharmacy", "medicine counter", "collect medicines"], "answer": "In this synthetic hospital, the pharmacy is Demo Counter 3 on the ground floor, past the registration desk." },
+    { "id": "registration", "triggers": ["registration counter", "op ticket", "register", "opd token"], "answer": "In this synthetic hospital, registration help is at Demo Counter 1 near the main entrance." },
+    { "id": "lab", "triggers": ["laboratory", "blood test", "lab room", "lab"], "answer": "In this synthetic hospital, the lab is Demo Room 104 on the first floor. Ask a staff member to confirm your order and route." },
+    { "id": "emergency", "triggers": ["emergency entrance", "emergency department", "casualty entrance"], "answer": "In this synthetic hospital, seek the emergency staff at the ground-floor entrance marked Emergency. If someone may be in danger, ask a person for help immediately." },
+    { "id": "water", "triggers": ["drinking water", "water point"], "answer": "In this synthetic hospital, drinking water is beside Demo Counter 1 near the main entrance." },
+    { "id": "toilet", "triggers": ["toilet", "washroom", "restroom"], "answer": "In this synthetic hospital, the ground-floor toilet is beyond Demo Counter 2. Ask staff if you need an accessible route." },
+    { "id": "ayushman-desk", "triggers": ["ayushman desk", "scheme desk", "insurance desk"], "answer": "In this synthetic hospital, the scheme help desk is Demo Counter 5. Staff must verify any actual eligibility or claim." },
+    { "id": "wheelchair", "triggers": ["wheelchair", "mobility help"], "answer": "In this synthetic hospital, ask at Demo Counter 1 for wheelchair assistance." }
+  ]
+}

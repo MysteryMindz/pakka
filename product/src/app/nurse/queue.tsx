@@ -36,7 +36,7 @@ export default function NurseQueue() {
     finally { await refresh().catch(() => {}); setBusy(false); }
   }
 
-  return <section className="panel">
+  return <section className="panel" aria-label="Registration queue">
     <label htmlFor="queue-department">Department</label>
     <select id="queue-department" value={department} onChange={event => setDepartment(event.target.value)}>
       {departments.map(code => <option key={code} value={code}>{code}</option>)}

@@ -15,7 +15,7 @@ test('a confirmed registration reaches nurse and public board, then patient sees
   await nurse.goto('/nurse');
   await expect(nurse.getByText('GM-001 · Demo Room 14')).toBeVisible();
   await nurse.getByRole('button', { name: 'Call next token' }).click();
-  await expect(nurse.getByRole('status')).toContainText('Called GM-001');
+  await expect(nurse.getByRole('region', { name: 'Registration queue' }).getByRole('status')).toContainText('Called GM-001');
   await expect(page.getByRole('region', { name: 'Live token status' })).toContainText('Your token has been called');
 
   const board = await page.context().newPage();

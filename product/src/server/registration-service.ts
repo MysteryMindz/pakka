@@ -3,7 +3,7 @@ import { mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import type { Encounter, Fact } from '../domain/model';
-import { answerRegistration, departmentFor, emptyRegistration, nextQuestion, registrationFields, type RegistrationField } from '../domain/registration';
+import { answerRegistration, departmentFor, emptyRegistration, hasDangerPhrase, nextQuestion, registrationFields, type RegistrationField } from '../domain/registration';
 
 export interface RegisterInput {
   answers: Partial<Record<RegistrationField, string>>;
@@ -22,6 +22,15 @@ export interface RegistrationRecord extends RegistrationReceipt { encounter: Enc
 export interface QueueItem { encounterId: string; token: string; room: string; status: 'waiting' | 'called'; }
 export interface QueueSnapshot { departmentCode: string; revision: number; waiting: QueueItem[]; called: QueueItem[]; }
 export interface TokenStatus extends RegistrationReceipt { status: 'waiting' | 'called' | 'expired'; peopleAhead: number; queueRevision: number; }
+export interface SafetyAlert {
+  id: string;
+  exactText: string;
+  status: 'pending' | 'acknowledged';
+  revision: number;
+  createdAt: string;
+  reviewedBy: string | null;
+  reviewedAt: string | null;
+}
 
 function indiaDay(now = new Date()): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
@@ -66,6 +75,18 @@ export class RegistrationService {
         department_code TEXT NOT NULL,
         encounter_id TEXT NOT NULL REFERENCES registrations(encounter_id),
         revision INTEGER NOT NULL
+      );
+      CREATE TABLE IF NOT EXISTS safety_alerts (
+        id TEXT PRIMARY KEY,
+        action_id TEXT UNIQUE NOT NULL,
+        fingerprint TEXT NOT NULL,
+        exact_text TEXT NOT NULL,
+        status TEXT NOT NULL CHECK (status IN ('pending', 'acknowledged')),
+        revision INTEGER NOT NULL,
+        created_at TEXT NOT NULL,
+        reviewed_by TEXT,
+        reviewed_at TEXT,
+        acknowledgment_action_id TEXT UNIQUE
       );
     `);
   }
@@ -148,7 +169,7 @@ export class RegistrationService {
     try {
       const ids = this.db.prepare('SELECT encounter_id FROM registrations').all() as { encounter_id: string }[];
       if (ids.some(row => !row.encounter_id.startsWith('SYN-OPD-'))) throw new Error('Only synthetic OPD registrations may be reset');
-      this.db.exec('DELETE FROM queue_actions; DELETE FROM queue_state; DELETE FROM queue_versions; DELETE FROM registrations;');
+      this.db.exec('DELETE FROM safety_alerts; DELETE FROM queue_actions; DELETE FROM queue_state; DELETE FROM queue_versions; DELETE FROM registrations;');
       const remove = this.db.prepare('DELETE FROM encounters WHERE id = ?');
       for (const row of ids) remove.run(row.encounter_id);
       this.db.exec('COMMIT');
@@ -219,5 +240,62 @@ export class RegistrationService {
       this.db.exec('ROLLBACK');
       throw error;
     }
+  }
+
+  private alertFromRow(row: Record<string, unknown>): SafetyAlert {
+    return { id: String(row.id), exactText: String(row.exact_text),
+      status: row.status as SafetyAlert['status'], revision: Number(row.revision),
+      createdAt: String(row.created_at), reviewedBy: row.reviewed_by as string | null,
+      reviewedAt: row.reviewed_at as string | null };
+  }
+
+  listSafetyAlerts(): SafetyAlert[] {
+    const rows = this.db.prepare('SELECT * FROM safety_alerts ORDER BY created_at DESC, rowid DESC').all() as Record<string, unknown>[];
+    return rows.map(row => this.alertFromRow(row));
+  }
+
+  createSafetyAlert(input: { exactText: string; actionId: string }): SafetyAlert {
+    if (!/^[A-Za-z0-9-]{8,100}$/.test(input.actionId)) throw new Error('Valid action ID required');
+    if (input.exactText.length > 300 || !hasDangerPhrase(input.exactText)) throw new Error('An exact danger phrase is required');
+    const fingerprint = createHash('sha256').update(input.exactText).digest('hex');
+    this.db.exec('BEGIN IMMEDIATE');
+    try {
+      const prior = this.db.prepare('SELECT * FROM safety_alerts WHERE action_id = ?').get(input.actionId) as Record<string, unknown> | undefined;
+      if (prior) {
+        if (prior.fingerprint !== fingerprint) throw new Error('Action ID reused with different words');
+        this.db.exec('COMMIT');
+        return this.alertFromRow(prior);
+      }
+      const id = randomUUID();
+      this.db.prepare(`INSERT INTO safety_alerts
+        (id, action_id, fingerprint, exact_text, status, revision, created_at)
+        VALUES (?, ?, ?, ?, 'pending', 0, ?)`).run(id, input.actionId, fingerprint, input.exactText, new Date().toISOString());
+      const row = this.db.prepare('SELECT * FROM safety_alerts WHERE id = ?').get(id) as Record<string, unknown>;
+      this.db.exec('COMMIT');
+      return this.alertFromRow(row);
+    } catch (error) { this.db.exec('ROLLBACK'); throw error; }
+  }
+
+  acknowledgeSafetyAlert(input: { id: string; expectedRevision: number; actionId: string; reviewer: string }): SafetyAlert {
+    if (!/^[A-Za-z0-9-]{8,100}$/.test(input.actionId)) throw new Error('Valid action ID required');
+    if (!input.reviewer.trim() || input.reviewer.length > 80) throw new Error('Demo nurse name required');
+    if (!Number.isSafeInteger(input.expectedRevision) || input.expectedRevision < 0) throw new Error('Valid alert revision required');
+    this.db.exec('BEGIN IMMEDIATE');
+    try {
+      const row = this.db.prepare('SELECT * FROM safety_alerts WHERE id = ?').get(input.id) as Record<string, unknown> | undefined;
+      if (!row) throw new Error('Alert not found');
+      if (row.acknowledgment_action_id === input.actionId) {
+        if (row.reviewed_by !== input.reviewer.trim()) throw new Error('Action ID reused with different reviewer');
+        this.db.exec('COMMIT');
+        return this.alertFromRow(row);
+      }
+      if (row.revision !== input.expectedRevision || row.status !== 'pending') throw new Error('Alert changed; refresh and review');
+      this.db.prepare(`UPDATE safety_alerts SET status = 'acknowledged', revision = revision + 1,
+        reviewed_by = ?, reviewed_at = ?, acknowledgment_action_id = ? WHERE id = ?`)
+        .run(input.reviewer.trim(), new Date().toISOString(), input.actionId, input.id);
+      const updated = this.db.prepare('SELECT * FROM safety_alerts WHERE id = ?').get(input.id) as Record<string, unknown>;
+      this.db.exec('COMMIT');
+      return this.alertFromRow(updated);
+    } catch (error) { this.db.exec('ROLLBACK'); throw error; }
   }
 }

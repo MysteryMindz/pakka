@@ -23,9 +23,10 @@ The single Playwright test `tests/browser/core-journey.spec.ts` exercises this c
 1. Open `/h/demo-ggh/register`. Use the microphone if the browser supports recognition, or type the synthetic answers `Ramesh Nayak`, `45`, `male`, `98410 23456`, `Ganjam Odisha`, `Fever`, `3 days`. Spoken English digits such as “nine eight four one zero two three four five six” are also accepted for the mobile field.
 2. Review the exact words under each field. Use **Change** to correct one field, then hear the read-back and confirm. The phone number is read digit by digit. The result is a synthetic OPD token, not a real hospital registration or claim.
 3. Open `/nurse` in another tab and call the next `GM` token. The patient's token page updates; `/board` shows only the token and waiting count.
-4. For the limited warning demo, start another registration and enter `I have chest pain` as the problem. The page blocks token issuance and directs the person to emergency staff. No automatic dispatch or diagnostic conclusion occurs.
+4. For the limited warning demo, start another registration and enter `I have chest pain` as the problem. The page blocks token issuance and directs the person to emergency staff. It also sends a synthetic alert to `/nurse`; acknowledge it there with a fictional nurse name. No automatic dispatch or diagnostic conclusion occurs. If delivery fails, the patient page says so and still directs them to emergency staff.
+5. Open `/h/demo-ggh/ask` and ask `Where is the pharmacy?`. The answer comes from the versioned fictional hospital information file. Ask an unknown or clinical question and confirm the page refers it to staff instead of inventing an answer.
 
-`POST /api/demo/reset-registrations` clears only synthetic OPD registrations and their demo queue. The browser tests use it to get a repeatable token sequence.
+`POST /api/demo/reset-registrations` clears only synthetic OPD registrations, their demo queue, and demo safety alerts. The browser tests use it to get a repeatable token sequence.
 
 ## Reset and verify
 
@@ -37,6 +38,6 @@ From `product/`, run `npm test`, `npm run typecheck`, `npm run build`, and `npm 
 
 The checklist is illustrative and does not represent an official state-specific PM-JAY rule. No authenticated roles, AI model, government portal, phone, or hospital integration is active. The app must be used with fictional records only. The PDF currently supports Roman-script text; unsupported scripts return an explicit error.
 
-The arrival flow currently uses English only. Browser speech APIs are optional and were simulated in tests; multilingual phrase review, real audio testing, authenticated staff, nurse warning inbox, and a real queue feed remain later work.
+The arrival flow currently uses English only. Browser speech APIs are optional and were simulated in tests; multilingual phrase review, real audio testing, authenticated staff, a real nurse alert delivery channel, and a real queue feed remain later work. The hospital information file is fictional and needs hospital staff review before any real deployment.
 
 The previous single-page claims demo remains runnable with `docker compose --profile legacy up --build legacy` on port 3002, or with `npm start` at the repository root.

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { answerRegistration, emptyRegistration, nextQuestion, questions, registrationFields, registrationReadback, registrationSpokenReadback, type RegistrationDraft, type RegistrationField } from '@/domain/registration';
 import type { RegistrationReceipt } from '@/server/registration-service';
 
@@ -26,6 +26,7 @@ export default function RegistrationWorkbench() {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const [actionId] = useState(() => crypto.randomUUID());
+  const alertAction = useRef<{ words: string; id: string } | null>(null);
   const readback = registrationReadback(draft);
   const showingReadback = Boolean(readback && !editing);
 
@@ -70,12 +71,29 @@ export default function RegistrationWorkbench() {
   function saveAnswer() {
     const updated = answerRegistration(draft, active, words);
     setDraft(updated);
-    if (updated.warning) { setMessage('Emergency warning shown. Ask a person for help now.'); speak(updated.warning); return; }
+    if (updated.warning) {
+      speak(updated.warning);
+      void sendSafetyAlert(words);
+      return;
+    }
     if (updated.error) { setMessage(updated.error); speak(updated.error); return; }
     setWords('');
     const next = nextQuestion(updated);
     if (next) { setActive(next); setEditing(true); setMessage(`Saved from your words. Next: ${questions[next]}`); speak(questions[next]); }
     else { setEditing(false); setMessage('All fields are filled. Review the full read-back before confirming.'); }
+  }
+
+  async function sendSafetyAlert(exactText: string) {
+    setMessage('Sending a synthetic nurse alert. Seek emergency staff directly now.');
+    if (alertAction.current?.words !== exactText) alertAction.current = { words: exactText, id: crypto.randomUUID() };
+    try {
+      const response = await fetch('/api/safety-alerts', { method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ exactText, actionId: alertAction.current.id, syntheticAcknowledged: true }) });
+      if (!response.ok) throw new Error('Alert delivery failed');
+      setMessage('Demo nurse alert sent. Seek emergency staff directly; this is not an emergency dispatch.');
+    } catch {
+      setMessage('Demo nurse alert not delivered. Seek emergency staff directly; do not wait for the app.');
+    }
   }
 
   async function confirm() {

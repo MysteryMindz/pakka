@@ -21,6 +21,7 @@ export default function HomePage() {
         <p>Speak through a synthetic OPD registration, review each captured answer, and receive an illustrative department token.</p>
         <Link href="/h/demo-ggh/register">Start voice registration →</Link>
         <p><Link href="/nurse">Open nurse queue</Link> · <Link href="/board">Open public token board</Link></p>
+        <p><Link href="/h/demo-ggh/ask">Ask the demo hospital by voice</Link></p>
       </section>
     </main>
   );

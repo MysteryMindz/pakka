@@ -18,6 +18,7 @@ export default async function TokenPage({ params }: { params: Promise<{ id: stri
       <p>This department is an illustrative suggestion. Ask registration staff to confirm the right department and room. This token is not from a real hospital queue.</p>
       <p>Visit type: OPD. This token does not establish PM-JAY eligibility or create a claim.</p>
       <Link href="/h/demo-ggh/register">Register another synthetic visit</Link>
+      <p><Link href="/h/demo-ggh/ask">Ask the demo hospital for directions or facilities</Link></p>
     </section>
   </main>;
 }

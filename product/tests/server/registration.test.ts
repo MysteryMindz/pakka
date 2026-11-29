@@ -73,4 +73,22 @@ describe('synthetic registration transaction', () => {
     expect(shared && canOpenClaim(shared.encounter)).toBe(false);
     visits.close(); registration.close(); unlinkSync(path);
   });
+
+  it('delivers one synthetic safety alert and requires explicit nurse acknowledgment', () => {
+    const service = new RegistrationService(':memory:');
+    const created = service.createSafetyAlert({ exactText: 'I have chest pain', actionId: 'alert-first' });
+    expect(created.status).toBe('pending');
+    expect(created.exactText).toBe('I have chest pain');
+    expect(service.createSafetyAlert({ exactText: 'I have chest pain', actionId: 'alert-first' })).toEqual(created);
+    expect(service.listSafetyAlerts().filter(item => item.status === 'pending')).toHaveLength(1);
+    expect(() => service.createSafetyAlert({ exactText: 'I have fever', actionId: 'alert-other' })).toThrow(/danger phrase/i);
+    const acknowledged = service.acknowledgeSafetyAlert({ id: created.id, expectedRevision: 0, actionId: 'ack-first', reviewer: 'Demo Nurse' });
+    expect(acknowledged.status).toBe('acknowledged');
+    expect(acknowledged.reviewedBy).toBe('Demo Nurse');
+    expect(service.acknowledgeSafetyAlert({ id: created.id, expectedRevision: 0, actionId: 'ack-first', reviewer: 'Demo Nurse' })).toEqual(acknowledged);
+    expect(() => service.acknowledgeSafetyAlert({ id: created.id, expectedRevision: 0, actionId: 'ack-again', reviewer: 'Other Nurse' })).toThrow(/alert changed|already acknowledged/i);
+    service.resetSyntheticRegistrations();
+    expect(service.listSafetyAlerts()).toHaveLength(0);
+    service.close();
+  });
 });

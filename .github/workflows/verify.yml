@@ -1,0 +1,57 @@
+name: Verify Pakka
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  app:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.15.0'
+          cache: npm
+          cache-dependency-path: product/package-lock.json
+      - name: Check preserved demo
+        run: npm test
+      - name: Install product dependencies
+        working-directory: product
+        run: npm ci
+      - name: Unit and service tests
+        working-directory: product
+        run: npm test
+      - name: Type check
+        working-directory: product
+        run: npm run typecheck
+      - name: Production build
+        working-directory: product
+        run: npm run build
+      - name: Install Chrome for browser journeys
+        working-directory: product
+        run: npx playwright install --with-deps chrome
+      - name: Browser journeys
+        working-directory: product
+        run: npm run test:e2e
+
+  container:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build one-command container
+        run: docker compose build pakka
+      - name: Start keyless main screen
+        run: docker compose up -d pakka
+      - name: Check main screen and synthetic case
+        run: |
+          for attempt in $(seq 1 20); do
+            if curl --fail --silent http://localhost:3000/ > /tmp/pakka-home.html; then break; fi
+            sleep 2
+          done
+          grep -q 'Synthetic demonstration' /tmp/pakka-home.html
+          curl --fail --silent http://localhost:3000/api/visits/SYN-IPD-001 > /tmp/pakka-case.json
+          grep -q 'SYN-IPD-001' /tmp/pakka-case.json
+      - name: Stop disposable CI case
+        if: always()
+        run: docker compose down -v

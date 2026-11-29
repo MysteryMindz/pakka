@@ -43,3 +43,6 @@ select { display: block; margin: 10px 0 18px; padding: 12px; border: 1px solid #
 .board-card { padding: 18px; border: 1px solid #c4d2c9; border-radius: 12px; background: #f4f8f5; }
 .board-card h2 { margin-top: 0; }
 .board-card strong { font-size: 1.5rem; }
+.alert-list { list-style: none; padding: 0; }
+.alert-list li { margin: 12px 0; padding: 18px; border: 2px solid #a43a32; border-radius: 10px; background: #fff3f1; }
+.alert-list small { display: block; color: #725650; }
