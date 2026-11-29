@@ -1,7 +1,10 @@
 import { registrationService } from '@/server/registration-demo';
+import { SessionNotFound } from '@/server/registration-service';
 import { registrationFields, type RegistrationField } from '@/domain/registration';
 
 export const runtime = 'nodejs';
+
+const headers = { 'Cache-Control': 'no-store' };
 
 export async function POST(request: Request): Promise<Response> {
   try {
@@ -10,6 +13,16 @@ export async function POST(request: Request): Promise<Response> {
     const input: unknown = JSON.parse(text);
     if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Error('Invalid registration');
     const body = input as Record<string, unknown>;
+    const actionId = typeof body.actionId === 'string' ? body.actionId : '';
+    const syntheticAcknowledged = body.syntheticAcknowledged === true;
+
+    // Voice-turn flow (docs/api-contract.md §7): the server already holds the reviewed answers.
+    if (typeof body.sessionId === 'string') {
+      const receipt = registrationService().registerSession({ sessionId: body.sessionId, actionId, syntheticAcknowledged });
+      return Response.json(receipt, { status: 201, headers });
+    }
+
+    // Original body, kept for existing screens and tests.
     if (!body.answers || typeof body.answers !== 'object' || Array.isArray(body.answers)) throw new Error('Answers required');
     const raw = body.answers as Record<string, unknown>;
     const answers: Partial<Record<RegistrationField, string>> = {};
@@ -17,11 +30,10 @@ export async function POST(request: Request): Promise<Response> {
       if (typeof raw[field] !== 'string' || (raw[field] as string).length > 300) throw new Error(`Invalid ${field} answer`);
       answers[field] = raw[field] as string;
     }
-    const receipt = registrationService().register({ answers,
-      actionId: typeof body.actionId === 'string' ? body.actionId : '',
-      syntheticAcknowledged: body.syntheticAcknowledged === true });
-    return Response.json(receipt, { status: 201, headers: { 'Cache-Control': 'no-store' } });
+    const receipt = registrationService().register({ answers, actionId, syntheticAcknowledged });
+    return Response.json(receipt, { status: 201, headers });
   } catch (error) {
-    return Response.json({ error: error instanceof Error ? error.message : 'Invalid registration' }, { status: 422 });
+    if (error instanceof SessionNotFound) return Response.json({ error: error.message }, { status: 404, headers });
+    return Response.json({ error: error instanceof Error ? error.message : 'Invalid registration' }, { status: 422, headers });
   }
 }

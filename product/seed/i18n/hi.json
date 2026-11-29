@@ -1,0 +1,88 @@
+{
+  "code": "hi",
+  "status": "draft",
+  "reviewedBy": null,
+  "ui": {
+    "welcome": "नमस्ते। अपनी भाषा में बोलिए, या नीचे भाषा चुनिए।",
+    "chooseLanguage": "भाषा चुनें",
+    "speak": "बोलें",
+    "stop": "रुकें",
+    "listening": "सुन रहे हैं…",
+    "typeHere": "यहाँ लिखें",
+    "send": "भेजें",
+    "reviewWords": "भेजने से पहले शब्द जाँच लें।",
+    "fromYourWords": "आपके शब्दों से",
+    "readbackTitle": "क्या यह सही है?",
+    "yesCorrect": "हाँ, सही है",
+    "changeSomething": "कुछ बदलें",
+    "whichToChange": "क्या बदलना है?",
+    "switchedTo": "ठीक है, अब मैं {language} में बात करूँगा।",
+    "notHeard": "माफ़ कीजिए, फिर से बोलिए।",
+    "micUnavailable": "माइक उपलब्ध नहीं है। कृपया लिखें।",
+    "voiceUnavailable": "इस भाषा की आवाज़ उपलब्ध नहीं है। लिखा हुआ पढ़ें।",
+    "emergencyTitle": "आपातकालीन सहायता",
+    "draftBadge": "अनुवाद की समीक्षा बाकी है",
+    "demoBanner": "डेमो: केवल काल्पनिक जानकारी डालें।",
+    "tokenTitle": "आपका टोकन",
+    "fieldLabels.name": "नाम",
+    "fieldLabels.age": "उम्र",
+    "fieldLabels.sex": "लिंग",
+    "fieldLabels.mobile": "मोबाइल",
+    "fieldLabels.location": "इलाका और राज्य",
+    "fieldLabels.problem": "समस्या",
+    "fieldLabels.duration": "कब से"
+  },
+  "questions": {
+    "name": "आपका पूरा नाम क्या है?",
+    "age": "आपकी उम्र कितनी है?",
+    "sex": "लिंग क्या दर्ज करें: पुरुष, महिला या अन्य?",
+    "mobile": "आपका दस अंकों का मोबाइल नंबर क्या है?",
+    "location": "आप किस इलाके और किस राज्य से हैं?",
+    "problem": "आज आप अस्पताल किस परेशानी के लिए आए हैं?",
+    "duration": "यह कब से हो रहा है? संख्या और दिन, हफ़्ते या महीने बताइए।"
+  },
+  "errors": {
+    "name": "कृपया अपना पूरा नाम बोलिए या लिखिए।",
+    "age": "कृपया 0 से 120 के बीच उम्र बताइए।",
+    "sex": "कृपया पुरुष, महिला या अन्य चुनिए।",
+    "mobile": "कृपया ठीक दस अंक बोलिए, कोई और शब्द नहीं।",
+    "location": "कृपया छोटा और साफ़ जवाब दीजिए।",
+    "problem": "कृपया छोटा और साफ़ जवाब दीजिए।",
+    "duration": "कृपया संख्या और अवधि बताइए, जैसे 3 दिन।",
+    "generic": "कृपया फिर से कोशिश कीजिए।"
+  },
+  "emergencyMessage": "कृपया अभी आपातकालीन स्टाफ़ से मिलिए। यह जाँच बीमारी तय नहीं कर सकती। OPD टोकन का इंतज़ार न करें।",
+  "readbackTemplate": "{name}, उम्र {age}, {sex}, मोबाइल {mobile}, {location} से; {problem}, {duration} से। क्या यह सही है?",
+  "words": {
+    "yes": ["हाँ", "हां", "जी", "जी हाँ", "सही", "haan", "han", "ha", "ji", "sahi", "yes", "ok"],
+    "no": ["नहीं", "ना", "गलत", "ग़लत", "nahi", "nahin", "na", "galat", "no"],
+    "sex": {
+      "male": ["पुरुष", "आदमी", "मर्द", "लड़का", "purush", "aadmi", "mard", "male"],
+      "female": ["महिला", "औरत", "स्त्री", "लड़की", "mahila", "aurat", "female"],
+      "other": ["अन्य", "anya", "other"]
+    },
+    "sexLabels": { "male": "पुरुष", "female": "महिला", "other": "अन्य" },
+    "numbers": {
+      "शून्य": 0, "एक": 1, "दो": 2, "तीन": 3, "चार": 4, "पांच": 5, "पाँच": 5, "छह": 6, "छः": 6, "सात": 7, "आठ": 8, "नौ": 9,
+      "दस": 10, "ग्यारह": 11, "बारह": 12, "तेरह": 13, "चौदह": 14, "पंद्रह": 15, "सोलह": 16, "सत्रह": 17, "अठारह": 18,
+      "उन्नीस": 19, "बीस": 20, "तीस": 30, "चालीस": 40, "पचास": 50, "साठ": 60, "सत्तर": 70, "अस्सी": 80, "नब्बे": 90, "सौ": 100,
+      "ek": 1, "do": 2, "teen": 3, "char": 4, "chaar": 4, "paanch": 5, "panch": 5, "chhe": 6, "saat": 7, "aath": 8, "nau": 9, "das": 10
+    },
+    "durationUnits": {
+      "day": ["दिन", "din", "dino"],
+      "week": ["हफ्ते", "हफ़्ते", "हफ्ता", "हफ़्ता", "सप्ताह", "hafte", "hafta"],
+      "month": ["महीने", "महीना", "mahine", "mahina"],
+      "year": ["साल", "वर्ष", "saal", "sal"]
+    },
+    "durationLabels": { "day": "दिन", "week": "हफ़्ते", "month": "महीने", "year": "साल" },
+    "namePrefixes": ["मेरा नाम", "mera naam", "mera nam", "नाम", "naam", "मैं", "main"],
+    "nameSuffixes": ["है", "हूँ", "हूं", "hai", "hoon", "hun"],
+    "hedges": ["शायद", "लगभग", "करीब", "या", "shayad", "lagbhag", "kareeb", "ya"]
+  },
+  "danger": [
+    "सीने में दर्द", "छाती में दर्द", "seene mein dard", "seene me dard", "chhati mein dard", "chhati me dard",
+    "सांस नहीं", "साँस नहीं", "saans nahi", "sans nahi", "बेहोश", "behosh", "बहुत खून", "bahut khoon"
+  ],
+  "switchPhrases": ["hindi", "हिंदी", "हिन्दी", "hindi mein bolo", "hindi me bolo", "hindi mein", "हिंदी में बोलो", "हिंदी में", "हिन्दी में बोलिए"],
+  "latinMarkers": ["hai", "nahi", "nahin", "mera", "meri", "mujhe", "kya", "aur", "mein", "hoon", "bahut", "dard"]
+}
