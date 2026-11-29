@@ -20,8 +20,19 @@ export interface FieldProposal {
   sourceWords: string;
 }
 
+export interface TranslateInput {
+  text: string;
+  from: LanguageCode;
+  to: LanguageCode;
+}
+
 export interface AiProvider {
   readonly name: 'claude';
   /** Never throws: returns null when the provider failed, timed out or refused (caller uses the rules). */
   extractFields(input: ExtractFieldsInput): Promise<FieldProposal[] | null>;
+  /**
+   * A faithful translation proposal for the bridge, or null on failure. Never used for a doctor's clinical
+   * sentence; every result is shown labelled as a machine translation.
+   */
+  translate(input: TranslateInput): Promise<string | null>;
 }

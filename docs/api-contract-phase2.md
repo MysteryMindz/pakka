@@ -267,7 +267,8 @@ A live doctor–patient conversation, each side in their own language.
 | --- | --- |
 | `translation.language` | Patient turns → `en` (the doctor's language in Phase 2). Doctor turns → the language of the latest patient turn, or `en`. Same language → no translation (`method: "none"`, `text` = `null`). |
 | `translation.method` | `ai` (only when an AI key is set) \| `none`. **Without keys every turn is `none`**: both screens show the original words only. There is no template translation in Phase 2. |
-| `translation.status` | Patient turns: `shown` (displayed to the doctor, labelled machine translation). Doctor turns: `proposed` until the doctor approves it (P6a); only `approved` text may be shown or spoken to the patient. |
+| `translation.status` | Patient turns: `shown` (displayed to the doctor; any `text` is labelled machine translation). Doctor turns: `proposed` until the doctor approves it (P6a), then `approved`; `shown` when there is no translation (no key, same language, or translation failed): the patient then sees the doctor's original words, labelled as untranslated; `withheld` for a clinical doctor turn, which never appears on the patient screen. |
+| Who sees what | `GET …/bridge?view=patient` (the patient, signed in, gets this view whatever they ask) returns only the patient's turns and the doctor's non-clinical turns whose status is `approved` or `shown`. `view=doctor` (doctor, nurse, admin) returns every turn. Posting a doctor turn needs the doctor; a patient turn needs the patient, or a doctor or nurse holding the room tablet. Doctor turns are English in Phase 2 (`422` otherwise). |
 | `translation.draft` | `true` whenever `method` is `ai`; the UI shows the draft badge. |
 | `clinical` | `true` when the turn has a drug name, a number, a frequency, a duration or a negation (the P2 dose-guard rules). A **doctor** clinical turn gets `method: "none"`, and the doctor screen says "Add this to the care plan instead". Clinical words are never machine-translated to the patient. |
 
@@ -305,4 +306,5 @@ No `forDays` key: durations come ready-made in `medicine.duration.text` and in `
 | Date | Change |
 | --- | --- |
 | 2026-11-29 | Phase 2 draft by frontend: P1–P8. Open questions: OPD visit ids; withdrawing a proposed item. |
+| 2026-11-29 | (backend) P6 implemented: `withheld` status for clinical doctor turns; `shown` doctor turns are visible to the patient untranslated; patient-view filtering is server-side. P5 and P7 implemented as written; P7 answers carry `factIds`. |
 | 2026-11-29 | Backend review: endpoints serve every existing visit (registered OPD visits and `SYN-IPD-001`), not just the demo case; `withdraw` command added; one fact per test (`test.name`, `test.when`); `care-followup-<n>`; values must equal their words' parse (422 otherwise); `missing` per item and `blockers` in P3; `slots`/`schedule` only when a pattern is dictated; `duration` is `{count, unit, text}`; dose guard adds `meal` and offsets; card labels use the playback language; bridge has no translation without keys; care questions English-only in Phase 2; `forDays` key dropped. |

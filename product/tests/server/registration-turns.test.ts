@@ -20,6 +20,7 @@ class FakeAi implements AiProvider {
   calls: ExtractFieldsInput[] = [];
   constructor(private readonly answer: FieldProposal[] | null) {}
   async extractFields(input: ExtractFieldsInput) { this.calls.push(input); return this.answer; }
+  async translate() { return null; }
 }
 
 async function register(turns: RegistrationTurns, language: TurnInput['language'], answers: string[]) {
