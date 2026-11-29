@@ -1,7 +1,7 @@
 // Multi-item care plan (Round 2 plan B6), parsed only from the doctor's exact words.
 // Every slot the doctor did not say stays null; nothing is inferred. A doctor must confirm each
 // item before any of it reaches a patient, and items are stored as separate facts.
-import { canonicalCareText } from './care-language';
+import { canonicalCareText, isLocalAvoid, isLocalWarning } from './care-language';
 import type { Encounter, Fact } from './model';
 
 export const careItemTypes = ['medicine', 'test', 'warning', 'avoid', 'followup'] as const;
@@ -172,6 +172,8 @@ export function parseFollowUp(exactText: string): FollowUpItem | null {
 
 export function parseWarning(exactText: string): WarningItem | null {
   const text = clean(exactText);
+  // Hindi, Tamil and Hinglish: a condition and a "come back now / emergency" phrase (care-language.ts).
+  if (isLocalWarning(text)) return { type: 'warning', text, exactText: text };
   if (!/^(come back|return|go to (the )?emergency|rush to|report)\b.*\b(if|when|immediately|at once)\b/i.test(text)
     && !/^if\b.*\b(come back|return|emergency)\b/i.test(text)) return null;
   return { type: 'warning', text, exactText: text };
@@ -179,6 +181,7 @@ export function parseWarning(exactText: string): WarningItem | null {
 
 export function parseAvoid(exactText: string): AvoidItem | null {
   const text = clean(exactText);
+  if (isLocalAvoid(text)) return { type: 'avoid', text, exactText: text };
   if (!/^(do not|don'?t|avoid|no|never|stop)\b/i.test(text)) return null;
   return { type: 'avoid', text, exactText: text };
 }

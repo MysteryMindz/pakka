@@ -72,7 +72,7 @@ const RULES: Rule[] = [
 ];
 
 /** True when the text has a letter from a script other than Latin, or a Hinglish phrase the rules know. */
-const HINGLISH = /(?<![a-z])(din|roz|rozana)\s+(me|mein|main)?\s*\S+\s+(baar|bar|dafa)|(baar|bar)\s+(roz|rozana)|khane\s+(ke|se)|(\d+)\s+(din|hafte|hafta|mahine)(?![a-z])|goli|(?<![a-z])(aaj|aur|lena|lijiye)(?![a-z])/i;
+const HINGLISH = /(?<![a-z])(din|roz|rozana)\s+(me|mein|main)?\s*\S+\s+(baar|bar|dafa)|(baar|bar)\s+(roz|rozana)|khane\s+(ke|se)|(\d+)\s+(din|hafte|hafta|mahine)(?![a-z])|goli|(?<![a-z])(aaj|aur|lena|lijiye|agar|turant|wapas|parhez)(?![a-z])|(?<![a-z])mat\s+(khana|khaiye|khayen|lena|piyo|peena|karna)(?![a-z])/i;
 export function needsCanonical(text: string): boolean {
   return /[^\p{Script=Latin}\p{N}\p{P}\p{S}\s]/u.test(text) || HINGLISH.test(text);
 }
@@ -88,6 +88,23 @@ export function canonicalCareText(text: string): string {
     });
   }
   return out.replace(/\s+/g, ' ').trim();
+}
+
+// ---- Warnings and avoid items -----------------------------------------------------------------
+
+const CONDITION = /(?<![\p{L}\p{M}])(अगर|यदि|हो\s+तो|होने\s+पर|हो\s+जाए\s+तो|हो\s+जाये\s+तो|लगे\s+तो|agar|ho\s+to|ho\s+jaye\s+to)(?![\p{L}\p{M}])|(ஆனால்|இருந்தால்|என்றால்|வந்தால்|ஆனா)(?![\p{L}\p{M}])/iu;
+const RETURN_NOW = /(?<![\p{L}\p{M}])(तुरंत|फ़ौरन|फौरन|वापस\s+आ\w*|फिर\s+से\s+आ\w*|इमरजेंसी|आपातकाल\w*|अस्पताल\s+आ\w*|turant|wapas\s+aa\w*|emergency)|(உடனே|உடனடியாக|திரும்ப\s+வா\w*|அவசர|மருத்துவமனைக்கு\s+வா\w*)/iu;
+const AVOID_END = /(?<![\p{L}\p{M}])(मत|न|ना)\s+(खाइए|खाइये|खाएं|खाएँ|खाना|लीजिए|लें|लेना|पीजिए|पिएं|पियें|पीना|करें|करना|कीजिए)$|(से\s+बचें|से\s+परहेज़?\s+करें|बंद\s+करें|mat\s+(khana|khaiye|khayen|lena|piyo|peena|karna)|na\s+(khaye|khayen|piyen)|se\s+bachein|parhez\s+karein)$|(சாப்பிட\s+வேண்டாம்|சாப்பிடக்\s*கூடாது|குடிக்க\s+வேண்டாம்|குடிக்கக்\s*கூடாது|செய்ய\s+வேண்டாம்|செய்யக்\s*கூடாது|எடுக்க\s+வேண்டாம்|தவிர்க்கவும்|தவிர்க்க\s+வேண்டும்|தவிருங்கள்)$/iu;
+const stripEnd = (text: string) => text.replace(/[\s.!।]+$/u, '');
+
+/** "अगर बुखार 102 से ज़्यादा हो तो तुरंत वापस आएं": a condition and a return-now phrase, both said. */
+export function isLocalWarning(text: string): boolean {
+  return needsCanonical(text) && CONDITION.test(text) && RETURN_NOW.test(text);
+}
+
+/** "तेल वाला खाना मत खाइए", "இனிப்பு சாப்பிட வேண்டாம்": an instruction ending in "do not …" or "avoid". */
+export function isLocalAvoid(text: string): boolean {
+  return needsCanonical(text) && !CONDITION.test(text) && AVOID_END.test(stripEnd(text));
 }
 
 // ---- Patient questions ------------------------------------------------------------------------
