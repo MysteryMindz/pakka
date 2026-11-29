@@ -25,10 +25,10 @@ export default function ConsentCard({ consent, language, ui, draftLabel, onAccep
     </div>)}
     <button type="button" className="secondary-button" onClick={() => { unlockAudio(); void speak(consent.spokenText, language); }}>🔊 {ui('hearAgain')}</button>
     {declined
-      ? <p className="turn-error" role="alert">{ui('consentDeclined')}</p>
+      ? <p className="turn-error" role="alert">{consent.declinedText ?? ui('consentDeclined')}</p>
       : <div className="button-row">
-        <button type="button" disabled={busy} onClick={() => { unlockAudio(); onAccept(); }}>{ui('consentAgree')}</button>
-        <button type="button" className="ghost-button" disabled={busy} onClick={onDecline}>{ui('consentDecline')}</button>
+        <button type="button" disabled={busy} onClick={() => { unlockAudio(); onAccept(); }}>{consent.acceptLabel ?? ui('consentAgree')}</button>
+        <button type="button" className="ghost-button" disabled={busy} onClick={onDecline}>{consent.declineLabel ?? ui('consentDecline')}</button>
       </div>}
   </section>;
 }

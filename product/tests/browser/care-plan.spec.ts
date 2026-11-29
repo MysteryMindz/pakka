@@ -1,29 +1,12 @@
-import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
-import { authFile } from './auth';
+import { expect, test, type Page } from '@playwright/test';
+import { authFile, signInAsPatient } from './auth';
+import { registerByApi as registerVisit } from './registration-helpers';
 
 // Phase 2 care plan on the real API (docs/api-contract-phase2.md), on a freshly registered OPD visit.
-// Signed in as the test doctor. The patient screen is opened by the same signed-in staff member for now;
-// it moves to a patient sign-in once patient accounts are live.
+// The doctor uses the saved test-doctor session; the patient signs in with the ID and temporary password
+// from their own registration receipt, as a real patient would.
 
 test.use({ storageState: authFile('doctor') });
-
-async function registerVisit(request: APIRequestContext): Promise<string> {
-  const consentResponse = await request.get('/api/consent?lang=en');
-  const consent = consentResponse.ok() ? await consentResponse.json() as { version: string; language: string } : null;
-  let response = await request.post('/api/registration/turn', { data: { language: 'en', exactText: '', actionId: crypto.randomUUID(),
-    ...(consent ? { consent: { version: consent.version, language: consent.language, accepted: true } } : {}) } });
-  expect(response.ok()).toBe(true);
-  let turn = await response.json() as { sessionId: string; readback: unknown };
-  for (const exactText of ['My name is Lakshmi Devi', '52', 'female', '98410 23456', 'Ganjam Odisha', 'fever', '4 days']) {
-    response = await request.post('/api/registration/turn', { data: { sessionId: turn.sessionId, language: 'en', exactText, actionId: crypto.randomUUID() } });
-    expect(response.ok()).toBe(true);
-    turn = await response.json();
-  }
-  expect(turn.readback).toBeTruthy();
-  response = await request.post('/api/registration', { data: { sessionId: turn.sessionId, actionId: crypto.randomUUID(), syntheticAcknowledged: true } });
-  expect(response.status()).toBe(201);
-  return (await response.json() as { encounterId: string }).encounterId;
-}
 
 const notes = 'Tab Paracetamol 500 mg one tablet three times a day after food for 5 days. Amoxicillin 500 mg 1-0-1 for 1 week. CBC and urine routine today. Come back if fever is above 102.';
 
@@ -40,12 +23,14 @@ async function dictateAndConfirm(page: Page, words: string, count: number) {
   await expect(page.getByRole('status').filter({ hasText: 'Confirmed and saved' })).toBeVisible({ timeout: 15_000 });
 }
 
-test('doctor dictates medicines and tests, ticks the dose guard, publishes; the patient sees only the confirmed plan', async ({ page, request }) => {
+test('doctor dictates medicines and tests, ticks the dose guard, publishes; the patient sees only the confirmed plan', async ({ page, browser, baseURL }) => {
   test.setTimeout(90_000);
-  const id = await registerVisit(request);
+  const visit = await registerVisit(browser, baseURL!);
+  const id = visit.id;
 
-  await page.goto(`/patient/${id}`);
-  await expect(page.getByText('Your doctor has not shared the care plan yet.')).toBeVisible();
+  const patient = await signInAsPatient(browser, baseURL!, visit.username, visit.password);
+  await expect(patient).toHaveURL(new RegExp(`/patient/${id}`));
+  await expect(patient.getByText('Your doctor has not shared the care plan yet.')).toBeVisible();
 
   await page.goto(`/doctor/${id}`);
   await page.getByLabel('Dictated notes').fill(notes);
@@ -69,22 +54,23 @@ test('doctor dictates medicines and tests, ticks the dose guard, publishes; the 
   await page.getByRole('button', { name: 'Publish for patient playback' }).click();
   await expect(saved).toContainText('Patient playback: current');
 
-  await page.goto(`/patient/${id}`);
-  const plan = page.getByRole('region', { name: 'Your care plan' });
+  await patient.reload();
+  const plan = patient.getByRole('region', { name: 'Your care plan' });
   await expect(plan.locator('strong.verbatim', { hasText: 'Paracetamol' }).first()).toBeVisible();
   await expect(plan).toContainText('Amoxicillin');
   await expect(plan).toContainText('CBC');
   await expect(plan).toContainText('102');
 
   // Hindi is a draft pack: the clinical plan stays in English with a normal notice.
-  await page.getByRole('radio', { name: /Hindi/ }).click();
+  await patient.getByRole('radio', { name: /Hindi/ }).click();
   await expect(plan.getByRole('note')).toBeVisible();
   await expect(plan).toContainText('Paracetamol');
 });
 
-test('a correction after publishing makes the patient playback stale until the doctor publishes again', async ({ page, request }) => {
+test('a correction after publishing makes the patient playback stale until the doctor publishes again', async ({ page, browser, baseURL }) => {
   test.setTimeout(90_000);
-  const id = await registerVisit(request);
+  const visit = await registerVisit(browser, baseURL!);
+  const id = visit.id;
   await page.goto(`/doctor/${id}`);
   await dictateAndConfirm(page, 'Tab Paracetamol 500 mg one tablet three times a day after food for 5 days.', 1);
   await page.getByRole('button', { name: 'Publish for patient playback' }).click();
@@ -99,13 +85,13 @@ test('a correction after publishing makes the patient playback stale until the d
   await page.getByRole('button', { name: 'Confirm 1 item' }).click();
   await expect(saved).toContainText('Patient playback: stale', { timeout: 15_000 });
 
-  await page.goto(`/patient/${id}`);
-  await expect(page.getByText('The doctor changed the plan. Please wait for the new version.')).toBeVisible();
-  await expect(page.getByText('three times a day')).toHaveCount(0);
+  const patient = await signInAsPatient(browser, baseURL!, visit.username, visit.password);
+  await expect(patient.getByText('The doctor changed the plan. Please wait for the new version.')).toBeVisible();
+  await expect(patient.getByText('three times a day')).toHaveCount(0);
 });
 
-test('a sentence that is not understood blocks confirmation until it is dropped or reworded', async ({ page, request }) => {
-  const id = await registerVisit(request);
+test('a sentence that is not understood blocks confirmation until it is dropped or reworded', async ({ page, browser, baseURL }) => {
+  const { id } = await registerVisit(browser, baseURL!);
   await page.goto(`/doctor/${id}`);
   await page.getByLabel('Dictated notes').fill('Continue the old syrup. CBC today.');
   await page.getByRole('button', { name: 'Structure notes' }).click();
@@ -116,9 +102,9 @@ test('a sentence that is not understood blocks confirmation until it is dropped 
   await expect(confirm).toBeEnabled();
 });
 
-test('a medicine with no duration can be saved but blocks publishing; withdrawing it clears the block', async ({ page, request }) => {
+test('a medicine with no duration can be saved but blocks publishing; withdrawing it clears the block', async ({ page, browser, baseURL }) => {
   test.setTimeout(90_000);
-  const id = await registerVisit(request);
+  const { id } = await registerVisit(browser, baseURL!);
   await page.goto(`/doctor/${id}`);
   await page.getByLabel('Dictated notes').fill('Tab Paracetamol 500 mg one tablet three times a day after food.');
   await page.getByRole('button', { name: 'Structure notes' }).click();

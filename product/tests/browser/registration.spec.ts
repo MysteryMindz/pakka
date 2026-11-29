@@ -1,9 +1,12 @@
 import { expect, test, type Page } from '@playwright/test';
-import { pageAs } from './auth';
+import { authFile, pageAs } from './auth';
 import { expectTokenIssued, openRegister } from './registration-helpers';
 
 // Registration on POST /api/registration/turn. The assertions use the form rows, roles and pack UI text,
 // not question wording, so they hold whatever the exact server wording is.
+
+// Desk-assisted registration (desk signed in): no kiosk rate limit, and the consent records the desk user.
+test.use({ storageState: authFile('desk') });
 
 const row = (page: Page, field: string) => page.locator(`[data-field="${field}"]`);
 

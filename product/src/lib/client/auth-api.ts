@@ -19,8 +19,13 @@ export interface ConsentText {
   version: string;
   language: LanguageCode;
   status: 'draft' | 'approved';
+  approvedBy?: string | null;
   title: string;
   sections: { heading: string; text: string }[];
+  /** Button and decline text in the consent's own language. */
+  acceptLabel?: string;
+  declineLabel?: string;
+  declinedText?: string;
   spokenText: string;
 }
 export interface WorklistVisit {

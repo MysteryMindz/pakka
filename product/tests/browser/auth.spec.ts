@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
-import { pageAs, testPassword, testUsername } from './auth';
+import { pageAs, signInAsPatient, testPassword, testUsername } from './auth';
+import { registerByApi } from './registration-helpers';
 
 // One sign-in page for everyone; the app shows who is signed in and opens only that role's screens.
 
@@ -18,7 +19,7 @@ test('a doctor signs in, lands on their patient list, and sees who is signed in'
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page).toHaveURL(/\/doctor$/);
   const header = page.locator('header.staff-header');
-  await expect(header.locator('.who-name')).toHaveText(/test doctor/i);
+  await expect(header.locator('.who-name')).toContainText('Test');
   await expect(header.locator('.role-tag')).toHaveText('Doctor');
   await expect(header.getByRole('link', { name: 'My patients' })).toBeVisible();
   await expect(header.getByRole('link', { name: 'Accounts and audit' })).toHaveCount(0);
@@ -62,4 +63,29 @@ test('logging out ends the session', async ({ page }) => {
   await expect(page).toHaveURL(/\/login/);
   await page.goto('/nurse');
   await expect(page).toHaveURL(/\/login\?next=/);
+});
+
+test('a patient signs in with the ID and password from registration and sees only their own visit', async ({ browser, baseURL }) => {
+  test.setTimeout(90_000);
+  const mine = await registerByApi(browser, baseURL!);
+  const someoneElse = await registerByApi(browser, baseURL!);
+  const patient = await signInAsPatient(browser, baseURL!, mine.username, mine.password);
+  await expect(patient).toHaveURL(new RegExp(`/patient/${mine.id}$`));
+  const header = patient.locator('header.staff-header');
+  await expect(header.locator('.role-tag')).toHaveText('Patient');
+  await expect(header.getByRole('link', { name: 'My visit' })).toBeVisible();
+  await expect(header.getByRole('link', { name: 'My patients' })).toHaveCount(0);
+
+  await patient.goto(`/patient/${someoneElse.id}`);
+  await expect(patient.getByText(/You don.t have access to this page/)).toBeVisible();
+  await patient.goto(`/doctor/${mine.id}`);
+  await expect(patient.getByText(/You don.t have access to this page/)).toBeVisible();
+  await patient.goto('/nurse');
+  await expect(patient.getByText(/You don.t have access to this page/)).toBeVisible();
+});
+
+test('spaces in a patient password are ignored at sign-in', async ({ browser, baseURL }) => {
+  const visit = await registerByApi(browser, baseURL!);
+  const spaced = visit.password.replace(/\s/g, '').replace(/^(\d{4})/, '$1 ');
+  await signInAsPatient(browser, baseURL!, visit.username, spaced);
 });

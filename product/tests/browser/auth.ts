@@ -16,7 +16,8 @@ export async function pageAs(browser: Browser, role: StaffTestRole, baseURL: str
 
 /** Signs a patient in through the real sign-in page with the ID and password from their registration receipt. */
 export async function signInAsPatient(browser: Browser, baseURL: string, username: string, password: string): Promise<Page> {
-  const context = await browser.newContext({ baseURL });
+  // Start with no cookies: contexts otherwise inherit the test's storageState (for example a signed-in desk user).
+  const context = await browser.newContext({ baseURL, storageState: { cookies: [], origins: [] } });
   const page = await context.newPage();
   await page.goto('/login');
   await page.getByLabel('Your ID').fill(username);

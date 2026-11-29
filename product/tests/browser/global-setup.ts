@@ -11,8 +11,10 @@ export default async function globalSetup(config: FullConfig) {
   mkdirSync('tests/browser/.auth', { recursive: true });
   for (const role of staffTestRoles) {
     try {
-      execFileSync('npm', ['run', 'create-user', '--', '--username', testUsername(role), '--name', `Test ${role}`, '--role', role], {
-        env: { ...process.env, PAKKA_NEW_PASSWORD: testPassword }, stdio: 'pipe', shell: process.platform === 'win32',
+      // Run node directly (no shell), so the full name is one argument on every platform.
+      execFileSync(process.execPath, ['--disable-warning=MODULE_TYPELESS_PACKAGE_JSON', 'scripts/create-user.mjs',
+        '--username', testUsername(role), '--name', `Test ${role}`, '--role', role], {
+        env: { ...process.env, PAKKA_NEW_PASSWORD: testPassword }, stdio: 'pipe',
       });
     } catch (error) {
       const output = String((error as { stderr?: Buffer }).stderr ?? '');
