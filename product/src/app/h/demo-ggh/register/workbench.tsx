@@ -17,8 +17,10 @@ import { useLanguage } from '@/lib/client/use-language';
 const registerDefaults: Record<string, string> = {
   consentAgree: 'I agree', consentDecline: 'No, thank you', consentDraft: 'This consent text is not yet approved by the hospital.',
   consentDeclined: 'We cannot register you without your consent. Please go to the registration desk for help.',
-  receiptScan: 'Scan with your phone to see your token and care plan', receiptOpen: 'Open my visit',
-  receiptClears: 'This code disappears in {seconds} seconds.', receiptDone: 'Done', receiptReview: 'Staff will confirm the department and room.',
+  receiptSignIn: 'Your sign-in for Pakka', receiptId: 'ID', receiptPassword: 'Password',
+  receiptWriteDown: 'Write these down or take a photo. Sign in on your phone to see your token and your care plan. You can change the password later.',
+  receiptReturning: 'Sign in with your ID and your own password.',
+  receiptClears: 'This screen clears in {seconds} seconds.', receiptDone: 'Done', receiptOpen: 'Open my visit', receiptReview: 'Staff will confirm the department and room.',
   tokenTitle: 'Your token',
 };
 
@@ -56,6 +58,8 @@ export default function RegistrationWorkbench() {
   const [consent, setConsent] = useState<ConsentText | null>(null);
   const [consentState, setConsentState] = useState<ConsentState>('loading');
   const [receipt, setReceipt] = useState<RegistrationReceipt | null>(null);
+  // ?device=own (the QR poster flow): the patient's own phone, so they are signed in and nothing auto-clears.
+  const [ownDevice] = useState(() => typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('device') === 'own');
   const ui = pack?.ui ?? {};
   const t = (key: string, values: Record<string, string | number> = {}) => fill(ui[key] ?? registerDefaults[key] ?? '', values);
   const label = (field: FieldKey) => ui[`fieldLabels.${field}`] ?? field;
@@ -158,10 +162,11 @@ export default function RegistrationWorkbench() {
     try {
       // syntheticAcknowledged only in synthetic data mode (auth contract A0).
       const synthetic = config?.dataMode !== 'real';
-      const result = await register({ sessionId: turn.sessionId, actionId: pending.current.actionId, ...(synthetic ? { syntheticAcknowledged: true as const } : {}) });
+      const result = await register({ sessionId: turn.sessionId, actionId: pending.current.actionId,
+        ...(synthetic ? { syntheticAcknowledged: true as const } : {}), ...(ownDevice ? { signIn: true as const } : {}) });
       pending.current = null;
-      if (result.patientLink) { setReceipt(result); setBusy(false); setNotice(null); }
-      else window.location.assign(`/token/${encodeURIComponent(result.encounterId)}`); // server without patient links
+      if (result.patientAccount) { setReceipt(result); setBusy(false); setNotice(null); }
+      else window.location.assign(`/token/${encodeURIComponent(result.encounterId)}`); // server without patient accounts
 
     } catch (error) {
       setNotice(error instanceof ApiError ? error.message : 'connectionError');
@@ -182,7 +187,8 @@ export default function RegistrationWorkbench() {
   if (!pack || !info) return <section className="panel" aria-busy="true"><p>Loading…</p></section>;
 
   // A fresh page clears the receipt, the sign-in details and every answer: the next person starts clean.
-  if (receipt) return <KioskReceipt receipt={receipt} ui={t} onDone={() => window.location.reload()} />;
+  if (receipt) return <KioskReceipt receipt={receipt} ui={t} ownDevice={ownDevice}
+    onDone={() => ownDevice ? window.location.assign(`/patient/${encodeURIComponent(receipt.encounterId)}`) : window.location.reload()} />;
 
   if (consentState === 'loading' || ((consentState === 'show' || consentState === 'declined') && consent)) {
     return <div className="register" lang={info.bcp47}>

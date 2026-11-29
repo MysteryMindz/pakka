@@ -153,3 +153,61 @@ select { display: block; margin: 10px 0 18px; padding: 12px; border: 1px solid #
 .bridge-turn p { margin: 4px 0 0; }
 .bridge-speaker { color: #486059; font-size: .8rem; font-weight: 700; }
 .bridge-translation { margin-top: 6px; color: #315d52; font-size: .95rem; }
+
+/* Accounts: sign-in, signed-in header, worklist, admin, consent, kiosk receipt */
+.shell.narrow { width: min(560px, calc(100% - 28px)); margin: 6vh auto; }
+.auth-form input[type="password"], .auth-form input[type="text"] { font-size: 1.1rem; }
+.password-row { display: flex; gap: 8px; align-items: center; }
+.password-row input { flex: 1; margin: 10px 0; }
+.password-row button { margin: 0; }
+.digits-input { font-size: 2rem; letter-spacing: .4em; text-align: center; }
+.staff-header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px 20px; margin: 0 0 18px; padding: 10px 16px; border: 1px solid #c4d2c9; border-radius: 12px; background: #fff; }
+.staff-header nav { display: flex; flex-wrap: wrap; gap: 14px; }
+.staff-header nav a { color: #144f40; font-weight: 700; }
+.staff-who { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.staff-who button { margin: 0; padding: 6px 12px; }
+.who-name { font-weight: 700; }
+.who-link { color: #315d52; font-size: .9rem; }
+.role-tag { padding: 3px 10px; border-radius: 999px; background: #e3f1e8; color: #0c5d3c; font-size: .8rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; }
+.role-tag.doctor { background: #e3eef6; color: #1d4e6e; }
+.role-tag.nurse { background: #f3e8f6; color: #5b2a6e; }
+.role-tag.desk { background: #fff1cd; color: #805b00; }
+.role-tag.admin { background: #fce2df; color: #8c2020; }
+.toolbar { display: flex; flex-wrap: wrap; gap: 12px 18px; align-items: end; margin-bottom: 14px; }
+.toolbar label { display: grid; gap: 4px; font-weight: 700; font-size: .9rem; }
+.toolbar input { margin: 0; padding: 8px 10px; border: 1px solid #a8bdb2; border-radius: 8px; font: inherit; }
+.toolbar button { margin: 0; }
+.worklist { width: 100%; border-collapse: collapse; }
+.worklist th, .worklist td { padding: 10px 8px; border-bottom: 1px solid #e1e8e2; text-align: left; vertical-align: top; }
+.worklist th { color: #315d52; font-size: .82rem; text-transform: uppercase; letter-spacing: .05em; }
+.worklist small { color: #486059; }
+.worklist .visit.seen { opacity: .7; }
+.status.waiting { background: #fff1cd; color: #805b00; }
+.status.called { background: #e3eef6; color: #1d4e6e; }
+.status.seen { background: #d7efe1; color: #0c5d3c; }
+.plan-tag { font-size: .85rem; font-weight: 700; }
+.plan-tag.stale { color: #8c2020; }
+.plan-tag.published { color: #0c5d3c; }
+.disabled-row td { color: #8a9893; }
+.denied-row td { background: #fff3f1; }
+.row-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.row-actions button, .inline-form button { margin: 0; }
+.inline-form { display: inline-flex; gap: 6px; align-items: center; }
+.inline-form input { margin: 0; width: 160px; padding: 6px 8px; }
+.admin-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px 14px; align-items: end; margin-bottom: 18px; }
+.admin-form label { display: grid; gap: 4px; font-weight: 700; font-size: .9rem; }
+.admin-form input, .admin-form select { margin: 0; }
+.admin-form button { margin: 0; }
+.tabs { display: flex; gap: 8px; margin: 10px 0 0; }
+.tab { margin: 0; background: #e8f0eb; color: #164a3e; }
+.tab.on { background: #144f40; color: #fff; }
+.consent-section { margin: 14px 0; }
+.consent-section h3 { margin: 0 0 4px; font-size: 1.05rem; }
+.consent-section p { margin: 0; line-height: 1.5; }
+.receipt { text-align: center; }
+.token-number { margin: 6px 0; font-size: clamp(3.5rem, 14vw, 6rem); font-weight: 800; letter-spacing: -.03em; }
+.sign-in-slip { margin: 18px auto; max-width: 460px; padding: 18px; border: 3px dashed #144f40; border-radius: 14px; background: #f1f8f3; }
+.sign-in-slip h2 { margin: 0 0 8px; font-size: 1.2rem; }
+.sign-in-slip dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; margin: 0; text-align: left; }
+.sign-in-slip dt { color: #315d52; font-weight: 700; align-self: center; }
+.slip-value { margin: 0; font-family: ui-monospace, Consolas, monospace; font-size: clamp(1.6rem, 6vw, 2.2rem); font-weight: 800; letter-spacing: .06em; }

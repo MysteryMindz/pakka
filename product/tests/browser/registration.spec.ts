@@ -1,4 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
+import { pageAs } from './auth';
+import { expectTokenIssued, openRegister } from './registration-helpers';
 
 // Registration on POST /api/registration/turn. The assertions use the form rows, roles and pack UI text,
 // not question wording, so they hold whatever the exact server wording is.
@@ -15,11 +17,6 @@ async function answer(page: Page, text: string, send = 'Send') {
   });
 }
 
-async function openRegister(page: Page) {
-  await page.goto('/h/demo-ggh/register');
-  await expect(page.locator('#registration-words')).toBeVisible();
-}
-
 // Keyless server rules fill only the asked field (contract change log); several fields per sentence need
 // an AI key on the server (run with PW_AI=1 when ANTHROPIC_API_KEY is set).
 test('one sentence fills several fields (AI extractor)', async ({ page }) => {
@@ -31,7 +28,7 @@ test('one sentence fills several fields (AI extractor)', async ({ page }) => {
   await expect(row(page, 'sex')).toContainText('Still needed');
 });
 
-test('answers one by one; a correction changes one field; the read-back issues a token', async ({ page }) => {
+test('answers one by one; a correction changes one field; the read-back issues a token', async ({ page, browser, baseURL }) => {
   await openRegister(page);
   for (const words of ['My name is Ramesh Nayak', '45', 'male', '98410 23456', 'Ganjam Odisha', 'fever', '3 days']) await answer(page, words);
   await expect(page.getByRole('heading', { name: 'Is this correct?' })).toBeVisible();
@@ -46,12 +43,11 @@ test('answers one by one; a correction changes one field; the read-back issues a
   await expect(row(page, 'name')).toContainText('Ramesh Nayak');
 
   await page.getByRole('button', { name: 'Yes, correct' }).click();
-  await expect(page).toHaveURL(/\/token\/SYN-OPD-/, { timeout: 20_000 });
-  await expect(page.getByText('General Medicine · Demo Room 14')).toBeVisible();
-  await expect(page.getByText(/does not establish PM-JAY eligibility/)).toBeVisible();
+  const issued = await expectTokenIssued(page, browser, baseURL!);
+  await expect(issued.tokenPage.getByText('General Medicine · Demo Room 14')).toBeVisible();
 });
 
-test('a patient registers fully in Hindi by typing', async ({ page }) => {
+test('a patient registers fully in Hindi by typing', async ({ page, browser, baseURL }) => {
   await openRegister(page);
   await page.getByRole('radio', { name: /Hindi/ }).click();
   await expect(page.getByRole('button', { name: 'भेजें', exact: true })).toBeVisible();
@@ -60,10 +56,10 @@ test('a patient registers fully in Hindi by typing', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'क्या यह सही है?' })).toBeVisible();
   await expect(row(page, 'name')).toContainText('रमेश नायक');
   await page.getByRole('button', { name: 'हाँ, सही है' }).click();
-  await expect(page).toHaveURL(/\/token\/SYN-OPD-/, { timeout: 20_000 });
+  await expectTokenIssued(page, browser, baseURL!);
 });
 
-test('a patient registers fully in Tamil by typing', async ({ page }) => {
+test('a patient registers fully in Tamil by typing', async ({ page, browser, baseURL }) => {
   await openRegister(page);
   await page.getByRole('radio', { name: /Tamil/ }).click();
   await expect(page.getByRole('button', { name: 'அனுப்பு', exact: true })).toBeVisible();
@@ -71,7 +67,7 @@ test('a patient registers fully in Tamil by typing', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'இது சரியா?' })).toBeVisible();
   await expect(row(page, 'name')).toContainText('முருகன்');
   await page.getByRole('button', { name: 'ஆம், சரி' }).click();
-  await expect(page).toHaveURL(/\/token\/SYN-OPD-/, { timeout: 20_000 });
+  await expectTokenIssued(page, browser, baseURL!);
 });
 
 test('switching language mid-way keeps every filled field', async ({ page }) => {
@@ -112,8 +108,9 @@ test('an impossible answer shows an error and keeps the same question', async ({
   await expect(row(page, 'age')).toContainText('Still needed');
 });
 
-test('danger words show the emergency screen, alert the nurse, and the problem can be corrected', async ({ page, request }) => {
-  expect((await request.post('/api/demo/reset-registrations')).ok()).toBe(true);
+test('danger words show the emergency screen, alert the nurse, and the problem can be corrected', async ({ page, browser, baseURL }) => {
+  const admin = await pageAs(browser, 'admin', baseURL!);
+  expect((await admin.request.post('/api/demo/reset-registrations')).ok()).toBe(true);
   await openRegister(page);
   await answer(page, 'I have chest pain');
   const emergency = page.getByRole('alert').filter({ hasText: 'Emergency help' });
@@ -122,7 +119,7 @@ test('danger words show the emergency screen, alert the nurse, and the problem c
   await expect(page.getByRole('button', { name: 'Yes, correct' })).toHaveCount(0);
   await expect(page.locator('#registration-words')).toHaveCount(0);
 
-  const nurse = await page.context().newPage();
+  const nurse = await pageAs(browser, 'nurse', baseURL!);
   await nurse.goto('/nurse');
   await expect(nurse.getByText('I have chest pain')).toBeVisible();
 

@@ -8,6 +8,8 @@ export interface AppConfig {
   demoMode: boolean;
   /** `synthetic` (default): fictional data only, notice shown. `real`: protections verified at server start. */
   dataMode?: 'synthetic' | 'real';
+  /** False only while the backend's temporary PAKKA_AUTH_ENFORCE=off switch is on (synthetic mode). */
+  authEnforced?: boolean;
   providers: { ai: 'claude' | 'rules'; stt: 'sarvam' | 'browser'; tts: 'sarvam' | 'browser' };
 }
 
@@ -58,7 +60,8 @@ export interface TurnResponse {
 }
 
 /** `syntheticAcknowledged` is sent only in synthetic data mode. */
-export interface RegisterRequest { sessionId: string; actionId: string; syntheticAcknowledged?: true; }
+/** `signIn: true` only on the patient's own phone: the server also signs them in. Never on a shared kiosk. */
+export interface RegisterRequest { sessionId: string; actionId: string; syntheticAcknowledged?: true; signIn?: true; }
 export interface RegistrationReceipt {
   encounterId: string;
   token: string;
@@ -67,8 +70,8 @@ export interface RegistrationReceipt {
   reviewNeeded: boolean;
   day: string;
   language?: LanguageCode;
-  /** One-time patient link (auth contract A6). Shown once; on a kiosk only as a QR code. */
-  patientLink?: { path: string; expiresAt: string };
+  /** The patient's sign-in (auth contract A6). The temporary password is returned once; null for returning patients. */
+  patientAccount?: { username: string; temporaryPassword: string | null; isNew: boolean };
 }
 
 export class ApiError extends Error {

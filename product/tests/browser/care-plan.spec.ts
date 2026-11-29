@@ -1,9 +1,17 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
+import { authFile } from './auth';
 
 // Phase 2 care plan on the real API (docs/api-contract-phase2.md), on a freshly registered OPD visit.
+// Signed in as the test doctor. The patient screen is opened by the same signed-in staff member for now;
+// it moves to a patient sign-in once patient accounts are live.
+
+test.use({ storageState: authFile('doctor') });
 
 async function registerVisit(request: APIRequestContext): Promise<string> {
-  let response = await request.post('/api/registration/turn', { data: { language: 'en', exactText: '', actionId: crypto.randomUUID() } });
+  const consentResponse = await request.get('/api/consent?lang=en');
+  const consent = consentResponse.ok() ? await consentResponse.json() as { version: string; language: string } : null;
+  let response = await request.post('/api/registration/turn', { data: { language: 'en', exactText: '', actionId: crypto.randomUUID(),
+    ...(consent ? { consent: { version: consent.version, language: consent.language, accepted: true } } : {}) } });
   expect(response.ok()).toBe(true);
   let turn = await response.json() as { sessionId: string; readback: unknown };
   for (const exactText of ['My name is Lakshmi Devi', '52', 'female', '98410 23456', 'Ganjam Odisha', 'fever', '4 days']) {

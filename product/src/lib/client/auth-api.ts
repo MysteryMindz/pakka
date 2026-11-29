@@ -3,10 +3,18 @@
 import { ApiError, type LanguageCode } from './api';
 
 export type StaffRole = 'doctor' | 'nurse' | 'desk' | 'admin';
-export interface SessionUser { id: string; name: string; role: StaffRole; mustChangePassword: boolean; }
+export type Role = StaffRole | 'patient';
+export interface SessionUser {
+  id: string;
+  username?: string;
+  name: string;
+  role: Role;
+  mustChangePassword: boolean;
+  /** Patients only: their visits, newest first. */
+  visits?: { encounterId: string; token: string; day: string }[];
+}
 export interface StaffAccount { id: string; username: string; name: string; role: StaffRole; disabled: boolean; lastLoginAt: string | null; }
 export interface AuditEvent { at: string; userId: string | null; userName: string | null; role: string; visitId: string | null; action: string; result: 'allowed' | 'denied'; }
-export interface PatientLink { path: string; expiresAt: string; }
 export interface ConsentText {
   version: string;
   language: LanguageCode;
@@ -21,8 +29,13 @@ export interface WorklistVisit {
   carePlan: 'none' | 'draft' | 'published' | 'stale';
 }
 
-export const roleHome: Record<StaffRole, string> = { doctor: '/doctor', nurse: '/nurse', desk: '/nurse', admin: '/admin' };
-export const roleLabel: Record<StaffRole, string> = { doctor: 'Doctor', nurse: 'Nurse', desk: 'Registration desk', admin: 'Administrator' };
+const staffHome: Record<StaffRole, string> = { doctor: '/doctor', nurse: '/nurse', desk: '/nurse', admin: '/admin' };
+/** Where each person lands after signing in. A patient goes to their newest visit. */
+export function homeFor(user: SessionUser): string {
+  if (user.role === 'patient') return user.visits?.[0] ? `/patient/${encodeURIComponent(user.visits[0].encounterId)}` : '/patient';
+  return staffHome[user.role];
+}
+export const roleLabel: Record<Role, string> = { doctor: 'Doctor', nurse: 'Nurse', desk: 'Registration desk', admin: 'Administrator', patient: 'Patient' };
 
 /** Errors carry the server's `reason` ("expired", "missing", "password_change_required") and `retryAfterSeconds`. */
 export class AuthError extends ApiError {
@@ -71,7 +84,10 @@ export function listAudit(filter: { visitId?: string; userId?: string; from?: st
   return call<{ events: AuditEvent[]; next: string | null }>(`/api/admin/audit?${query}`);
 }
 
-export const patientAccess = (secret: string, mobileLast4: string) => send<{ visitId: string; language: LanguageCode }>('/api/patient-access', 'POST', { secret, mobileLast4 });
-export const reissuePatientLink = (visitId: string) => send<{ patientLink: PatientLink }>(`/api/visits/${encodeURIComponent(visitId)}/patient-link`, 'POST', { actionId: crypto.randomUUID() });
+export interface PatientAccount { username: string; temporaryPassword: string | null; isNew: boolean; }
+/** Desk: a new temporary password for a patient who forgot theirs (shown once; their sessions end). */
+export const resetPatientPassword = (username: string) => send<PatientAccount>(`/api/patients/${encodeURIComponent(username)}/password`, 'POST', { actionId: crypto.randomUUID() });
+/** Desk: attach this visit to a returning patient's existing account. */
+export const linkPatientAccount = (visitId: string, username: string) => send<PatientAccount>(`/api/visits/${encodeURIComponent(visitId)}/patient-account`, 'POST', { username, actionId: crypto.randomUUID() });
 export const getConsent = (lang: LanguageCode) => call<ConsentText>(`/api/consent?lang=${encodeURIComponent(lang)}`);
 export const doctorVisits = (day?: string) => call<{ visits: WorklistVisit[] }>(`/api/doctor/visits${day ? `?day=${encodeURIComponent(day)}` : ''}`);
