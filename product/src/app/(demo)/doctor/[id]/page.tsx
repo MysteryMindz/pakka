@@ -1,6 +1,8 @@
 import Link from 'next/link';
 import { isInpatientVisit, isVisitId } from '@/lib/visit-id';
+import ClaimPackUnavailable from '@/components/ClaimPackUnavailable';
 import Forbidden from '@/components/Forbidden';
+import { dataMode } from '@/server/config';
 import StaffGate from '@/components/StaffGate';
 import { guardPage } from '@/lib/page-guard';
 import DoctorVisit from '@/components/care/DoctorVisit';
@@ -21,7 +23,8 @@ export default async function DoctorPage({ params }: { params: Promise<{ id: str
       <StaffGate roles={['doctor', 'admin']}>
         <DoctorVisit visitId={id} />
         <DoctorCareQuestions encounterId={id} />
-        {inpatient && <DoctorWorkbench encounterId={id} />}
+        {/* The implant and claim sign-off runs on an illustrative demo rule: synthetic data only. */}
+        {inpatient && (dataMode() === 'synthetic' ? <DoctorWorkbench encounterId={id} /> : <ClaimPackUnavailable />)}
       </StaffGate>
       <p className="note"><Link href="/doctor">All my patients</Link> · <Link href={`/case/${id}`}>Shared case record</Link> · Wispr Flow dictates into whichever box has focus; it is a separate app, not an embedded API.</p>
     </main>
