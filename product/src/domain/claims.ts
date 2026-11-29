@@ -16,7 +16,9 @@ export interface AttachmentMeta {
 }
 export type ClaimItemStatus = 'missing' | 'proposed' | 'conflict' | 'present_unreviewed' | 'ready';
 export interface ClaimItem { id: string; label: string; status: ClaimItemStatus; detail: string; }
-export interface ClaimRule { id: string; version: string; label: string; source: string; implantFactId: string; documentId: string; question: string; }
+export interface ClaimRule { id: string; version: string; label: string; source: string; implantFactId: string; documentId: string; question: string;
+  /** Days from discharge for the claim-preparation reminder (B12 case tracker); illustrative until official rules load. */
+  claimTargetDays: number; claimTargetSource: string; }
 export const demoAngioplastyRule: ClaimRule = rule;
 
 export function canonicalImplantSize(value: string): string | null {
