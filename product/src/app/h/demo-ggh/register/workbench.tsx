@@ -1,141 +1,293 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
-import { answerRegistration, emptyRegistration, nextQuestion, questions, registrationFields, registrationReadback, registrationSpokenReadback, type RegistrationDraft, type RegistrationField } from '@/domain/registration';
-import type { RegistrationReceipt } from '@/server/registration-service';
+// Patient registration on POST /api/registration/turn (contract §6). The server owns the form: field order,
+// parsing, danger check and language switching. This screen shows, speaks and collects words only.
+import { useCallback, useEffect, useRef, useState } from 'react';
+import ConsentCard from '@/components/ConsentCard';
+import DemoBanner from '@/components/DemoBanner';
+import KioskReceipt from '@/components/KioskReceipt';
+import LanguagePicker from '@/components/LanguagePicker';
+import MicButton from '@/components/MicButton';
+import { ApiError, fieldKeys, fill, getConfig, register, registrationTurn, type AppConfig, type FieldKey, type LanguageInfo, type RegistrationReceipt, type TurnResponse } from '@/lib/client/api';
+import { getConsent, type ConsentText } from '@/lib/client/auth-api';
+import { speak, stopSpeaking, unlockAudio } from '@/lib/client/speak';
+import { useLanguage } from '@/lib/client/use-language';
 
-type Recognition = {
-  lang: string;
-  interimResults: boolean;
-  onresult: ((event: { results: { [index: number]: { [index: number]: { transcript: string } } } }) => void) | null;
-  onerror: (() => void) | null;
-  start: () => void;
+// English defaults for consent and receipt text until every pack has these keys (requested from the backend).
+const registerDefaults: Record<string, string> = {
+  consentAgree: 'I agree', consentDecline: 'No, thank you', consentDraft: 'This consent text is not yet approved by the hospital.',
+  consentDeclined: 'We cannot register you without your consent. Please go to the registration desk for help.',
+  receiptSignIn: 'Your sign-in for Pakka', receiptId: 'ID', receiptPassword: 'Password',
+  receiptWriteDown: 'Write these down or take a photo. Sign in on your phone to see your token and your care plan. You can change the password later.',
+  receiptReturning: 'Sign in with your ID and your own password.',
+  receiptClears: 'This screen clears in {seconds} seconds.', receiptDone: 'Done', receiptOpen: 'Open my visit', receiptReview: 'Staff will confirm the department and room.',
+  tokenTitle: 'Your token',
 };
-type VoiceWindow = Window & typeof globalThis & {
-  SpeechRecognition?: new () => Recognition;
-  webkitSpeechRecognition?: new () => Recognition;
-};
+
+type ConsentState = 'loading' | 'show' | 'accepted' | 'declined' | 'not-required';
+
+type Phase = 'loading' | 'form' | 'readback' | 'choose-field' | 'emergency';
+
+function phaseOf(turn: TurnResponse | null): Phase {
+  if (!turn) return 'loading';
+  if (turn.warning) return 'emergency';
+  if (turn.readback) return 'readback';
+  return 'form';
+}
 
 export default function RegistrationWorkbench() {
-  const [draft, setDraft] = useState<RegistrationDraft>(emptyRegistration);
-  const [active, setActive] = useState<RegistrationField>('name');
-  const [editing, setEditing] = useState(true);
+  const language = useLanguage();
+  const { pack, info, code, setCode, infoFor } = language;
+  const [turn, setTurn] = useState<TurnResponse | null>(null);
+  const [choosingField, setChoosingField] = useState(false);
+  const [correcting, setCorrecting] = useState<FieldKey | null>(null);
   const [words, setWords] = useState('');
-  const [micAvailable, setMicAvailable] = useState(false);
-  const [speechAvailable, setSpeechAvailable] = useState(false);
+  const [sttLanguage, setSttLanguage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState('');
-  const [actionId] = useState(() => crypto.randomUUID());
-  const alertAction = useRef<{ words: string; id: string } | null>(null);
-  const readback = registrationReadback(draft);
-  const showingReadback = Boolean(readback && !editing);
+  // A UI text key (shown in the current language) or a ready message.
+  const [notice, setNotice] = useState<string | null>(null);
+  const [voiceMissing, setVoiceMissing] = useState(false);
+  const [switchedTo, setSwitchedTo] = useState<string | null>(null);
+  const [openRow, setOpenRow] = useState<FieldKey | null>(null);
+  const [reviewing, setReviewing] = useState(false);
+  const pending = useRef<{ key: string; actionId: string } | null>(null);
+  const opened = useRef(false);
+  const lastSpoken = useRef<string | null>(null);
+  const input = useRef<HTMLTextAreaElement>(null);
+  const [config, setConfig] = useState<AppConfig | null>(null);
+  const [consent, setConsent] = useState<ConsentText | null>(null);
+  const [consentState, setConsentState] = useState<ConsentState>('loading');
+  const [receipt, setReceipt] = useState<RegistrationReceipt | null>(null);
+  // ?device=own (the QR poster flow): the patient's own phone, so they are signed in and nothing auto-clears.
+  const [ownDevice] = useState(() => typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('device') === 'own');
+  const ui = pack?.ui ?? {};
+  const t = (key: string, values: Record<string, string | number> = {}) => fill(ui[key] ?? registerDefaults[key] ?? '', values);
+  const label = (field: FieldKey) => ui[`fieldLabels.${field}`] ?? field;
+  const phase: Phase = choosingField ? 'choose-field' : phaseOf(turn);
 
-  useEffect(() => {
-    const voiceWindow = window as VoiceWindow;
-    setMicAvailable(Boolean(voiceWindow.SpeechRecognition || voiceWindow.webkitSpeechRecognition));
-    setSpeechAvailable('speechSynthesis' in window && 'SpeechSynthesisUtterance' in window);
-    return () => { if ('speechSynthesis' in window) window.speechSynthesis.cancel(); };
+  const say = useCallback(async (text: string, target: LanguageInfo | null) => {
+    if (!target) return;
+    const result = await speak(text, target);
+    if (result !== 'blocked') setVoiceMissing(result === 'text-only');
   }, []);
 
-  function speak(text: string) {
-    if (!('speechSynthesis' in window) || !('SpeechSynthesisUtterance' in window)) {
-      setMessage('Spoken playback is unavailable. Read the large text on screen.'); return;
-    }
-    window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = 'en-IN';
-    utterance.rate = 0.85;
-    utterance.onerror = () => setMessage('Spoken playback failed. The words remain visible.');
-    window.speechSynthesis.speak(utterance);
+  /** Sends one turn. Resending the same words reuses the actionId, so a double tap or retry is safe. */
+  const sendTurn = useCallback(async (exactText: string, options: { field?: FieldKey | null; language?: string } = {}) => {
+    const target = options.language ?? code;
+    if (!target) return null;
+    const key = JSON.stringify([turn?.sessionId ?? null, target, exactText, options.field ?? null]);
+    if (pending.current?.key !== key) pending.current = { key, actionId: crypto.randomUUID() };
+    setBusy(true);
+    try {
+      const opening = !turn?.sessionId && !exactText;
+      const response = await registrationTurn({ sessionId: turn?.sessionId ?? null, language: target, exactText,
+        field: options.field ?? null, sttLanguage: exactText ? sttLanguage : null, actionId: pending.current.actionId,
+        ...(opening && consent && consentState === 'accepted' ? { consent: { version: consent.version, language: consent.language, accepted: true as const } } : {}) });
+      pending.current = null;
+      setTurn(response);
+      if (response.language !== target) setCode(response.language);
+      setSwitchedTo(response.switched ? response.language : null);
+      return response;
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 404) {
+        // Session expired (30 minutes): open a fresh one. The filled fields are gone, so say so.
+        pending.current = null;
+        setNotice('sessionExpired');
+        setTurn(null);
+        opened.current = false;
+      } else setNotice(error instanceof ApiError && error.status === 422 ? error.message : 'connectionError');
+      return null;
+    } finally { setBusy(false); }
+  }, [code, consent, consentState, setCode, sttLanguage, turn?.sessionId]);
+
+  useEffect(() => { getConfig().then(setConfig).catch(() => setConfig(null)); }, []);
+
+  // Consent first (auth contract A7), in the chosen language, until the patient accepts it.
+  useEffect(() => {
+    if (!code || consentState === 'accepted' || consentState === 'not-required' || turn) return;
+    let live = true;
+    getConsent(code).then(text => { if (live) { setConsent(text); setConsentState(current => current === 'declined' ? current : 'show'); } })
+      .catch(error => {
+        if (!live) return;
+        // A server without the consent endpoint (404) does not require it; anything else blocks registration.
+        if (error instanceof ApiError && error.status === 404) setConsentState('not-required');
+        else setNotice('connectionError');
+      });
+    return () => { live = false; };
+  }, [code, consentState, turn]);
+
+  // Open a session (empty text) once consent is given and the language is known.
+  useEffect(() => {
+    if (!code || opened.current || turn || (consentState !== 'accepted' && consentState !== 'not-required')) return;
+    opened.current = true;
+    void sendTurn('');
+  }, [code, consentState, sendTurn, turn]);
+
+  // Speak what the screen now asks, in the session language. Nothing plays before the first tap.
+  useEffect(() => {
+    if (!turn) return;
+    const text = turn.warning?.message ?? turn.error ?? turn.readback?.spokenText ?? turn.nextQuestion?.text ?? null;
+    if (!text || text === lastSpoken.current) return;
+    lastSpoken.current = text;
+    void say(text, infoFor(turn.language));
+  }, [turn, infoFor, say]);
+
+  useEffect(() => () => stopSpeaking(), []);
+
+  async function submit() {
+    unlockAudio();
+    const exactText = words.trim();
+    if (!exactText || busy) return;
+    setNotice(null);
+    lastSpoken.current = null;
+    const response = await sendTurn(exactText, { field: correcting });
+    if (response && !response.error) { setWords(''); setSttLanguage(null); setReviewing(false); setCorrecting(null); }
   }
 
-  function listen() {
-    const voiceWindow = window as VoiceWindow;
-    const Constructor = voiceWindow.SpeechRecognition || voiceWindow.webkitSpeechRecognition;
-    if (!Constructor) { setMessage('Microphone recognition is unavailable. Type your answer.'); return; }
-    const recognition = new Constructor();
-    recognition.lang = 'en-IN';
-    recognition.interimResults = false;
-    recognition.onresult = event => {
-      const heard = event.results[0]?.[0]?.transcript ?? '';
-      if (showingReadback && /^(yes|yes correct)$/i.test(heard.trim())) { void confirm(); return; }
-      if (showingReadback && /^no\b/i.test(heard.trim())) { setActive('name'); setEditing(true); setWords(''); setMessage('Choose the field to correct, then speak its replacement.'); return; }
-      setWords(heard);
-      setMessage('Review the recognized words before saving.');
-    };
-    recognition.onerror = () => setMessage('Could not hear clearly. Try again or type the answer.');
-    try { recognition.start(); setMessage('Listening for one answer…'); }
-    catch { setMessage('Microphone could not start. Type your answer.'); }
+  async function pickLanguage(next: string) {
+    unlockAudio();
+    setCode(next);
+    setNotice(null);
+    lastSpoken.current = null;
+    if (turn) await sendTurn('', { language: next });
   }
 
-  function saveAnswer() {
-    const updated = answerRegistration(draft, active, words);
-    setDraft(updated);
-    if (updated.warning) {
-      speak(updated.warning);
-      void sendSafetyAlert(words);
-      return;
+  async function confirmRegistration() {
+    if (!turn || busy) return;
+    unlockAudio();
+    setBusy(true);
+    setNotice('gettingToken');
+    const key = `register:${turn.sessionId}`;
+    if (pending.current?.key !== key) pending.current = { key, actionId: crypto.randomUUID() };
+    try {
+      // syntheticAcknowledged only in synthetic data mode (auth contract A0).
+      const synthetic = config?.dataMode !== 'real';
+      const result = await register({ sessionId: turn.sessionId, actionId: pending.current.actionId,
+        ...(synthetic ? { syntheticAcknowledged: true as const } : {}), ...(ownDevice ? { signIn: true as const } : {}) });
+      pending.current = null;
+      if (result.patientAccount) { setReceipt(result); setBusy(false); setNotice(null); }
+      else window.location.assign(`/token/${encodeURIComponent(result.encounterId)}`); // server without patient accounts
+
+    } catch (error) {
+      setNotice(error instanceof ApiError ? error.message : 'connectionError');
+      setBusy(false);
     }
-    if (updated.error) { setMessage(updated.error); speak(updated.error); return; }
+  }
+
+  function startCorrection(field: FieldKey) {
+    setChoosingField(false);
+    setCorrecting(field);
     setWords('');
-    const next = nextQuestion(updated);
-    if (next) { setActive(next); setEditing(true); setMessage(`Saved from your words. Next: ${questions[next]}`); speak(questions[next]); }
-    else { setEditing(false); setMessage('All fields are filled. Review the full read-back before confirming.'); }
+    setReviewing(false);
+    setNotice(null);
+    setTimeout(() => input.current?.focus(), 0);
   }
 
-  async function sendSafetyAlert(exactText: string) {
-    setMessage('Sending a synthetic nurse alert. Seek emergency staff directly now.');
-    if (alertAction.current?.words !== exactText) alertAction.current = { words: exactText, id: crypto.randomUUID() };
-    try {
-      const response = await fetch('/api/safety-alerts', { method: 'POST', headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ exactText, actionId: alertAction.current.id, syntheticAcknowledged: true }) });
-      if (!response.ok) throw new Error('Alert delivery failed');
-      setMessage('Demo nurse alert sent. Seek emergency staff directly; this is not an emergency dispatch.');
-    } catch {
-      setMessage('Demo nurse alert not delivered. Seek emergency staff directly; do not wait for the app.');
-    }
+  if (language.error) return <section className="panel"><p role="alert">{language.error}</p></section>;
+  if (!pack || !info) return <section className="panel" aria-busy="true"><p>Loading…</p></section>;
+
+  // A fresh page clears the receipt, the sign-in details and every answer: the next person starts clean.
+  if (receipt) return <KioskReceipt receipt={receipt} ui={t} ownDevice={ownDevice}
+    onDone={() => ownDevice ? window.location.assign(`/patient/${encodeURIComponent(receipt.encounterId)}`) : window.location.reload()} />;
+
+  if (consentState === 'loading' || ((consentState === 'show' || consentState === 'declined') && consent)) {
+    return <div className="register" lang={info.bcp47}>
+      <DemoBanner reminder={ui.demoBanner} />
+      <p className="lead">{ui.welcome}</p>
+      <LanguagePicker languages={language.languages} value={code} onChange={next => void pickLanguage(next)}
+        label={ui.chooseLanguage} draftLabel={ui.draftBadge} />
+      {consent && consentState !== 'loading'
+        ? <ConsentCard consent={consent} language={info} ui={key => t(key)} draftLabel={ui.draftBadge} busy={busy}
+          declined={consentState === 'declined'} onAccept={() => setConsentState('accepted')} onDecline={() => setConsentState('declined')} />
+        : <p aria-busy="true">…</p>}
+      {notice && <p className="notice" role="status">{ui[notice] ?? notice}</p>}
+    </div>;
   }
 
-  async function confirm() {
-    if (!readback || busy) return;
-    setBusy(true); setMessage('Issuing a synthetic token…');
-    try {
-      const answers = Object.fromEntries(registrationFields.map(field => [field, draft.fields[field]!.exactText]));
-      const response = await fetch('/api/registration', { method: 'POST', headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ answers, actionId, syntheticAcknowledged: true }) });
-      const result = await response.json() as RegistrationReceipt & { error?: string };
-      if (!response.ok) throw new Error(result.error ?? 'Registration failed');
-      window.location.assign(`/token/${encodeURIComponent(result.encounterId)}`);
-    } catch (error) { setMessage(error instanceof Error ? error.message : 'Registration failed'); setBusy(false); }
-  }
+  const filledCount = turn ? fieldKeys.filter(field => turn.fields[field]).length : 0;
+  const noticeText = notice ? ui[notice] ?? notice : null;
+  const switchedInfo = switchedTo ? infoFor(switchedTo) : null;
+  const showInput = turn !== null && (phase === 'form' || (phase !== 'choose-field' && correcting !== null));
+  const prompt = correcting ? t('newWordsFor', { field: label(correcting) }) : turn?.nextQuestion?.text ?? '';
+  const sessionInfo = turn ? infoFor(turn.language) : null;
 
-  return <section className="panel" aria-labelledby="register-question">
-    <div className="eyebrow">Question {registrationFields.indexOf(active) + 1} of {registrationFields.length} · English voice sample</div>
-    <h2 id="register-question">{showingReadback ? 'Review every answer' : questions[active]}</h2>
-    {!showingReadback && <>
-      <button type="button" onClick={() => speak(questions[active])} disabled={!speechAvailable}>Hear question aloud</button>{' '}
-      <button type="button" onClick={listen} disabled={!micAvailable}>Speak my answer</button>
-      <label htmlFor="registration-words" className="field-label">Your exact words</label>
-      <textarea id="registration-words" value={words} onChange={event => setWords(event.target.value)} rows={3} placeholder="Speak with the microphone or type here" />
-      <button type="button" onClick={saveAnswer} disabled={!words.trim()}>Save this answer</button>
-    </>}
-    {draft.warning && <div className="danger-warning" role="alert">{draft.warning}<p>To correct a recognition mistake, choose the problem field and enter the correct words.</p></div>}
-    <p role="status">{message}</p>
-    <div className="fact-box">
-      <h2>Answers from your words</h2>
-      <ul className="registration-list">{registrationFields.map(field => <li key={field}>
-        <strong>{field}</strong>: {draft.fields[field]?.value ?? 'Still needed'}
-        {draft.fields[field] && <small>From: “{draft.fields[field]!.exactText}”</small>}
-        <button type="button" className="secondary-button" onClick={() => { setActive(field); setEditing(true); setWords(''); setMessage(`Correct ${field}, then save.`); }}>Change {field}</button>
-      </li>)}</ul>
+  return <div className="register" lang={info.bcp47}>
+    <DemoBanner reminder={ui.demoBanner} />
+    <p className="lead">{ui.welcome}</p>
+    <LanguagePicker languages={language.languages} value={code} onChange={next => void pickLanguage(next)}
+      label={ui.chooseLanguage} draftLabel={ui.draftBadge} disabled={busy} />
+
+    {switchedInfo && <div className="toast" role="status">{t('switchedTo', { language: switchedInfo.nativeName })}</div>}
+    {voiceMissing && <p className="hint" role="note">{ui.voiceUnavailable}</p>}
+
+    <div className="register-grid">
+      <section className="panel question-panel" aria-labelledby="register-question" aria-busy={busy}>
+        {phase === 'loading' && <p id="register-question">…</p>}
+
+        {phase === 'emergency' && turn?.warning && correcting === null && <div className="emergency" role="alert">
+          <h2 id="register-question">⚠ {ui.emergencyTitle}</h2>
+          <p className="emergency-message">{turn.warning.message}</p>
+          <div className="button-row">
+            <button type="button" className="secondary-button" onClick={() => { unlockAudio(); void say(turn.warning!.message, sessionInfo); }}>🔊 {ui.hearAgain}</button>
+            <button type="button" className="ghost-button" onClick={() => startCorrection('problem')}>{ui.changeSomething}: {label('problem')}</button>
+          </div>
+        </div>}
+
+        {phase === 'readback' && turn?.readback && correcting === null && <div className="readback">
+          <h2 id="register-question">{ui.readbackTitle}</h2>
+          <p className="care-text">{turn.readback.text}</p>
+          <button type="button" className="secondary-button" onClick={() => { unlockAudio(); void say(turn.readback!.spokenText, sessionInfo); }}>🔊 {ui.hearAgain}</button>
+          <div className="button-row">
+            <button type="button" onClick={() => void confirmRegistration()} disabled={busy}>{ui.yesCorrect}</button>
+            <button type="button" className="ghost-button" onClick={() => setChoosingField(true)} disabled={busy}>{ui.changeSomething}</button>
+          </div>
+        </div>}
+
+        {phase === 'choose-field' && <div>
+          <h2 id="register-question">{ui.whichToChange}</h2>
+          <div className="field-choices">{fieldKeys.map(field => <button key={field} type="button" className="secondary-button" onClick={() => startCorrection(field)}>{label(field)}</button>)}</div>
+          <button type="button" className="ghost-button" onClick={() => setChoosingField(false)}>{ui.cancel}</button>
+        </div>}
+
+        {showInput && <div>
+          <h2 id="register-question" className="question-text">{prompt}</h2>
+          {!correcting && turn.nextQuestion && <button type="button" className="secondary-button" onClick={() => { unlockAudio(); void say(turn.nextQuestion!.text, sessionInfo); }}>🔊 {ui.hearAgain}</button>}
+          {turn.error && <p className="turn-error" role="alert">{turn.error}</p>}
+          <MicButton language={info} disabled={busy}
+            labels={{ speak: ui.speak, stop: ui.stop, listening: ui.listening, micUnavailable: ui.micUnavailable, notHeard: ui.notHeard }}
+            onTranscript={(text, heardLanguage) => { setWords(text); setSttLanguage(heardLanguage); setReviewing(true); setNotice(null); input.current?.focus(); }}
+            onUnavailable={message => { setNotice(message); input.current?.focus(); }}
+            onNotice={message => setNotice(message)} />
+          <label htmlFor="registration-words" className="field-label">{ui.typeHere}</label>
+          <textarea id="registration-words" ref={input} value={words} rows={3} maxLength={300}
+            onChange={event => { setWords(event.target.value); setSttLanguage(null); }}
+            onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); void submit(); } }} />
+          {reviewing && <p className="hint">{ui.reviewWords}</p>}
+          <div className="button-row">
+            <button type="button" onClick={() => void submit()} disabled={!words.trim() || busy}>{ui.send}</button>
+            {correcting && <button type="button" className="ghost-button" onClick={() => { setCorrecting(null); setWords(''); }}>{ui.cancel}</button>}
+          </div>
+        </div>}
+
+        {noticeText && <p className="notice" role="status">{noticeText}</p>}
+      </section>
+
+      <section className="panel form-panel" aria-label="Registration form">
+        <div className="eyebrow">{t('filledCount', { filled: filledCount, total: fieldKeys.length })}</div>
+        <ul className="form-rows">{fieldKeys.map(field => {
+          const filled = turn?.fields[field];
+          const fresh = turn?.filledThisTurn.includes(field) ?? false;
+          const open = openRow === field && Boolean(filled);
+          return <li key={field} className={`form-row${filled ? ' filled' : ''}${fresh ? ' fresh' : ''}`} data-field={field}>
+            <button type="button" className="form-row-button" aria-expanded={open} disabled={!filled}
+              onClick={() => setOpenRow(open ? null : field)}>
+              <span className="form-row-label">{label(field)}</span>
+              <span className="form-row-value">{filled ? filled.display ?? filled.value : ui.stillNeeded}</span>
+            </button>
+            {open && filled && <p className="from-words">{ui.fromYourWords}: “{filled.exactText}”</p>}
+          </li>;
+        })}</ul>
+      </section>
     </div>
-    {showingReadback && <div className="fact-box">
-      <h2>Read-back</h2>
-      <p className="care-text">{readback}</p>
-      <button type="button" onClick={() => { const spoken = registrationSpokenReadback(draft); if (spoken) speak(spoken); }} disabled={!speechAvailable}>Hear full read-back</button>{' '}
-      <button type="button" onClick={listen} disabled={!micAvailable}>Speak yes or no</button>{' '}
-      <button type="button" onClick={confirm} disabled={busy}>Yes, correct — get demo token</button>
-      <p className="hint">If anything is wrong, use a Change button above. Confirmation creates a fictional OPD visit only.</p>
-    </div>}
-  </section>;
+  </div>;
 }

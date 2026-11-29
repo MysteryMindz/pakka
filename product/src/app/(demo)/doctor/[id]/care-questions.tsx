@@ -19,7 +19,7 @@ export default function DoctorCareQuestions({ encounterId }: { encounterId: stri
   }, [refresh]);
   return <section className="panel" aria-label="Patient questions for doctor">
     <h2>Questions saved by the patient</h2>
-    <p className="hint">These exact words were outside the published demo instruction. Review them with the patient; this screen does not draft an answer.</p>
+    <p className="hint">The patient asked these in their own words, and the published plan did not answer them (or they were not in English). Answer them with the patient; Pakka does not draft medical answers.</p>
     {error && <p role="status">{error}</p>}
     {questions.length ? <ul>{questions.map(question => <li key={question.id}>“{question.exactText}”</li>)}</ul>
       : <p>No questions have been saved.</p>}
