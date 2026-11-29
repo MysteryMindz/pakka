@@ -94,3 +94,62 @@ select { display: block; margin: 10px 0 18px; padding: 12px; border: 1px solid #
 .emergency h2 { font-size: clamp(1.6rem, 4vw, 2.2rem); }
 .emergency-message { font-size: clamp(1.2rem, 3vw, 1.5rem); font-weight: 700; line-height: 1.45; }
 @media (prefers-reduced-motion: reduce) { .toast, .mic-button.active { animation: none; } .form-row { transition: none; } }
+
+/* Round 2 Phase 2: care plan (doctor dictation, patient cards, bridge) */
+.notes-box { min-height: 150px; font-size: 1.05rem; }
+.care-items { margin: 10px 0 0; padding: 0; list-style: none; display: grid; gap: 10px; }
+.panel .care-items li { margin: 0; }
+.care-item { padding: 14px 16px; border: 1px solid #d0d9d4; border-left: 6px solid #168654; border-radius: 10px; background: #fff; }
+.care-item.care_test { border-left-color: #2a6f97; }
+.care-item.care_warning { border-left-color: #b93939; }
+.care-item.care_avoid { border-left-color: #bd8b29; }
+.care-item.care_followup { border-left-color: #6a4c93; }
+.care-item.unparsed { border-left-color: #b93939; background: #fff3f1; }
+.care-item-head { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.kind-tag { padding: 2px 8px; border-radius: 6px; background: #e8f0eb; color: #164a3e; font-size: .78rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
+.missing-line { margin: 8px 0 0; padding: 8px 12px; border-left: 4px solid #b93939; background: #fce2df; color: #8c2020; font-weight: 700; }
+.guard-mark { padding: 0 2px; border-radius: 3px; background: #fff1cd; color: inherit; font-weight: 700; }
+.guard-mark.negation { background: #fce2df; color: #8c2020; }
+.guard-mark.drug { background: #d7efe1; }
+.dose-guard { margin: 18px 0 0; padding: 14px 16px; border: 2px solid #bd8b29; border-radius: 10px; background: #fffaf0; }
+.dose-guard legend { padding: 0 6px; font-weight: 700; color: #6b4c00; }
+.dose-guard-group { margin: 10px 0; }
+.guard-entry { display: flex; gap: 10px; align-items: center; margin: 6px 0; padding: 6px 8px; border-radius: 8px; cursor: pointer; }
+.guard-entry:hover { background: #fff1cd; }
+.guard-entry input { width: 20px; height: 20px; margin: 0; }
+.guard-entry.negation strong { color: #8c2020; }
+.guard-type { min-width: 76px; color: #6b4c00; font-size: .8rem; font-weight: 700; text-transform: uppercase; }
+.blockers { margin-top: 10px; padding: 10px 14px; border-radius: 10px; background: #fff1cd; color: #6b4c00; }
+.blockers ul { margin: 6px 0 0; }
+.playback-state { font-weight: 700; }
+.playback-state.current { color: #0c5d3c; }
+.playback-state.stale { color: #8c2020; }
+.danger-button { background: #9d2727; }
+.teach-result.difference { color: #8c2020; }
+.teach-result.review { color: #805b00; }
+.teach-result.repeated { color: #0c5d3c; }
+.care-patient h2 { font-size: clamp(1.6rem, 4vw, 2.2rem); }
+.waiting { padding: 18px; border-radius: 12px; background: #f1f8f3; font-size: 1.2rem; }
+.review-notice { padding: 12px 16px; border: 1px dashed #bd8b29; border-radius: 10px; background: #fff8e6; color: #6b4c00; }
+.care-section { margin-top: 22px; }
+.care-section h3 { margin-bottom: 8px; }
+.care-section.care_warning h3 { color: #8c2020; }
+.medicine-cards, .care-lines { margin: 0; padding: 0; list-style: none; display: grid; gap: 12px; }
+.panel .medicine-cards li, .panel .care-lines li { margin: 0; }
+.medicine-card { padding: 16px 18px; border: 1px solid #c4d2c9; border-left: 6px solid #168654; border-radius: 12px; background: #fff; }
+.medicine-line { margin: 0; font-size: clamp(1.15rem, 2.8vw, 1.45rem); line-height: 1.45; }
+.verbatim { color: #0c3d2f; }
+.medicine-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.slots { display: flex; gap: 6px; }
+.slot { padding: 6px 10px; border-radius: 999px; background: #eef1ef; color: #9aa8a2; text-decoration: line-through; }
+.slot.on { background: #d7efe1; color: #0c5d3c; font-weight: 700; text-decoration: none; }
+.chip { padding: 6px 10px; border-radius: 999px; background: #e3eef6; color: #1d4e6e; font-weight: 700; }
+.care-lines li { padding: 12px 14px; border-radius: 10px; background: #f6f8f7; font-size: 1.1rem; }
+.care-section.care_warning .care-lines li { background: #fff3f1; }
+.bridge-turns { margin: 0; padding: 0; list-style: none; display: grid; gap: 10px; }
+.panel .bridge-turns li { margin: 0; }
+.bridge-turn { max-width: 85%; padding: 10px 14px; border-radius: 14px; background: #f1f4f2; }
+.bridge-turn.mine { justify-self: end; background: #e3f1e8; }
+.bridge-turn p { margin: 4px 0 0; }
+.bridge-speaker { color: #486059; font-size: .8rem; font-weight: 700; }
+.bridge-translation { margin-top: 6px; color: #315d52; font-size: .95rem; }

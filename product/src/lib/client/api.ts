@@ -1,8 +1,4 @@
 // Typed browser client for the Phase 1 endpoints in docs/api-contract.md.
-// With NEXT_PUBLIC_FAKE_API=1 every call is answered in the browser by ./fake (no backend needed).
-import * as fake from './fake/fake-api';
-
-export const fakeApi = process.env.NEXT_PUBLIC_FAKE_API === '1';
 
 export type LanguageCode = string;
 export const fieldKeys = ['name', 'age', 'sex', 'mobile', 'location', 'problem', 'duration'] as const;
@@ -83,22 +79,18 @@ function post(url: string, body: unknown): Promise<Response> {
 }
 
 export async function getConfig(): Promise<AppConfig> {
-  if (fakeApi) return fake.getConfig();
   return json<AppConfig>(await fetch('/api/config', { cache: 'no-store' }));
 }
 
 export async function getLanguages(): Promise<LanguagesResponse> {
-  if (fakeApi) return fake.getLanguages();
   return json<LanguagesResponse>(await fetch('/api/languages', { cache: 'no-store' }));
 }
 
 export async function getI18n(code: LanguageCode): Promise<I18nPack> {
-  if (fakeApi) return fake.getI18n(code);
   return json<I18nPack>(await fetch(`/api/i18n/${encodeURIComponent(code)}`, { cache: 'no-store' }));
 }
 
 export async function postStt(audio: Blob, languageHint: LanguageCode | 'auto'): Promise<SttResult> {
-  if (fakeApi) return { kind: 'fallback' };
   const form = new FormData();
   const extension = audio.type.includes('ogg') ? 'ogg' : audio.type.includes('mp4') ? 'mp4' : audio.type.includes('wav') ? 'wav' : 'webm';
   form.append('audio', audio, `speech.${extension}`);
@@ -117,7 +109,6 @@ export async function postStt(audio: Blob, languageHint: LanguageCode | 'auto'):
 
 /** Server speech audio, or null when the browser should speak instead (204, 502, or any failure). */
 export async function fetchTts(text: string, lang: LanguageCode): Promise<Blob | null> {
-  if (fakeApi) return null;
   try {
     const response = await fetch(`/api/tts?lang=${encodeURIComponent(lang)}&text=${encodeURIComponent(text.slice(0, 500))}`);
     if (response.status !== 200) return null;
@@ -127,12 +118,10 @@ export async function fetchTts(text: string, lang: LanguageCode): Promise<Blob |
 }
 
 export async function registrationTurn(request: TurnRequest): Promise<TurnResponse> {
-  if (fakeApi) return fake.registrationTurn(request);
   return json<TurnResponse>(await post('/api/registration/turn', request));
 }
 
 export async function register(request: RegisterRequest): Promise<RegistrationReceipt> {
-  if (fakeApi) return fake.register(request);
   return json<RegistrationReceipt>(await post('/api/registration', request));
 }
 

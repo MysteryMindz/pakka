@@ -17,6 +17,20 @@ export interface LanguageState {
   infoFor: (code: LanguageCode) => LanguageInfo | null;
 }
 
+/** One UI pack by code (cached), e.g. the playback language's pack for clinical labels. */
+export function usePack(code: LanguageCode | null): I18nPack | null {
+  const [pack, setPack] = useState<I18nPack | null>(code ? packCache.get(code) ?? null : null);
+  useEffect(() => {
+    if (!code) { setPack(null); return; }
+    const cached = packCache.get(code);
+    if (cached) { setPack(cached); return; }
+    let live = true;
+    getI18n(code).then(result => { packCache.set(code, result); if (live) setPack(result); }).catch(() => { if (live) setPack(null); });
+    return () => { live = false; };
+  }, [code]);
+  return pack && pack.code === code ? pack : null;
+}
+
 /** The language list from GET /api/languages, the remembered choice, and its UI text from GET /api/i18n/[code]. */
 export function useLanguage(): LanguageState {
   const [languages, setLanguages] = useState<LanguageInfo[]>([]);

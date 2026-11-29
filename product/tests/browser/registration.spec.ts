@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 // Registration on POST /api/registration/turn. The assertions use the form rows, roles and pack UI text,
-// not question wording, so they hold for both the fake API (PW_FAKE_API=1) and the real server rules.
+// not question wording, so they hold whatever the exact server wording is.
 
 const row = (page: Page, field: string) => page.locator(`[data-field="${field}"]`);
 
@@ -21,9 +21,9 @@ async function openRegister(page: Page) {
 }
 
 // Keyless server rules fill only the asked field (contract change log); several fields per sentence need
-// an AI key, or the fake API.
-test('one sentence fills several fields (AI extractor or fake API)', async ({ page }) => {
-  test.skip(process.env.PW_FAKE_API !== '1' && !process.env.PW_AI, 'needs PW_FAKE_API=1 or an AI key (PW_AI=1)');
+// an AI key on the server (run with PW_AI=1 when ANTHROPIC_API_KEY is set).
+test('one sentence fills several fields (AI extractor)', async ({ page }) => {
+  test.skip(!process.env.PW_AI, 'needs an AI key on the server (PW_AI=1)');
   await openRegister(page);
   await answer(page, 'My name is Ramesh Nayak, I am 45, fever for 3 days');
   for (const field of ['name', 'age', 'problem', 'duration']) await expect(row(page, field)).toHaveClass(/fresh/);
