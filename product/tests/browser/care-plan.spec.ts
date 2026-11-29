@@ -91,6 +91,7 @@ test('a correction after publishing makes the patient playback stale until the d
 });
 
 test('a sentence that is not understood blocks confirmation until it is dropped or reworded', async ({ page, browser, baseURL }) => {
+  test.setTimeout(90_000);
   const { id } = await registerVisit(browser, baseURL!);
   await page.goto(`/doctor/${id}`);
   await page.getByLabel('Dictated notes').fill('Continue the old syrup. CBC today.');

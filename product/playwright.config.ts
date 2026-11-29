@@ -1,8 +1,16 @@
+import { mkdirSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
 import { defineConfig, devices } from '@playwright/test';
 
 // PW_PORT lets two worktrees run journeys at once (backend 3100, frontend e.g. 3200).
 const port = Number(process.env.PW_PORT ?? 3100);
 const baseURL = `http://localhost:${port}`;
+// Journeys use their own database file (test accounts and test visits never touch data/pakka.db).
+// It lives in the git-ignored data/ folder, not test-results/, which Playwright empties at the start of a run.
+export const testDbPath = resolve(__dirname, 'data', 'e2e', 'pakka-e2e.db');
+mkdirSync(dirname(testDbPath), { recursive: true });
+// Global setup's create-user runs in this process, so it reads the same file.
+process.env.PAKKA_DB_PATH = testDbPath;
 
 export default defineConfig({
   testDir: './tests/browser',
@@ -22,6 +30,7 @@ export default defineConfig({
     command: `npm run dev -- -p ${port}`,
     url: baseURL,
     reuseExistingServer: false,
-    timeout: 60_000
+    timeout: 60_000,
+    env: { PAKKA_DB_PATH: testDbPath }
   }
 });

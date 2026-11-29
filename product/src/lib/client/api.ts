@@ -8,7 +8,7 @@ export interface AppConfig {
   demoMode: boolean;
   /** `synthetic` (default): fictional data only, notice shown. `real`: protections verified at server start. */
   dataMode?: 'synthetic' | 'real';
-  /** False only while the backend's temporary PAKKA_AUTH_ENFORCE=off switch is on (synthetic mode). */
+  /** Always true: logins are enforced. Kept by the server for compatibility. */
   authEnforced?: boolean;
   providers: { ai: 'claude' | 'rules'; stt: 'sarvam' | 'browser'; tts: 'sarvam' | 'browser' };
 }

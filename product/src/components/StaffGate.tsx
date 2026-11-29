@@ -5,11 +5,10 @@
 // page guard and the APIs enforce the same rules; this is the visible half.
 import Link from 'next/link';
 import { createContext, useContext, useEffect, useState } from 'react';
-import { getConfig } from '@/lib/client/api';
 import { authRedirect, homeFor, logout, me, roleLabel, type Role, type SessionUser } from '@/lib/client/auth-api';
 
 const UserContext = createContext<SessionUser | null>(null);
-/** The signed-in person, or null while logins are switched off (synthetic test mode only). */
+/** The signed-in person on this page. */
 export const useStaffUser = () => useContext(UserContext);
 
 const nav: { href: (user: SessionUser) => string; label: string; roles: Role[] }[] = [
@@ -21,7 +20,7 @@ const nav: { href: (user: SessionUser) => string; label: string; roles: Role[] }
 
 export default function StaffGate({ roles, children }: { roles: Role[]; children: React.ReactNode }) {
   const [user, setUser] = useState<SessionUser | null>(null);
-  const [state, setState] = useState<'checking' | 'ok' | 'open' | 'forbidden' | 'error'>('checking');
+  const [state, setState] = useState<'checking' | 'ok' | 'forbidden' | 'error'>('checking');
 
   useEffect(() => {
     let live = true;
@@ -34,9 +33,6 @@ export default function StaffGate({ roles, children }: { roles: Role[]; children
         setState(roles.includes(current.role) ? 'ok' : 'forbidden');
       } catch (error) {
         if (!live) return;
-        // While the backend's temporary "logins off" switch is on, pages open without a user, as the APIs do.
-        const config = await getConfig().catch(() => null);
-        if (config && config.authEnforced === false) { setState('open'); return; }
         const target = authRedirect(error);
         if (target) window.location.assign(target); else setState('error');
       }
