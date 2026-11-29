@@ -76,7 +76,12 @@
     "durationLabels": { "day": "days", "week": "weeks", "month": "months", "year": "years" },
     "namePrefixes": ["my name is", "i am", "i'm", "this is", "name is"],
     "nameSuffixes": [],
-    "hedges": ["maybe", "perhaps", "about", "around", "approximately", "roughly", "or", "probably"]
+    "hedges": ["maybe", "perhaps", "about", "around", "approximately", "roughly", "or", "probably"],
+    "timesWords": ["times", "time"],
+    "frequencyWords": { "once": 1, "twice": 2, "thrice": 3, "daily": 1, "od": 1, "bd": 2, "tds": 3 },
+    "beforeFood": ["before food", "before eating", "before meals", "before meal", "empty stomach"],
+    "afterFood": ["after food", "after eating", "after meals", "after meal"],
+    "tabletWords": ["tablet", "tablets", "tab", "capsule", "capsules", "pill", "pills"]
   },
   "danger": ["chest pain", "can't breathe", "cant breathe", "cannot breathe", "can not breathe", "severe bleeding", "unconscious"],
   "switchPhrases": ["english", "speak english", "english please", "in english", "change to english"],

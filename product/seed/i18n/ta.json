@@ -85,7 +85,12 @@
     "durationLabels": { "day": "நாட்கள்", "week": "வாரங்கள்", "month": "மாதங்கள்", "year": "வருடங்கள்" },
     "namePrefixes": ["என் பெயர்", "என்னுடைய பெயர்", "என் பேர்", "en peyar", "en per"],
     "nameSuffixes": ["ஆகும்", "தான்"],
-    "hedges": ["இருக்கலாம்", "சுமார்", "அல்லது", "கிட்டத்தட்ட", "sumaar", "allathu"]
+    "hedges": ["இருக்கலாம்", "சுமார்", "அல்லது", "கிட்டத்தட்ட", "sumaar", "allathu"],
+    "timesWords": ["முறை", "வேளை", "தடவை", "murai", "vela", "velai", "thadavai"],
+    "frequencyWords": { "தினமும்": 1, "daily": 1, "once": 1, "twice": 2 },
+    "beforeFood": ["சாப்பாட்டுக்கு முன்", "சாப்பிடுவதற்கு முன்", "சாப்பிடும் முன்", "உணவுக்கு முன்", "sappattukku mun", "verum vayitril", "வெறும் வயிற்றில்"],
+    "afterFood": ["சாப்பாட்டுக்குப் பிறகு", "சாப்பாட்டுக்கு பிறகு", "சாப்பிட்ட பிறகு", "சாப்பிட்டதும்", "உணவுக்குப் பின்", "sappattukku piragu", "saapitta piragu"],
+    "tabletWords": ["மாத்திரை", "மாத்திரைகள்", "maathirai", "mathirai", "tablet"]
   },
   "danger": [
     "நெஞ்சு வலி", "நெஞ்சுவலி", "nenju vali", "nenjuvali", "மூச்சு விட முடியவில்லை", "மூச்சு திணறல்", "moochu vida mudiyala",

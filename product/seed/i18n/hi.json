@@ -85,7 +85,12 @@
     "durationLabels": { "day": "दिन", "week": "हफ़्ते", "month": "महीने", "year": "साल" },
     "namePrefixes": ["मेरा नाम", "mera naam", "mera nam", "नाम", "naam", "मैं", "main"],
     "nameSuffixes": ["है", "हूँ", "हूं", "hai", "hoon", "hun"],
-    "hedges": ["शायद", "लगभग", "करीब", "या", "shayad", "lagbhag", "kareeb", "ya"]
+    "hedges": ["शायद", "लगभग", "करीब", "या", "shayad", "lagbhag", "kareeb", "ya"],
+    "timesWords": ["बार", "baar", "bar", "dafa", "दफ़ा", "दफा"],
+    "frequencyWords": { "रोज़": 1, "रोज": 1, "daily": 1, "once": 1, "twice": 2 },
+    "beforeFood": ["खाने से पहले", "खाना खाने से पहले", "भोजन से पहले", "khane se pehle", "khana khane se pehle", "खाली पेट"],
+    "afterFood": ["खाने के बाद", "खाना खाने के बाद", "भोजन के बाद", "khane ke baad", "khana khane ke baad", "khane ke bad"],
+    "tabletWords": ["गोली", "गोलियाँ", "गोलियां", "टैबलेट", "goli", "tablet", "कैप्सूल"]
   },
   "danger": [
     "सीने में दर्द", "छाती में दर्द", "seene mein dard", "seene me dard", "chhati mein dard", "chhati me dard",

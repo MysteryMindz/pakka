@@ -73,7 +73,7 @@ describe('login, sessions and lockout', () => {
     expect(() => store.login('admin', PASSWORD, 'device-x', now)).toThrow(/Too many/);
     expect(store.login('admin', PASSWORD, 'device-y', now).user.role).toBe('admin');
     store.close();
-  });
+  }, 30_000); // 30 deliberately slow (scrypt) password checks
 
   it('expires sessions after 30 idle minutes or 8 hours, and on logout', () => {
     const { store } = storeWithAdmin();

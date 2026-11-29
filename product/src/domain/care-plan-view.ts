@@ -8,6 +8,7 @@ import { packFor } from './language-packs';
 import { languageInfo, type LanguageCode } from './languages';
 import type { Encounter } from './model';
 import { doseGuard, structureNotes } from './notes';
+import { comparePlanTeachBack, readPlanTeachBackAttempt } from './teachback-plan';
 
 export interface MedicineView {
   name: string; strength: string | null; form: string | null; dose: string | null; timesPerDay: number | null;
@@ -136,7 +137,20 @@ export function playbackLanguage(requested: LanguageCode): { language: LanguageC
     notice: `Playback is in English. ${languageInfo[requested].name} is awaiting review by a fluent speaker.` };
 }
 
-export function carePlanView(encounter: Encounter, playbackOutput: OutputState, requested: LanguageCode, view: 'doctor' | 'patient') {
+/** P3 teach-back block: the latest attempt compared with the plan it was made against. */
+function teachbackView(encounter: Encounter, playbackOutput: OutputState, current: boolean, plan: ReturnType<typeof currentCarePlan>, attemptAt: string | null) {
+  const fact = encounter.facts.findLast(item => item.id === 'teachback-attempt');
+  const attempt = fact && fact.status !== 'withdrawn' ? readPlanTeachBackAttempt(fact.value, fact.source.exactText) : null;
+  if (!attempt) return { status: 'none' as const };
+  const base = { attempt: { exactText: attempt.text, language: attempt.language, at: attemptAt } };
+  if (!current || attempt.playbackRevision !== playbackOutput.sourceRevision) {
+    return { status: 'stale' as const, ...base, result: null, resultText: null, perMedicine: [] };
+  }
+  const medicines = plan.entries.flatMap(entry => entry.item.type === 'medicine' ? [{ factId: entry.factId, item: entry.item }] : []);
+  return { status: 'current' as const, ...base, ...comparePlanTeachBack(medicines, attempt.text, attempt.language) };
+}
+
+export function carePlanView(encounter: Encounter, playbackOutput: OutputState, requested: LanguageCode, view: 'doctor' | 'patient', attemptAt: string | null = null) {
   const plan = currentCarePlan(encounter);
   const blockers = planBlockers(plan);
   const language = playbackLanguage(requested);
@@ -163,7 +177,7 @@ export function carePlanView(encounter: Encounter, playbackOutput: OutputState, 
       ...language,
       lines,
     },
-    teachback: { status: 'none' as const },
+    teachback: teachbackView(encounter, playbackOutput, current, plan, attemptAt),
     guide: { status: 'not_created' as const },
   };
 }

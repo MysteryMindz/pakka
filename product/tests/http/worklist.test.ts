@@ -82,5 +82,5 @@ describe('doctor worklist (A9a)', () => {
     expect(GET(new Request(`${ORIGIN}/api/doctor/visits?day=yesterday`, { headers: { cookie } })).status).toBe(422);
     const empty = await GET(new Request(`${ORIGIN}/api/doctor/visits?day=2020-01-01`, { headers: { cookie } })).json();
     expect(empty.visits).toEqual([]);
-  });
+  }, 30_000); // several real (scrypt) logins and a file database
 });

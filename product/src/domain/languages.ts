@@ -79,6 +79,15 @@ export interface LanguagePack {
     nameSuffixes: string[];
     /** Uncertainty words ("maybe", "about", "or"). A numeric answer containing one is refused, never guessed. */
     hedges: string[];
+    /** Words that follow a number to mean "times" ("two times", "दो बार", "இரண்டு வேளை"). */
+    timesWords: string[];
+    /** Single words meaning a count of times a day ("once", "twice"). */
+    frequencyWords: Record<string, number>;
+    /** Phrases for food timing in a repeat-back. */
+    beforeFood: string[];
+    afterFood: string[];
+    /** Words for a tablet or capsule ("tablet", "गोली", "மாத்திரை"). */
+    tabletWords: string[];
   };
   /** Danger phrases (lower case). A limited phrase check, not triage. */
   danger: string[];
@@ -153,6 +162,16 @@ export function validatePack(expected: LanguageCode, data: unknown): LanguagePac
       namePrefixes: wordList(expected, 'words.namePrefixes', words.namePrefixes, true),
       nameSuffixes: wordList(expected, 'words.nameSuffixes', words.nameSuffixes, true),
       hedges: wordList(expected, 'words.hedges', words.hedges),
+      timesWords: wordList(expected, 'words.timesWords', words.timesWords),
+      frequencyWords: (() => {
+        const value = words.frequencyWords as Record<string, unknown> | undefined;
+        if (!value || typeof value !== 'object') fail(expected, 'words.frequencyWords');
+        for (const [word, count] of Object.entries(value)) if (!Number.isInteger(count) || (count as number) < 1 || (count as number) > 6) fail(expected, `words.frequencyWords.${word}`);
+        return Object.fromEntries(Object.entries(value).map(([word, count]) => [word.trim().toLowerCase(), count as number]));
+      })(),
+      beforeFood: wordList(expected, 'words.beforeFood', words.beforeFood),
+      afterFood: wordList(expected, 'words.afterFood', words.afterFood),
+      tabletWords: wordList(expected, 'words.tabletWords', words.tabletWords),
     },
     danger: wordList(expected, 'danger', pack.danger),
     switchPhrases: wordList(expected, 'switchPhrases', pack.switchPhrases),
