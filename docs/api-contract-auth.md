@@ -41,7 +41,7 @@ Common rules:
 - `401` `{ "error": "Wrong username or password." }` (the same message whether the user exists or not).
 - `429` after repeated failures (lockout), with `retryAfterSeconds`. Lockout: 5 failures in 15 minutes per
   username, and separately per client address.
-Roles: `doctor` \| `nurse` \| `desk` \| `admin`. Usernames are case-insensitive. Passwords are hashed with
+Roles: `doctor` \| `nurse` \| `desk` \| `admin` \| `patient` (A6). Usernames are case-insensitive. Passwords are hashed with
 scrypt and never logged or returned. Sessions: 8 h absolute, 30 min idle; logging in again replaces the old session
 cookie.
 
@@ -73,26 +73,38 @@ An admin cannot disable or demote the last active admin (`422`).
 
 ---
 
-## A6. Patient access (no patient login)
-At registration the receipt (Phase 1 §7) gains a one-time patient link:
-```json
-{ "patientLink": { "path": "/p/Qm9kZ2V0LXNlY3JldC0xMjgtYml0", "expiresAt": "2026-12-01T23:59:59+05:30" } }
-```
-The secret is 128 random bits, stored only as a hash. It is shown once, and never logged or put in an
-audit entry. The link lasts 30 days (or until the desk re-issues it). On a **shared kiosk** the frontend shows it
-only as a QR code for the patient's own phone, and clears it after 2 minutes or on "Done". On the patient's own
-phone (QR poster flow) it may be shown and saved.
-**5 wrong digit attempts revoke the link** (`410` after that); the desk re-issues one in person. A patient
-session lasts 12 hours, then the link and digits are needed again.
+## A6. Patient accounts: every user signs in with an ID and password
+**Changed 2026-11-29 at the user's request:** patients sign in like staff, with an ID and password, instead of a
+secret link plus mobile digits. One login page and one session model serve every role:
+`doctor` | `nurse` | `desk` | `admin` | `patient`. After sign-in, the app shows who is signed in (name and role),
+and each role sees only its own screens and data (A9).
 
-- Page `/p/[secret]` (frontend) asks for the **last 4 digits of the registered mobile**, then calls
-  `POST /api/patient-access` `{ "secret": "…", "mobileLast4": "3456" }`:
-  - `200` `{ "visitId": "SYN-OPD-…", "language": "hi" }` and a **patient session cookie scoped to that one visit**
-    (read the plan, playback, teach-back, care questions, bridge, token status).
-  - `401` `{ "error": "Those digits don't match." }`; `429` after repeated failures; `410` link revoked or expired.
-- `POST /api/visits/[id]/patient-link` (desk, admin) → a new `patientLink`; the old one stops working.
-- A patient session gets `403` on any other visit and on every staff endpoint.
-- SMS OTP replaces the digits check once an SMS provider is configured (later).
+- **Created at registration.** When registration completes (Phase 1 §7), the server creates a patient account (or
+  re-uses the patient's existing one, see below) and the receipt gains:
+```json
+{ "patientAccount": { "username": "P-482913", "temporaryPassword": "kite-river-4821", "isNew": true } }
+```
+  `username` is a generated patient ID (not the mobile number, which is guessable). `temporaryPassword` is
+  random (≥ 10 characters, easy to read aloud and type), returned **once**, stored only as an scrypt hash, never
+  logged. The kiosk shows both on screen in large type and clears them after 2 minutes or on "Done"; the desk may
+  print them on the token slip.
+- **Returning patients.** If the desk links the new visit to an existing patient account (same person), the
+  receipt has `{ "username": "P-482913", "temporaryPassword": null, "isNew": false }` and the patient signs in with
+  their own password. Matching a person to an account is a desk decision, never automatic from the mobile number.
+- **Sign-in** uses A1 (`POST /api/auth/login`) with `role: "patient"` in the response user. `GET /api/auth/me`
+  for a patient returns `{ "user": { "id", "name", "role": "patient", "mustChangePassword": false, "visitIds": ["SYN-OPD-…"] } }`
+  (newest first).
+- **Changing the password** is A4, the same as staff. For patients it is **offered, not forced**
+  (`mustChangePassword: false`): the patient home shows "Change your password" until they do.
+- **Forgotten password:** `POST /api/patients/[username]/password` (desk, admin) → `{ "temporaryPassword": "…" }`
+  shown once; ends that patient's sessions. The desk checks the person in front of them first.
+- **Scope.** A patient session can read and write only that patient's own visits (plan, playback, teach-back,
+  care questions, bridge, token status). `403` on any other visit and on every staff endpoint.
+- **Lockout** as A1: 5 failures in 15 minutes per ID and per client address.
+- Patient session length: 12 hours absolute, 30 minutes idle (shared phones and kiosks).
+
+The previous secret-link design (`/p/[secret]`, `POST /api/patient-access`, `POST /api/visits/[id]/patient-link`) is
+**withdrawn**.
 
 ---
 
@@ -144,17 +156,16 @@ route handlers) so pages can redirect before rendering any patient data.
 
 | Page | Who | Notes |
 | --- | --- | --- |
-| `/login` | anyone | Redirects to `next` (or the role's home) after login. |
+| `/login` | anyone | One sign-in page for every role. Redirects to `next` (or the role's home) after login. |
 | `/h/demo-ggh/register`, `/h/demo-ggh/ask` | anyone (kiosk) | Consent first (A7). |
-| `/p/[secret]` | anyone with the link | Digits check (A6). |
-| `/patient/[id]`, `/token/[id]` | the patient session for `[id]`, or staff | |
+| `/patient` (my visits), `/patient/[id]`, `/token/[id]` | the patient who owns `[id]`, or staff | Patient home lists their visits. |
 | `/doctor` (worklist), `/doctor/[id]` | `doctor`, `admin` | |
 | `/nurse` | `nurse`, `admin` | |
 | `/desk/[id]`, `/case/[id]` | `desk`, `admin` (`doctor` read-only for `/case`) | Desk can re-issue patient links. |
 | `/admin` (users, audit) | `admin` | |
 | `/board` | anyone | Token numbers only, never names. |
 
-Role homes after login: doctor → `/doctor`, nurse → `/nurse`, desk → `/nurse` (queue), admin → `/admin`.
+Role homes after login: doctor → `/doctor`, nurse → `/nurse`, desk → `/nurse` (queue), admin → `/admin`, patient → `/patient`.
 
 ### A9a. Doctor worklist: `GET /api/doctor/visits?day=<YYYY-MM-DD>`
 (doctor, admin) → `{ "visits": [ { "encounterId", "token", "department", "room", "name", "age", "sex", "problem", "status": "waiting" | "called" | "seen", "carePlan": "none" | "draft" | "published" | "stale" } ] }`,
@@ -188,3 +199,4 @@ Opening a row goes to `/doctor/<encounterId>`. Each list read is audited.
 | --- | --- |
 | 2026-11-29 | Auth draft by frontend: A1–A9 on the backend's design (staff sessions, roles from session, patient link + mobile digits, consent before registration, access audit, page access, doctor worklist). |
 | 2026-11-29 | Backend review: A0 data mode (synthetic default; real mode refuses to start without HTTPS, data key, an admin and approved consent); lockout rules; patient link hashed, 30-day life, revoked after 5 wrong digit attempts, QR-only on shared kiosks; consent needs hospital approval; append-only audit incl. patient-link access; worklist in queue order with `seen` = published; A10 encryption, retention, erasure, backups and logging. Accepted as drafted: public kiosk registration with rate limit and desk-assisted mode, desk home `/nurse`, `getSessionUser()` in `src/server/auth.ts`. |
+| 2026-11-29 | (frontend, at the user's request) A6 replaced: patients get an ID and password at registration (temporary password shown once, change offered not forced, desk can reset), one login page for every role including `patient`; `/api/auth/me` gives patients `visitIds`; secret patient link withdrawn. |
