@@ -4,7 +4,7 @@ This directory is the staged Next.js/TypeScript product. It is the default app i
 
 ## Baseline before migration
 
-On 28 November 2026, `npm test` in the repository root passed 5/5 existing tests. The original app remains runnable through the Compose `legacy` profile on port 3002. The default Compose service now points to this product, but the container itself could not be tested in the current environment because Docker is unavailable.
+On 28 November 2026, `npm test` in the repository root passed 5/5 existing tests. The original app remains runnable through the Compose `legacy` profile on port 3002. The default Compose service points to this product. Docker is unavailable on the development machine; GitHub Actions verified keyless Compose startup on Linux on 29 November.
 
 ## Local development
 
@@ -16,6 +16,8 @@ Open `/h/demo-ggh/register` for one-question-at-a-time English voice registratio
 The danger phrase now creates a **synthetic nurse inbox alert**, and a demo nurse can acknowledge it. The patient page says when alert delivery fails; even a delivered demo alert is not an emergency dispatch. `/h/demo-ggh/ask` answers practical questions only from `seed/hospital-info.json`, shows the source version, and refers unknown or clinical questions to staff. The hospital layout is fictional. No real nurse, hospital, or emergency service receives these alerts.
 
 The patient repeat-back comparison flags missing or different medicine details for clinician review. Repeating the expected words does not establish that a person understood them. An instruction correction makes prior playback and repeat-back stale.
+
+On the same patient page, a care-plan question can be spoken through supported browser recognition or typed, then reviewed before asking. Narrow questions about the current doctor-confirmed fictional instruction receive a source-linked answer. Anything outside that instruction is saved verbatim for the doctor view; the app gives no new medical advice. The current instruction grammar cannot capture meals, interactions, follow-up visits, multiple medicines, or other real care-plan details, so those questions are deferred. A correction makes the prior instruction unavailable for answers until it is reviewed and published again.
 
 The Ayushman desk at `/desk/SYN-IPD-001` compares a doctor-confirmed stent size with an uploaded PNG/JPEG/PDF label. Uploads store real bytes in the local SQLite database; they start unreviewed, and the demo Mitra must inspect the file and enter the size printed on it. A mismatch remains blocked until the doctor confirms a correction. Removing or replacing the file removes its review. The checklist is explicitly illustrative, **not an official PM-JAY rule**; the reviewer name is a demo label, not authenticated identity, and the app cannot verify that the typed size truly appears on the file.
 

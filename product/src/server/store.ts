@@ -34,6 +34,12 @@ export interface ClaimAcknowledgment {
   evidenceSha256: string;
   at: string;
 }
+export interface CareQuestion {
+  id: string;
+  exactText: string;
+  planRevision: number | null;
+  at: string;
+}
 
 const outputKinds: OutputKind[] = ['patient_playback', 'teachback', 'claim_pack'];
 
@@ -109,6 +115,15 @@ export class VisitStore {
         at TEXT NOT NULL,
         FOREIGN KEY (encounter_id) REFERENCES encounters(id)
       );
+      CREATE TABLE IF NOT EXISTS care_questions (
+        id TEXT PRIMARY KEY,
+        encounter_id TEXT NOT NULL,
+        action_id TEXT NOT NULL UNIQUE,
+        exact_text TEXT NOT NULL,
+        plan_revision INTEGER,
+        at TEXT NOT NULL,
+        FOREIGN KEY (encounter_id) REFERENCES encounters(id)
+      );
     `);
   }
 
@@ -130,6 +145,7 @@ export class VisitStore {
       this.db.prepare('DELETE FROM outputs WHERE encounter_id = ?').run(id);
       this.db.prepare('DELETE FROM attachments WHERE encounter_id = ?').run(id);
       this.db.prepare('DELETE FROM claim_acknowledgments WHERE encounter_id = ?').run(id);
+      this.db.prepare('DELETE FROM care_questions WHERE encounter_id = ?').run(id);
       this.db.prepare('DELETE FROM encounters WHERE id = ?').run(id);
       this.db.prepare('INSERT INTO encounters (id, revision, payload) VALUES (?, ?, ?)')
         .run(id, 0, JSON.stringify(fresh));
@@ -168,6 +184,34 @@ export class VisitStore {
     if (!meta) return null;
     const row = this.db.prepare('SELECT content FROM attachments WHERE encounter_id = ? AND id = ?').get(encounterId, id) as { content: Uint8Array } | undefined;
     return row ? { meta, bytes: Buffer.from(row.content) } : null;
+  }
+
+  listCareQuestions(encounterId: string): CareQuestion[] {
+    const rows = this.db.prepare('SELECT id, exact_text, plan_revision, at FROM care_questions WHERE encounter_id = ? ORDER BY rowid')
+      .all(encounterId) as { id: string; exact_text: string; plan_revision: number | null; at: string }[];
+    return rows.map(row => ({ id: row.id, exactText: row.exact_text, planRevision: row.plan_revision, at: row.at }));
+  }
+
+  addCareQuestion(encounterId: string, actionId: string, exactText: string, planRevision: number | null): CareQuestion {
+    this.db.exec('BEGIN IMMEDIATE');
+    try {
+      const prior = this.db.prepare('SELECT encounter_id, id, exact_text, plan_revision, at FROM care_questions WHERE action_id = ?')
+        .get(actionId) as { encounter_id: string; id: string; exact_text: string; plan_revision: number | null; at: string } | undefined;
+      if (prior) {
+        if (prior.encounter_id !== encounterId || prior.exact_text !== exactText) throw new Error('Action ID reused with different input');
+        this.db.exec('COMMIT');
+        return { id: prior.id, exactText: prior.exact_text, planRevision: prior.plan_revision, at: prior.at };
+      }
+      if (!this.db.prepare('SELECT 1 FROM encounters WHERE id = ?').get(encounterId)) throw new Error('Visit not found');
+      const question = { id: randomUUID(), exactText, planRevision, at: new Date().toISOString() };
+      this.db.prepare('INSERT INTO care_questions (id, encounter_id, action_id, exact_text, plan_revision, at) VALUES (?, ?, ?, ?, ?, ?)')
+        .run(question.id, encounterId, actionId, exactText, planRevision, question.at);
+      this.db.exec('COMMIT');
+      return question;
+    } catch (error) {
+      this.db.exec('ROLLBACK');
+      throw error;
+    }
   }
 
   uploadAttachment(id: string, expectedRevision: number, actionId: string, fingerprint: string, input: { attachmentId: string; name: string; mime: string; sha256: string; bytes: Uint8Array }) {

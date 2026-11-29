@@ -27,6 +27,7 @@ The [core runbook](product/docs/core-runbook.md) gives the exact doctor → pati
 - A synthetic nurse alert inbox records explicit danger phrases and acknowledgments; failed delivery is shown to the patient. A voice question screen answers only from versioned, fictional hospital information and routes unknown questions to staff.
 - Doctor proposal and confirmation of a narrow implant-size fact and fictional medication instruction.
 - English browser playback and patient repeat-back with a doctor-visible discrepancy; typed fallback when speech APIs are missing.
+- A patient can ask a voice-reviewed care-plan question. Answers use only the current doctor-confirmed instruction and show its exact words; unanswered questions persist for the doctor to see.
 - A separate illustrative claims checklist, uploaded document bytes, human-entered document review, and a blocked conflict when note and label disagree.
 - Synthetic doctor acknowledgment and a versioned PDF that becomes unavailable for new export after a relevant edit.
 
@@ -34,7 +35,7 @@ Wispr Flow can dictate into focused text fields when installed. Browser speech r
 
 ## Verify
 
-From `product/`, run `npm test`, `npm run typecheck`, `npm run build`, and `npm run test:e2e`. The integrated browser journey is `product/tests/browser/core-journey.spec.ts`. Docker smoke testing requires Docker on the machine.
+From `product/`, run `npm test`, `npm run typecheck`, `npm run build`, and `npm run test:e2e`. The integrated browser journey is `product/tests/browser/core-journey.spec.ts`. [GitHub Actions](https://github.com/MysteryMindz/pakka/actions) checks these and the Docker startup on Linux after each push; the first two runs passed.
 
 ## Earlier demo
 

@@ -3,10 +3,11 @@ import { createHash } from 'node:crypto';
 import { applyFactCommand, type ActorRole, type FactCommand } from '../domain/commands';
 import { currentFact } from '../domain/commands';
 import { readInstruction } from '../domain/instructions';
+import { answerCareQuestion } from '../domain/care-questions';
 import { canonicalImplantSize, demoAngioplastyRule, evaluateClaim } from '../domain/claims';
 import { buildClaimPackPdf } from './exports';
 import type { Encounter, OutputKind } from '../domain/model';
-import { RevisionConflict, VisitStore, type VisitSnapshot } from './store';
+import { RevisionConflict, VisitStore, type CareQuestion, type VisitSnapshot } from './store';
 
 export { RevisionConflict };
 
@@ -28,6 +29,9 @@ interface AttachmentAction { encounterId: string; expectedRevision: number; acti
 export interface UploadAttachmentInput extends AttachmentAction { name: string; mime: string; bytes: Uint8Array; }
 export interface ReviewAttachmentInput extends AttachmentAction { reviewedValue: string; reviewer: string; }
 export interface AcknowledgeInput { encounterId: string; expectedRevision: number; actionId: string; actorRole: ActorRole; typedName: string; registration: string; }
+export type CareQuestionResult =
+  | { kind: 'answered'; answer: string; sourceText: string; sourceRevision: number; saved: false }
+  | { kind: 'deferred'; answer: string; saved: true; question: CareQuestion };
 
 function requireSyntheticMitra(input: AttachmentAction): void {
   if (!/^SYN-[A-Za-z0-9-]+$/.test(input.encounterId)) throw new Error('Attachments are available only for synthetic cases');
@@ -57,7 +61,25 @@ export class VisitService {
   create(encounter: Encounter): void { this.store.create(encounter); }
   get(id: string): VisitSnapshot | null { return this.store.get(id); }
   getAttachment(id: string, attachmentId: string) { return this.store.getAttachment(id, attachmentId); }
+  listCareQuestions(id: string): CareQuestion[] { return this.store.listCareQuestions(id); }
   resetSyntheticCase(id: string): VisitSnapshot { return this.store.resetSyntheticCase(id); }
+
+  askCareQuestion(input: { encounterId: string; actionId: string; exactText: string }): CareQuestionResult {
+    if (!/^SYN-[A-Za-z0-9-]+$/.test(input.encounterId)) throw new Error('Only synthetic cases are available');
+    if (!input.actionId.trim()) throw new Error('Action ID required');
+    const exactText = input.exactText.trim();
+    if (exactText.length < 3 || exactText.length > 280) throw new Error('Question must be 3 to 280 characters');
+    const snapshot = this.store.get(input.encounterId);
+    if (!snapshot) throw new Error('Visit not found');
+    const fact = currentFact(snapshot.encounter, 'care-instruction');
+    const instruction = fact && fact.status === 'confirmed' && snapshot.outputs.patient_playback.status === 'current'
+      ? readInstruction(fact.value) : null;
+    const current = instruction && fact?.source.exactText === instruction.exactText ? instruction : null;
+    const answer = current ? answerCareQuestion(current, exactText) : null;
+    if (answer && fact) return { kind: 'answered', answer, sourceText: fact.source.exactText!, sourceRevision: fact.revision, saved: false };
+    const question = this.store.addCareQuestion(input.encounterId, input.actionId, exactText, fact?.revision ?? null);
+    return { kind: 'deferred', answer: 'The current confirmed instruction does not answer that. Your exact question is saved for the doctor. For medical concerns now, speak to a clinician.', saved: true, question };
+  }
 
   uploadAttachment(input: UploadAttachmentInput): CommandResult {
     requireSyntheticMitra(input);

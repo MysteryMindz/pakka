@@ -27,6 +27,40 @@ afterEach(() => {
 const source = { kind: 'staff_turn' as const, id: 'turn-1', exactText: 'Take one tablet three times daily.' };
 
 describe('shared visit service', () => {
+  it('answers from a current published instruction and saves unsupported questions for the doctor', () => {
+    const path = testDatabase();
+    const service = new VisitService(path);
+    const id = 'SYN-IPD-QUESTIONS';
+    service.create(createEncounter(id, 'inpatient'));
+    const words = 'Take DemoMed 10 mg, one tablet three times a day for two days.';
+    service.execute({ encounterId: id, expectedRevision: 0, actionId: 'plan', actorRole: 'doctor',
+      command: { type: 'propose', factId: 'care-instruction', kind: 'clinical_instruction', value: JSON.stringify(parseInstruction(words)),
+        source: { kind: 'staff_turn', id: 'plan-turn', exactText: words }, actorRole: 'doctor' } });
+    service.execute({ encounterId: id, expectedRevision: 1, actionId: 'confirm-plan', actorRole: 'doctor',
+      command: { type: 'confirm', factId: 'care-instruction', actorRole: 'doctor' } });
+    expect(service.askCareQuestion({ encounterId: id, actionId: 'early', exactText: 'How many days?' }).kind).toBe('deferred');
+    service.publishOutput(id, 'patient_playback', 2, 'publish-plan', 'doctor');
+    const answer = service.askCareQuestion({ encounterId: id, actionId: 'duration', exactText: 'How many days?' });
+    expect(answer).toMatchObject({ kind: 'answered', sourceText: words });
+    expect(answer.answer).toContain('two days');
+    const unknown = service.askCareQuestion({ encounterId: id, actionId: 'food', exactText: 'Which tablet after food?' });
+    expect(unknown).toMatchObject({ kind: 'deferred', saved: true });
+    expect(service.askCareQuestion({ encounterId: id, actionId: 'food', exactText: 'Which tablet after food?' })).toEqual(unknown);
+    expect(() => service.askCareQuestion({ encounterId: id, actionId: 'food', exactText: 'When next?' })).toThrow(/action id/i);
+    expect(service.listCareQuestions(id).map(item => item.exactText)).toEqual(['How many days?', 'Which tablet after food?']);
+    service.close();
+
+    const reopened = new VisitService(path);
+    expect(reopened.listCareQuestions(id)).toHaveLength(2);
+    reopened.execute({ encounterId: id, expectedRevision: 3, actionId: 'correct-plan', actorRole: 'doctor',
+      command: { type: 'correct', factId: 'care-instruction', value: JSON.stringify(parseInstruction('Take DemoMed 10 mg, one tablet twice a day for two days.')),
+        source: { kind: 'staff_turn', id: 'correct-turn', exactText: 'Take DemoMed 10 mg, one tablet twice a day for two days.' }, actorRole: 'doctor' } });
+    expect(reopened.askCareQuestion({ encounterId: id, actionId: 'stale', exactText: 'How many times a day?' }).kind).toBe('deferred');
+    reopened.resetSyntheticCase(id);
+    expect(reopened.listCareQuestions(id)).toEqual([]);
+    reopened.close();
+  });
+
   it('persists a source-linked fact and audit event across reopen', () => {
     const path = testDatabase();
     const first = new VisitService(path);

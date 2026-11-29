@@ -11,12 +11,13 @@ For local development with Node.js 24.15+, run `npm ci` and `npm run dev` from `
 1. Open `/case/SYN-IPD-001` and select **Reset synthetic case**. This resets only the fictional case.
 2. In the doctor view, enter the exact instruction `Take DemoMed 10 mg, one tablet three times a day for two days.` Confirm its parsed details and publish it.
 3. In the patient view, play the published English instruction or read its transcript. Repeat back `DemoMed 10 mg, one tablet twice a day for two days.` The doctor view should flag the frequency difference. Speech input can use Wispr Flow in a focused field when installed, supported browser recognition, or the typed fallback.
+   Ask `How many days?` in the patient care-plan question box. Pakka should answer `two days` and show the exact doctor words. Ask `Which tablet after food?`; it should save the question without inventing a meal instruction. The doctor view lists that exact question. After the doctor edits the instruction, repeat `How many days?` before republication and confirm it is deferred rather than answered from stale text.
 4. In the doctor view, enter `We placed a 3 by 18 mm stent.` and confirm the size.
 5. At the desk, upload a **synthetic** PNG, JPEG, or PDF label. Review it with `3 by 28 mm`; the disagreement blocks readiness. The app cannot read or authenticate the label itself.
 6. Back in the doctor view, enter `Correction: We placed a 3 by 28 mm stent.` Confirm it, then type a fictional name and registration number to acknowledge the prepared record.
 7. At the desk, download the PDF. It must state the source words, versioned checks, file hash, and synthetic status. Edit the doctor size again; the old acknowledgment becomes stale and a new export is blocked. A previously downloaded PDF cannot be revoked.
 
-The single Playwright test `tests/browser/core-journey.spec.ts` exercises this cross-role path with synthetic text input. It does not verify real audio, Wispr performance, translation, or clinical accuracy.
+The Playwright tests `tests/browser/core-journey.spec.ts` and `tests/browser/care-questions.spec.ts` exercise these cross-role paths with synthetic text and simulated recognition. They do not verify real audio, Wispr performance, translation, or clinical accuracy.
 
 ## Rehearse hospital arrival
 
@@ -38,6 +39,6 @@ From `product/`, run `npm test`, `npm run typecheck`, `npm run build`, and `npm 
 
 The checklist is illustrative and does not represent an official state-specific PM-JAY rule. No authenticated roles, AI model, government portal, phone, or hospital integration is active. The app must be used with fictional records only. The PDF currently supports Roman-script text; unsupported scripts return an explicit error.
 
-The arrival flow currently uses English only. Browser speech APIs are optional and were simulated in tests; multilingual phrase review, real audio testing, authenticated staff, a real nurse alert delivery channel, and a real queue feed remain later work. The hospital information file is fictional and needs hospital staff review before any real deployment.
+The arrival and care-plan flows currently use English only. Browser speech APIs are optional and were simulated in tests; multilingual phrase review, real audio testing, authenticated staff, a real nurse alert delivery channel, and a real queue feed remain later work. The hospital information file is fictional and needs hospital staff review before any real deployment. The care-plan memory answers only a small set of question shapes from one published fictional instruction; other questions are saved for clinician review.
 
 The previous single-page claims demo remains runnable with `docker compose --profile legacy up --build legacy` on port 3002, or with `npm start` at the repository root.
