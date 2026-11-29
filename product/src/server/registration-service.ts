@@ -73,6 +73,8 @@ export interface SafetyAlert {
   reviewedAt: string | null;
   /** The visit the alert was raised in, or null when it came from registration (before a visit exists). */
   encounterId: string | null;
+  /** What raised it: a danger phrase the patient said, or urgent vitals the nurse saved. */
+  source: 'danger_phrase' | 'vitals';
 }
 
 /** With synthetic data the user must say so; in real mode there is nothing to acknowledge. */
@@ -170,6 +172,7 @@ export class RegistrationService {
     // Alerts raised during a visit (the hospital guide, G5) name it; registration alerts come before a visit exists.
     const alertColumns = this.db.prepare('PRAGMA table_info(safety_alerts)').all() as { name: string }[];
     if (!alertColumns.some(column => column.name === 'encounter_id')) this.db.exec('ALTER TABLE safety_alerts ADD COLUMN encounter_id TEXT');
+    if (!alertColumns.some(column => column.name === 'source')) this.db.exec("ALTER TABLE safety_alerts ADD COLUMN source TEXT NOT NULL DEFAULT 'danger_phrase'");
     // Assisted intake (B10): who helped, and who answered and consented when it was not the patient.
     const consentColumns = new Set((this.db.prepare('PRAGMA table_info(consents)').all() as { name: string }[]).map(column => column.name));
     for (const [column, type] of [['recorded_by_role', 'TEXT'], ['answered_by', "TEXT NOT NULL DEFAULT 'patient'"], ['representative_name', 'TEXT'], ['representative_relation', 'TEXT']]) {
@@ -493,7 +496,8 @@ export class RegistrationService {
     return { id: String(row.id), exactText: openText(String(row.exact_text), 'safety_alert'),
       status: row.status as SafetyAlert['status'], revision: Number(row.revision),
       createdAt: String(row.created_at), reviewedBy: row.reviewed_by as string | null,
-      reviewedAt: row.reviewed_at as string | null, encounterId: (row.encounter_id as string | null) ?? null };
+      reviewedAt: row.reviewed_at as string | null, encounterId: (row.encounter_id as string | null) ?? null,
+      source: row.source === 'vitals' ? 'vitals' : 'danger_phrase' };
   }
 
   listSafetyAlerts(): SafetyAlert[] {
@@ -501,9 +505,22 @@ export class RegistrationService {
     return rows.map(row => this.alertFromRow(row));
   }
 
+  /** A danger phrase the patient said (registration, the guide). The words must hold a danger phrase. */
   createSafetyAlert(input: { exactText: string; actionId: string; encounterId?: string | null }): SafetyAlert {
-    if (!/^[A-Za-z0-9-]{8,100}$/.test(input.actionId)) throw new Error('Valid action ID required');
     if (input.exactText.length > 300 || !hasDangerPhrase(input.exactText)) throw new Error('An exact danger phrase is required');
+    return this.insertAlert({ ...input, source: 'danger_phrase' });
+  }
+
+  /**
+   * Urgent vitals saved for a visit (B10 automation). `text` is written by the server from the saved readings, never
+   * taken from a request.
+   */
+  createVitalsAlert(input: { text: string; actionId: string; encounterId: string }): SafetyAlert {
+    return this.insertAlert({ exactText: input.text.slice(0, 300), actionId: input.actionId, encounterId: input.encounterId, source: 'vitals' });
+  }
+
+  private insertAlert(input: { exactText: string; actionId: string; encounterId?: string | null; source: SafetyAlert['source'] }): SafetyAlert {
+    if (!/^[A-Za-z0-9-]{8,100}$/.test(input.actionId)) throw new Error('Valid action ID required');
     const fingerprint = createHash('sha256').update(input.exactText).digest('hex');
     this.db.exec('BEGIN IMMEDIATE');
     try {
@@ -515,8 +532,9 @@ export class RegistrationService {
       }
       const id = randomUUID();
       this.db.prepare(`INSERT INTO safety_alerts
-        (id, action_id, fingerprint, exact_text, status, revision, created_at, encounter_id)
-        VALUES (?, ?, ?, ?, 'pending', 0, ?, ?)`).run(id, input.actionId, fingerprint, sealText(input.exactText, 'safety_alert'), new Date().toISOString(), input.encounterId ?? null);
+        (id, action_id, fingerprint, exact_text, status, revision, created_at, encounter_id, source)
+        VALUES (?, ?, ?, ?, 'pending', 0, ?, ?, ?)`).run(id, input.actionId, fingerprint, sealText(input.exactText, 'safety_alert'),
+        new Date().toISOString(), input.encounterId ?? null, input.source);
       const row = this.db.prepare('SELECT * FROM safety_alerts WHERE id = ?').get(id) as Record<string, unknown>;
       this.db.exec('COMMIT');
       return this.alertFromRow(row);

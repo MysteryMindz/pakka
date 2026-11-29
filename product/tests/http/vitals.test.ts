@@ -88,6 +88,12 @@ describe('nurse vitals over HTTP (B10, V2–V6)', () => {
     expect((await save({ exactText: words, readings: parse.readings, actionId })).status).toBe(201);
     expect(vitals.records(id)).toHaveLength(1); // same action, one record
 
+    // Automation: the urgent SpO2 raised one alert for this visit, written by the server (a replay adds none).
+    const alerts = registration.listSafetyAlerts().filter(alert => alert.encounterId === id);
+    expect(alerts).toHaveLength(1);
+    expect(alerts[0]).toMatchObject({ id: first.alertId, source: 'vitals', status: 'pending',
+      exactText: 'Urgent vitals, tell the doctor now: SpO2 88 %. Recorded by Nurse Ravi.' });
+
     // A doctor adds a newer BP: latest takes the newest of each kind.
     const later = 'BP 130/85';
     const laterParse = await (await routes.parse(post(`/api/visits/${id}/vitals/parse`, doctor, { exactText: later }), params)).json() as Json;
