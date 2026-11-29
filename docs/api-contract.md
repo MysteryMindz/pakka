@@ -10,8 +10,9 @@ All endpoints:
 - report errors as `{ "error": "<plain English message>" }` with a 4xx/5xx status;
 - accept **synthetic demo data only**. Never send real patient details.
 
-Language codes are Pakka codes: `en`, `hi`, `ta`, `te`, `bn`, `or` in Phase 1 (`mr`, `gu`, `kn`, `ml`, `pa` may
-follow). The browser speech tag for each is in `bcp47` (for example `hi-IN`, `or-IN`).
+Language codes are Pakka codes. **The prototype supports only `en`, `hi` and `ta`.** More languages
+(`te`, `bn`, `or`, …) are added after the prototype is complete. Never hard-code the list: always read
+`GET /api/languages`. The browser speech tag for each is in `bcp47` (for example `hi-IN`, `ta-IN`).
 
 ---
 
@@ -145,7 +146,7 @@ Request:
 ```json
 {
   "sessionId": "c7e1…",
-  "language": "or",
+  "language": "ta",
   "exactText": "My name is Ramesh Nayak, I am 45, fever for 3 days",
   "field": null,
   "sttLanguage": null,
@@ -168,11 +169,11 @@ Response `200`:
 ```json
 {
   "sessionId": "c7e1…",
-  "language": "or",
+  "language": "ta",
   "switched": false,
   "fields": {
-    "name": { "value": "Ramesh Nayak", "exactText": "My name is Ramesh Nayak, I am 45, fever for 3 days", "language": "or" },
-    "age": { "value": "45", "exactText": "My name is Ramesh Nayak, I am 45, fever for 3 days", "language": "or" }
+    "name": { "value": "Ramesh Nayak", "exactText": "My name is Ramesh Nayak, I am 45, fever for 3 days", "language": "ta" },
+    "age": { "value": "45", "exactText": "My name is Ramesh Nayak, I am 45, fever for 3 days", "language": "ta" }
   },
   "filledThisTurn": ["name", "age", "problem", "duration"],
   "nextQuestion": { "field": "sex", "text": "<question in the session language>" },
@@ -219,7 +220,7 @@ Response `201` (unchanged receipt, plus `language`):
   "room": "Demo Room 14",
   "reviewNeeded": true,
   "day": "2026-11-30",
-  "language": "or"
+  "language": "ta"
 }
 ```
 `422` if the session isn't complete, has a warning, or `syntheticAcknowledged` is not `true`.
@@ -231,3 +232,4 @@ Token status, queue, call-next and safety-alert endpoints are **unchanged** from
 | Date | Change |
 | --- | --- |
 | 2026-11-29 | Phase 1 contract created. |
+| 2026-11-29 | Prototype languages limited to `en`, `hi`, `ta`; others come after the prototype. |

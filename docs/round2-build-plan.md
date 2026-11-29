@@ -49,8 +49,8 @@ must pass. Never commit `product/data/`, `.env` or real patient details.
      on failure use the mock and log an audit event. (Load the `claude-api` skill before writing it.)
    - `stt/sarvam.ts`, `tts/sarvam.ts`: used only when `SARVAM_API_KEY` is set.
    - `server/config.ts`: reads keys and reports which providers are on.
-2. **Language registry and packs**: `domain/languages.ts` plus `seed/i18n/<code>.json` for en, hi, ta, te,
-   bn, or (then mr, gu, kn, ml, pa if time allows). A pack holds questions, errors, read-back template,
+2. **Language registry and packs**: `domain/languages.ts` plus `seed/i18n/<code>.json` for **en, hi, ta
+   only in the prototype** (te, bn, or drafts are parked in `seed/i18n/later/`; more languages come after the prototype). A pack holds questions, errors, read-back template,
    yes/no/sex/number words, duration units, danger phrases and instruction templates, with `status`/`reviewedBy`.
 3. **`domain/language.ts`**: per-sentence detection (script range + pack markers + STT hint) and the
    B1 switch rule (≥3 words or explicit request; "ok/haan" never switches).
@@ -141,8 +141,7 @@ must pass. Never commit `product/data/`, `.env` or real patient details.
 B7 phone line/simulator, B13 admin and QR posters, autopilot, logins and roles, B10 vitals, the rest of B12
 (fever checklist, pre-auth, 7-day countdown), real Twilio, ABHA/PM-JAY integration.
 
-**Cut order if behind:** B8, then Phase 3 extras (B2 languages beyond 3), then languages beyond
-en/hi/ta/te/bn/or, then the B5 live bridge (keep dictation + playback + teach-back). Never cut Phase 4.
+**Cut order if behind:** B8, then Phase 3 extras (B2 languages beyond 3), then Tamil (keep en + hi), then the B5 live bridge (keep dictation + playback + teach-back). Never cut Phase 4.
 
 ## External dependencies (the user/team sets these up; never in git)
 - `ANTHROPIC_API_KEY`, `SARVAM_API_KEY` in `product/.env.local`; the app must still work without them.
@@ -171,7 +170,7 @@ Steps for this session after approval:
 2. **Commit those three docs locally** on `be/phase1` (no push), then create the frontend worktree from it.
 3. Give you the exact first message to paste into the frontend CLI ("Read `docs/frontend-handoff.md`…").
 4. Build backend Phase 1 in order: config + adapters (mock first, then Claude/Sarvam) → language registry
-   + packs (en, hi, ta, te, bn, or) → `language.ts` switch rule → server-side registration turn →
+   + packs (en, hi, ta) → `language.ts` switch rule → server-side registration turn →
    endpoints. Tests for each; commit locally per step so the frontend can merge.
 5. Contract changes are made only in `docs/api-contract.md`, committed, and noted for the frontend session.
 
