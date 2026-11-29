@@ -354,8 +354,11 @@ export class AuthStore {
     return { token, user };
   }
 
-  /** The user for a session token, or why there is none. Refreshes the idle timer. */
-  session(token: string | null | undefined, now = Date.now()): { user: SessionUser } | { reason: 'missing' | 'expired' } {
+  /**
+   * The user for a session token, or why there is none. Refreshes the idle timer unless `touch` is false (a live
+   * update stream re-checks its session without counting as activity, so an unattended screen still logs out).
+   */
+  session(token: string | null | undefined, now = Date.now(), touch = true): { user: SessionUser } | { reason: 'missing' | 'expired' } {
     if (!token || token.length > 200) return { reason: 'missing' };
     const tokenHash = sha256(token);
     const row = this.db.prepare(`SELECT s.created_at, s.last_seen_at, s.expires_at, u.* FROM staff_sessions s
@@ -366,7 +369,7 @@ export class AuthStore {
       this.db.prepare('DELETE FROM staff_sessions WHERE token_hash = ?').run(tokenHash);
       return { reason: 'expired' };
     }
-    if (now - row.last_seen_at > 30_000) {
+    if (touch && now - row.last_seen_at > 30_000) {
       this.db.prepare('UPDATE staff_sessions SET last_seen_at = ? WHERE token_hash = ?').run(now, tokenHash);
     }
     return { user: toSessionUser(row) };
