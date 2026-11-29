@@ -56,7 +56,7 @@ export interface SafetyAlert {
   reviewedAt: string | null;
 }
 
-function indiaDay(now = new Date()): string {
+export function indiaDay(now = new Date()): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
 }
 
@@ -279,6 +279,14 @@ export class RegistrationService {
     const ids = this.db.prepare('SELECT encounter_id FROM registrations ORDER BY rowid')
       .all() as { encounter_id: string }[];
     return ids.map(row => this.get(row.encounter_id)!);
+  }
+
+  /** One day's registrations in the order they arrived, with their queue state. */
+  listForDay(day: string): { record: RegistrationRecord; called: boolean }[] {
+    const rows = this.db.prepare(`SELECT r.encounter_id, q.status FROM registrations r
+      LEFT JOIN queue_state q ON q.encounter_id = r.encounter_id WHERE r.day = ? ORDER BY r.rowid`)
+      .all(day) as { encounter_id: string; status: string | null }[];
+    return rows.map(row => ({ record: this.get(row.encounter_id)!, called: row.status === 'called' }));
   }
 
   resetSyntheticRegistrations(): void {
