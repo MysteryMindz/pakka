@@ -20,7 +20,7 @@ test.describe('on a phone', () => {
   test.use(phone);
 
   test('the public pages fit a phone screen', async ({ page }) => {
-    for (const path of ['/', '/login', '/h/demo-ggh/register', '/h/demo-ggh/ask', '/board']) {
+    for (const path of ['/', '/login', '/h/demo-ggh/register', '/h/demo-ggh/ask', '/board', '/phone']) {
       await page.goto(path);
       await expectPhoneFriendly(page, path);
     }
@@ -53,7 +53,7 @@ test.describe('on a phone', () => {
 test('the home page offers every route, and a signed-in person can continue to their own screen', async ({ page, browser, baseURL }) => {
   await page.goto('/');
   const start = page.getByRole('region', { name: 'Start' });
-  for (const name of ['Register for today', 'See my visit', 'Ask the hospital', 'Token board']) await expect(start.getByRole('link', { name: new RegExp(name) })).toBeVisible();
+  for (const name of ['Register for today', 'See my visit', 'Ask the hospital', 'Token board', 'Try a phone call']) await expect(start.getByRole('link', { name: new RegExp(name) })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Staff sign-in' })).toBeVisible();
   await expect(page.getByText(/Synthetic demonstration/)).toBeVisible();
 

@@ -10,8 +10,11 @@ const statusLabel: Record<WorklistVisit['status'], string> = { waiting: 'Waiting
 const vitalsLabel = { urgent: 'URGENT', outside_range: 'Outside range', normal: 'Usual range', not_checked: 'Taken (no ranges)' } as const;
 
 function today(): string {
-  const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  // Registration and the worklist API use the hospital's India calendar day.
+  // A doctor's browser can be set to another time zone (including UTC in CI).
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit'
+  }).format(new Date());
 }
 
 export default function Worklist() {

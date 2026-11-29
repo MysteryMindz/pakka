@@ -2,6 +2,7 @@ import Link from 'next/link';
 import ClaimPackUnavailable from '@/components/ClaimPackUnavailable';
 import Forbidden from '@/components/Forbidden';
 import StaffGate from '@/components/StaffGate';
+import ClaimCaseTimeline from '@/components/claim/ClaimCaseTimeline';
 import { guardPage } from '@/lib/page-guard';
 import { isInpatientVisit, isVisitId } from '@/lib/visit-id';
 import { dataMode } from '@/server/config';
@@ -18,7 +19,10 @@ export default async function DeskPage({ params }: { params: Promise<{ id: strin
     <div className="eyebrow">{available ? 'Synthetic inpatient case' : 'Inpatient episode'} · Ayushman desk</div>
     <h1>Check before filing</h1>
     <p className="lead">One doctor-confirmed detail and the actual stent label must agree. The hospital still files through its existing portal.</p>
-    <StaffGate roles={['desk', 'admin']}>{available ? <MitraDesk encounterId={id} /> : <ClaimPackUnavailable />}</StaffGate>
+    <StaffGate roles={['desk', 'admin']}>
+      {available ? <MitraDesk encounterId={id} /> : <ClaimPackUnavailable />}
+      {dataMode() === 'synthetic' && id.startsWith('SYN-') && <ClaimCaseTimeline encounterId={id} />}
+    </StaffGate>
     <p className="note"><Link href={`/doctor/${id}`}>Doctor review</Link> · <Link href={`/case/${id}`}>Shared case record</Link> · This checklist is illustrative and is not an official PM-JAY rule.</p>
   </main>;
 }
