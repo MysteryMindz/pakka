@@ -36,8 +36,11 @@ export default function LoginForm() {
       if (caught instanceof AuthError && caught.status === 429) {
         const minutes = Math.max(1, Math.ceil((caught.retryAfterSeconds ?? 900) / 60));
         setError(`Too many attempts. Try again in about ${minutes} minute${minutes === 1 ? '' : 's'}, or ask the registration desk or your administrator.`);
-      } else if (caught instanceof AuthError && caught.status === 401) setError('That ID and password do not match. Please check and try again.');
-      else setError('Could not reach the hospital system. Check the connection and try again.');
+      } else if (caught instanceof AuthError && (caught.status === 401 || /wrong username or password/i.test(caught.message))) {
+        setError('That ID and password do not match. Please check and try again.');
+      } else if (caught instanceof AuthError && caught.status >= 400 && caught.status < 500) {
+        setError(caught.message); // the server's own plain message, never a misleading "could not reach"
+      } else setError('Could not reach the hospital system. Check the connection and try again.');
       setBusy(false);
     }
   }
