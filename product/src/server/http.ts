@@ -28,6 +28,7 @@ function parseSource(value: unknown): SourceRef {
 function parseCommand(value: unknown, role: ActorRole): FactCommand {
   if (!isObject(value) || !isShortString(value.factId, 100) || value.actorRole !== role) throw new Error('Invalid fact command');
   if (value.type === 'confirm') return { type: 'confirm', factId: value.factId, actorRole: role };
+  if (value.type === 'withdraw') return { type: 'withdraw', factId: value.factId, actorRole: role };
   if (value.type === 'propose') {
     if (!isShortString(value.kind, 100) || !isShortString(value.value)) throw new Error('Invalid fact proposal');
     return { type: 'propose', factId: value.factId, kind: value.kind, value: value.value, source: parseSource(value.source), actorRole: role };

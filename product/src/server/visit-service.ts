@@ -137,7 +137,7 @@ export class VisitService {
       JSON.stringify(envelope),
       envelope.actorRole,
       envelope.command.factId,
-      `fact.${envelope.command.type === 'propose' ? 'proposed' : envelope.command.type === 'confirm' ? 'confirmed' : 'corrected'}`,
+      `fact.${{ propose: 'proposed', confirm: 'confirmed', correct: 'corrected', withdraw: 'withdrawn' }[envelope.command.type]}`,
       encounter => applyFactCommand(encounter, envelope.command)
     );
   }
