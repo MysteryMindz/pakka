@@ -3,13 +3,12 @@
 import { consentTexts } from '../domain/consent';
 import { languageCodes } from '../domain/languages';
 import { AuthStore, defaultDatabasePath } from './auth-store';
+import { ContentStore } from './content-store';
 import { dataKey } from './data-crypto';
 import { retentionDays } from './erasure';
 
 /** Work in the code itself that real data still needs. Remove an entry only when it is done. */
-const CODE_BLOCKERS = [
-  "The hospital information, departments, rooms and directions are fictional demo content; load the hospital's own (admin content editing, B13) first.",
-];
+const CODE_BLOCKERS: string[] = [];
 
 let cache: { at: number; key: string; problems: string[] } | null = null;
 
@@ -37,6 +36,19 @@ export function realModeProblems(env: Record<string, string | undefined> = proce
     finally { store.close(); }
   } catch {
     problems.push('The database could not be opened to check for an admin account.');
+  }
+  try {
+    const content = new ContentStore(env.PAKKA_DB_PATH?.trim() || defaultDatabasePath());
+    try {
+      if (!content.hospitalContentComplete()) {
+        problems.push("The hospital information, departments, rooms or Ask answers are still the fictional demo content; publish the hospital's own in Admin → Hospital content.");
+      }
+      for (const kind of content.selfApprovedKinds()) {
+        problems.push(`The published ${kind} content was approved by the admin who wrote it; a second admin must review and publish it.`);
+      }
+    } finally { content.close(); }
+  } catch {
+    problems.push('The database could not be opened to check the hospital content.');
   }
   cache = { at: now, key: cacheKey, problems };
   return problems;
