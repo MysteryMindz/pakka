@@ -27,21 +27,26 @@ Common rules:
 - Every write checks `Origin` (CSRF) and the role server-side.
 - Status codes: `401` not logged in, or session expired (`{ "error": "…", "reason": "expired" | "missing" }`);
   `403` wrong role or wrong visit; `429` rate limited (`{ "error", "retryAfterSeconds" }`).
-- Frontend behaviour: `401` → go to `/login?next=<current path>` (staff pages) or back to the patient's link page
-  (patient pages); `403` → "You don't have access to this page." with a link home. Never show a stack trace.
+- **Everyone signs in the same way: an ID and a password** (staff and patients alike, one `/login` page). After
+  login the app shows who is signed in (name and role: doctor, nurse, desk, admin or patient), and each role
+  sees only what it is allowed to.
+- Frontend behaviour: `401` → go to `/login?next=<current path>`; `403` → "You don't have access to this page."
+  with a link home. Never show a stack trace.
 
 ---
 
-## A1. Staff login: `POST /api/auth/login`
+## A1. Login for everyone: `POST /api/auth/login`
 ```json
 { "username": "dr.meera", "password": "…" }
 ```
+`username` is the staff username, or the **patient ID** (for example `P4821937`). For a patient's
+password, spaces are ignored (temporary passwords are shown grouped as `4821 9370`).
 - `200` `{ "user": { "id": "u_12", "name": "Dr Meera Rao", "role": "doctor", "mustChangePassword": false } }` and the
   session cookie.
 - `401` `{ "error": "Wrong username or password." }` (the same message whether the user exists or not).
 - `429` after repeated failures (lockout), with `retryAfterSeconds`. Lockout: 5 failures in 15 minutes per
   username, and separately per client address.
-Roles: `doctor` \| `nurse` \| `desk` \| `admin`. Usernames are case-insensitive. Passwords are hashed with
+Roles: `doctor` \| `nurse` \| `desk` \| `admin` \| `patient`. Usernames are case-insensitive. Passwords are hashed with
 scrypt and never logged or returned. Sessions: 8 h absolute, 30 min idle; logging in again replaces the old session
 cookie.
 
@@ -49,11 +54,16 @@ cookie.
 `204`. Clears the server session and the cookie. Safe to call when already logged out.
 
 ## A3. `GET /api/auth/me`
-`200` `{ "user": { "id", "name", "role", "mustChangePassword" } }`, or `401`. Called by staff pages on load and
-used to show the name, role and a Log out button.
+`200` `{ "user": { "id", "username", "name", "role", "mustChangePassword" } }`, or `401`. Called by every signed-in page on
+load to show who is signed in ("Dr Meera Rao · Doctor", "Ramesh Nayak · Patient") and a Log out button.
+For a patient it also has
+`"visits": [ { "encounterId": "SYN-OPD-…", "token": "GM-012", "day": "2026-12-01" } ]` (newest first); the
+patient ID is `username`, so `me` returns `username` for everyone. The
+patient's home is `/patient/<newest encounterId>`.
 
 ## A4. `POST /api/auth/password`
-`{ "currentPassword": "…", "newPassword": "…" }` → `204`. `newPassword` ≥ 10 characters. `422` with a plain
+`{ "currentPassword": "…", "newPassword": "…" }` → `204`. `newPassword` ≥ 10 characters for staff, ≥ 8 for
+patients. Patients may change their password whenever they like; they are not forced to. `422` with a plain
 message when too short or same as the old one; `401` when `currentPassword` is wrong. When `mustChangePassword`
 is `true`, every other staff endpoint returns `403 { "reason": "password_change_required" }` and the frontend
 shows only the change-password screen.
@@ -73,26 +83,35 @@ An admin cannot disable or demote the last active admin (`422`).
 
 ---
 
-## A6. Patient access (no patient login)
-At registration the receipt (Phase 1 §7) gains a one-time patient link:
+## A6. Patient ID and password (replaces the patient link)
+At registration the server creates a **patient account** and the receipt (Phase 1 §7) gains:
 ```json
-{ "patientLink": { "path": "/p/Qm9kZ2V0LXNlY3JldC0xMjgtYml0", "expiresAt": "2026-12-01T23:59:59+05:30" } }
+{ "patientAccount": { "username": "P-4821937", "temporaryPassword": "4821 9370", "isNew": true } }
 ```
-The secret is 128 random bits, stored only as a hash. It is shown once, and never logged or put in an
-audit entry. The link lasts 30 days (or until the desk re-issues it). On a **shared kiosk** the frontend shows it
-only as a QR code for the patient's own phone, and clears it after 2 minutes or on "Done". On the patient's own
-phone (QR poster flow) it may be shown and saved.
-**5 wrong digit attempts revoke the link** (`410` after that); the desk re-issues one in person. A patient
-session lasts 12 hours, then the link and digits are needed again.
-
-- Page `/p/[secret]` (frontend) asks for the **last 4 digits of the registered mobile**, then calls
-  `POST /api/patient-access` `{ "secret": "…", "mobileLast4": "3456" }`:
-  - `200` `{ "visitId": "SYN-OPD-…", "language": "hi" }` and a **patient session cookie scoped to that one visit**
-    (read the plan, playback, teach-back, care questions, bridge, token status).
-  - `401` `{ "error": "Those digits don't match." }`; `429` after repeated failures; `410` link revoked or expired.
-- `POST /api/visits/[id]/patient-link` (desk, admin) → a new `patientLink`; the old one stops working.
-- A patient session gets `403` on any other visit and on every staff endpoint.
-- SMS OTP replaces the digits check once an SMS provider is configured (later).
+- `username` (the **patient ID**): `P-` + 7 random digits, unique, case-insensitive. It is never the mobile number.
+  Easy to read aloud and write down.
+- `temporaryPassword`: 8 random digits, shown grouped in fours. Digits are easier than mixed characters for
+  low-literacy patients and keypad phones; the lockout makes guessing them impractical. It is stored only as a
+  scrypt hash and **returned this one time**. A repeated confirm with the same `actionId` returns
+  `"temporaryPassword": null`. Show the ID and password in large type with a Print button. On a **shared kiosk**
+  clear them after 2 minutes or on "Done"; on the patient's own phone (QR poster flow) they may stay on screen.
+- **Returning patients:** never matched automatically (a family may share one mobile). The desk links the new
+  visit to the existing account: `POST /api/visits/[id]/patient-account` `{ "username": "P-4821937" }` (desk,
+  admin; same-origin) → `{ "patientAccount": { "username", "temporaryPassword": null, "isNew": false } }`. The
+  account created for this visit at registration, if never used, is removed.
+- The patient signs in at `/login` with that ID and password (A1), then may change the password (A4, ≥ 8
+  characters). This is offered, not forced (`mustChangePassword: false`); the patient home may show a reminder.
+  Lockout (5 failures) protects patient IDs exactly like staff usernames. Sessions follow A1 (8 h, 30 min idle).
+- **What a patient may do:** only their own visits. Read their care plan (patient view), playback, token and
+  queue status; send their teach-back attempt; ask care questions; use the bridge as `patient`. `403` on any
+  other visit and on every staff endpoint. Patients never appear in `GET /api/admin/users`.
+- **Forgotten password:** `POST /api/patients/[username]/password` (desk, admin; same-origin) →
+  `{ "patientAccount": { "username": "P-4821937", "temporaryPassword": "5307 1188", "isNew": false } }`. The old
+  password stops working and the patient's sessions end. The desk checks identity in person first.
+- Test accounts: `npm run create-user -- --role patient --name "…" --visit <encounterId>` creates a patient
+  account linked to an existing visit (the password comes from `PAKKA_NEW_PASSWORD`, as for staff). Journeys may
+  also register a patient and use the receipt's `temporaryPassword`.
+- SMS one-time codes may replace the printed password later, once an SMS provider is configured.
 
 ---
 
@@ -128,7 +147,7 @@ text in their language.
 ---
 
 ## A8. Access audit
-Every staff read of a patient's visit, every patient-link access (role `patient`, no name) and every write is
+Every staff read of a patient's visit, every patient sign-in and patient read of their visit (role `patient`) and every write is
 logged: who, role, visit, action, time, allowed or denied. Failed logins are logged without the password. The
 audit is append-only: no endpoint edits or deletes it, admins included. It never contains patient text, secrets or
 passwords.
@@ -146,15 +165,16 @@ route handlers) so pages can redirect before rendering any patient data.
 | --- | --- | --- |
 | `/login` | anyone | Redirects to `next` (or the role's home) after login. |
 | `/h/demo-ggh/register`, `/h/demo-ggh/ask` | anyone (kiosk) | Consent first (A7). |
-| `/p/[secret]` | anyone with the link | Digits check (A6). |
-| `/patient/[id]`, `/token/[id]` | the patient session for `[id]`, or staff | |
+| `/patient/[id]`, `/token/[id]` | the signed-in patient whose visit `[id]` is, or staff | Patient home after login. |
+| `/account/password` | anyone signed in | Change your own password. |
 | `/doctor` (worklist), `/doctor/[id]` | `doctor`, `admin` | |
 | `/nurse` | `nurse`, `admin` | |
 | `/desk/[id]`, `/case/[id]` | `desk`, `admin` (`doctor` read-only for `/case`) | Desk can re-issue patient links. |
 | `/admin` (users, audit) | `admin` | |
 | `/board` | anyone | Token numbers only, never names. |
 
-Role homes after login: doctor → `/doctor`, nurse → `/nurse`, desk → `/nurse` (queue), admin → `/admin`.
+Role homes after login: doctor → `/doctor`, nurse → `/nurse`, desk → `/nurse` (queue), admin → `/admin`,
+patient → `/patient/<newest visit>`.
 
 ### A9a. Doctor worklist: `GET /api/doctor/visits?day=<YYYY-MM-DD>`
 (doctor, admin) → `{ "visits": [ { "encounterId", "token", "department", "room", "name", "age", "sex", "problem", "status": "waiting" | "called" | "seen", "carePlan": "none" | "draft" | "published" | "stale" } ] }`,
@@ -187,4 +207,5 @@ Opening a row goes to `/doctor/<encounterId>`. Each list read is audited.
 | Date | Change |
 | --- | --- |
 | 2026-11-29 | Auth draft by frontend: A1–A9 on the backend's design (staff sessions, roles from session, patient link + mobile digits, consent before registration, access audit, page access, doctor worklist). |
+| 2026-11-29 | **User decision:** everyone signs in with an ID and password, patients included. A6 is now a patient account (patient ID + temporary password at registration, changeable, desk reset, desk links returning patients) instead of the `/p/[secret]` link and mobile-digits check, which are dropped. Merged from the frontend's 241dfaf and the backend's draft: `patientAccount {username, temporaryPassword, isNew}`, `P-` + 7 digits, 8-digit temporary password, reset at `/api/patients/[username]/password`, `me` returns `username` and patient `visits`. |
 | 2026-11-29 | Backend review: A0 data mode (synthetic default; real mode refuses to start without HTTPS, data key, an admin and approved consent); lockout rules; patient link hashed, 30-day life, revoked after 5 wrong digit attempts, QR-only on shared kiosks; consent needs hospital approval; append-only audit incl. patient-link access; worklist in queue order with `seen` = published; A10 encryption, retention, erasure, backups and logging. Accepted as drafted: public kiosk registration with rate limit and desk-assisted mode, desk home `/nurse`, `getSessionUser()` in `src/server/auth.ts`. |
