@@ -7,7 +7,8 @@ import type { SessionUser } from './auth-store';
 import { dataMode } from './config';
 import { contentStore } from './content-http';
 import { demoService } from './demo';
-import { GuideRefusal, GuideService } from './guide-service';
+import { isNamedError } from './errors';
+import { GuideService, type GuideRefusal } from './guide-service';
 import { registrationService } from './registration-demo';
 import { isVisitIdForMode } from './visit-ids';
 
@@ -51,7 +52,7 @@ function audit(user: SessionUser, visitId: string, action: string, detail: Recor
 }
 
 function refusal(caught: unknown, guide: () => GuideView): Response {
-  if (!(caught instanceof GuideRefusal)) throw caught;
+  if (!isNamedError<GuideRefusal>(caught, 'GuideRefusal')) throw caught;
   return error(caught.status, caught.message, { reason: caught.reason, ...(caught.reason === 'plan_changed' ? { guide: guide() } : {}) });
 }
 

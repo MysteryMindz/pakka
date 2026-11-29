@@ -6,7 +6,8 @@ import type { SessionUser } from './auth-store';
 import { dataMode } from './config';
 import { demoService } from './demo';
 import { isVisitIdForMode } from './visit-ids';
-import { VitalsRefusal, VitalsService } from './vitals-service';
+import { isNamedError } from './errors';
+import { VitalsService, type VitalsRefusal } from './vitals-service';
 
 const noStore = { 'Cache-Control': 'no-store' };
 const VITAL_NAMES: Record<VitalKind, string> = {
@@ -51,7 +52,7 @@ const exactTextOf = (body: Record<string, unknown>) =>
   typeof body.exactText === 'string' && body.exactText.trim() && body.exactText.length <= 500 ? body.exactText.trim() : null;
 
 function failure(caught: unknown): Response {
-  if (caught instanceof VitalsRefusal) return error(caught.status, caught.message, { reason: caught.reason, ...caught.details });
+  if (isNamedError<VitalsRefusal>(caught, 'VitalsRefusal')) return error(caught.status, caught.message, { reason: caught.reason, ...caught.details });
   throw caught;
 }
 

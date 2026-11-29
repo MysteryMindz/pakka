@@ -1,5 +1,6 @@
 import { guard } from '@/server/auth';
-import { BridgeError } from '@/server/bridge-service';
+import type { BridgeError } from '@/server/bridge-service';
+import { isNamedError } from '@/server/errors';
 import { bridgeService } from '@/server/providers';
 
 export const runtime = 'nodejs';
@@ -20,7 +21,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
   try {
     return Response.json(bridgeService().approve({ encounterId: id, turnId, actionId, approvedBy: check.user.name }), { headers: { 'Cache-Control': 'no-store' } });
   } catch (error) {
-    if (error instanceof BridgeError) return Response.json({ error: error.message }, { status: error.status });
+    if (isNamedError<BridgeError>(error, 'BridgeError')) return Response.json({ error: error.message }, { status: error.status });
     return Response.json({ error: 'Approval failed' }, { status: 422 });
   }
 }

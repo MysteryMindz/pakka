@@ -1,5 +1,5 @@
 import { isLanguageCode } from '@/domain/languages';
-import { SpeechProviderError } from '@/server/adapters/speech/sarvam';
+import { isNamedError } from '@/server/errors';
 import { speechProvider } from '@/server/providers';
 
 export const runtime = 'nodejs';
@@ -29,7 +29,7 @@ export async function POST(request: Request): Promise<Response> {
     const transcript = await speech.transcribe(audio, `speech.${extension}`, isLanguageCode(hint) ? hint : null);
     return Response.json({ ...transcript, provider: speech.name }, { headers });
   } catch (error) {
-    const message = error instanceof SpeechProviderError ? error.message : 'Speech recognition failed';
+    const message = isNamedError(error, 'SpeechProviderError') ? error.message : 'Speech recognition failed';
     return Response.json({ error: message }, { status: 502, headers });
   }
 }

@@ -1,5 +1,6 @@
 // Ayushman desk case tracker endpoints (B12, docs/api-contract-claim-case.md K1–K3).
-import { CaseEventRefused, type CaseEventKind } from '../domain/claim-case';
+import type { CaseEventKind } from '../domain/claim-case';
+import { isNamedError } from './errors';
 import { demoAngioplastyRule } from '../domain/claims';
 import { authStore, guard } from './auth';
 import type { SessionUser } from './auth-store';
@@ -69,7 +70,7 @@ export async function recordStepResponse(request: Request, id: string): Promise<
     if (created) authStore().audit({ user: check.user, visitId: id, action: 'claim_case.step', result: 'allowed', detail: JSON.stringify({ kind: event.kind }) });
     return Response.json({ event, case: view(id) }, { status: 201, headers: noStore });
   } catch (caught) {
-    if (caught instanceof CaseEventRefused) return error(422, caught.message, { reason: 'refused', case: view(id) });
+    if (isNamedError(caught, 'CaseEventRefused')) return error(422, caught.message, { reason: 'refused', case: view(id) });
     throw caught;
   }
 }
@@ -87,7 +88,7 @@ export async function withdrawStepResponse(request: Request, id: string, eventId
     authStore().audit({ user: check.user, visitId: id, action: 'claim_case.withdrawn', result: 'allowed', detail: JSON.stringify({ kind: event.kind }) });
     return Response.json({ event, case: view(id) }, { headers: noStore });
   } catch (caught) {
-    if (caught instanceof CaseEventRefused) return error(422, caught.message, { reason: 'refused' });
+    if (isNamedError(caught, 'CaseEventRefused')) return error(422, caught.message, { reason: 'refused' });
     throw caught;
   }
 }

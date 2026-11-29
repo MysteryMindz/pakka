@@ -1,7 +1,8 @@
 // Session helpers for pages and route handlers (docs/api-contract-auth.md A1–A9).
 // Role always comes from the server-side session, never from the request body.
 import { cookies } from 'next/headers';
-import { AuthError, AuthStore, type AccountRole, type SessionUser, type StaffRole } from './auth-store';
+import { AuthStore, type AccountRole, type AuthError, type SessionUser, type StaffRole } from './auth-store';
+import { isNamedError } from './errors';
 
 export const SESSION_COOKIE = 'pakka_session';
 
@@ -67,7 +68,7 @@ export function clearedCookie(request: Request): string {
 const noStore = { 'Cache-Control': 'no-store' };
 
 export function authErrorResponse(error: unknown): Response {
-  if (error instanceof AuthError) {
+  if (isNamedError<AuthError>(error, 'AuthError')) {
     const headers: Record<string, string> = { ...noStore };
     if (error.retryAfterSeconds) headers['Retry-After'] = String(error.retryAfterSeconds);
     return Response.json({ error: error.message, ...(error.reason ? { reason: error.reason } : {}),
