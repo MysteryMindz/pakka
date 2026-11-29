@@ -29,7 +29,9 @@ export default defineConfig({
     channel: 'chrome'
   },
   webServer: {
-    command: `npm run dev -- -p ${port}`,
+    // CI builds the app first, so journeys run on the production server: nothing compiles on first use, which on a
+    // small CI machine can outlast the waits. Locally the dev server is used (no build needed).
+    command: process.env.CI ? `npm run start -- -p ${port}` : `npm run dev -- -p ${port}`,
     url: baseURL,
     reuseExistingServer: false,
     timeout: 60_000,
