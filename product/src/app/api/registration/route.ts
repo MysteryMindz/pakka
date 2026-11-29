@@ -1,5 +1,6 @@
 import { checkConsent, ConsentRequired } from '@/domain/consent';
-import { authStore, signInPatient } from '@/server/auth';
+import { parseAssistance } from '@/domain/intake';
+import { authStore, signInPatient, tokenFrom } from '@/server/auth';
 import { dataMode } from '@/server/config';
 import { registrationService } from '@/server/registration-demo';
 import { SessionNotFound, type RegistrationReceipt } from '@/server/registration-service';
@@ -9,16 +10,27 @@ export const runtime = 'nodejs';
 
 const headers = { 'Cache-Control': 'no-store' };
 
+/** The signed-in desk, nurse or admin helping at this device (assisted intake), from the login only. */
+function staffHelper(request: Request): { id: string; name: string; role: string } | null {
+  const session = authStore().session(tokenFrom(request));
+  return 'user' in session && ['desk', 'nurse', 'admin'].includes(session.user.role)
+    ? { id: session.user.id, name: session.user.name, role: session.user.role } : null;
+}
+
 /**
  * Every registration gets a patient account (A6): an ID and a temporary password, returned once.
- * `signIn: true` (patient's own phone only, never a shared kiosk) also signs the patient in.
+ * `signIn: true` (patient's own phone only, never a shared kiosk) also signs the patient in. On a staff device it is
+ * ignored: signing the patient in would replace the staff member's own login.
  */
 function withPatientAccount(request: Request, receipt: RegistrationReceipt, signIn: boolean): Response {
   const name = registrationService().get(receipt.encounterId)?.encounter.facts.find(fact => fact.kind === 'registration_name')?.value ?? 'Patient';
   const patientAccount = authStore().createPatientForVisit(receipt.encounterId, name);
-  const cookie = signIn && patientAccount.temporaryPassword
+  const staffDevice = staffHelper(request) !== null;
+  const cookie = signIn && !staffDevice && patientAccount.temporaryPassword
     ? signInPatient(request, patientAccount.username, patientAccount.temporaryPassword) : null;
-  return Response.json({ ...receipt, patientAccount }, { status: 201, headers: { ...headers, ...(cookie ? { 'Set-Cookie': cookie } : {}) } });
+  const intake = registrationService().intakeFor(receipt.encounterId);
+  return Response.json({ ...receipt, patientAccount, intake, signedIn: Boolean(cookie) },
+    { status: 201, headers: { ...headers, ...(cookie ? { 'Set-Cookie': cookie } : {}) } });
 }
 
 export async function POST(request: Request): Promise<Response> {
@@ -40,6 +52,7 @@ export async function POST(request: Request): Promise<Response> {
     // Original one-shot body, kept for existing screens and tests; it needs consent too.
     if (!body.answers || typeof body.answers !== 'object' || Array.isArray(body.answers)) throw new Error('Answers required');
     const consent = checkConsent(body.consent, dataMode());
+    const assistance = parseAssistance(body.assistance);
     const raw = body.answers as Record<string, unknown>;
     const answers: Partial<Record<RegistrationField, string>> = {};
     for (const field of registrationFields) {
@@ -48,7 +61,8 @@ export async function POST(request: Request): Promise<Response> {
     }
     const receipt = registrationService().register({ answers, actionId, syntheticAcknowledged });
     if (!registrationService().consentFor({ encounterId: receipt.encounterId })) {
-      registrationService().recordConsent({ encounterId: receipt.encounterId, version: consent.version, language: consent.language });
+      registrationService().recordConsent({ encounterId: receipt.encounterId, version: consent.version, language: consent.language,
+        recordedBy: staffHelper(request), assistance });
     }
     return withPatientAccount(request, receipt, body.signIn === true);
   } catch (error) {
