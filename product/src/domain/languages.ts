@@ -42,6 +42,7 @@ export const uiKeys = [
   'voiceUnavailable', 'emergencyTitle', 'draftBadge', 'demoBanner', 'tokenTitle',
   'fieldLabels.name', 'fieldLabels.age', 'fieldLabels.sex', 'fieldLabels.mobile', 'fieldLabels.location',
   'fieldLabels.problem', 'fieldLabels.duration',
+  'hearAgain', 'stillNeeded', 'filledCount', 'newWordsFor', 'cancel', 'gettingToken', 'sessionExpired', 'connectionError',
 ] as const;
 export type UiKey = typeof uiKeys[number];
 

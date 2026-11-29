@@ -30,7 +30,15 @@
     "fieldLabels.mobile": "मोबाइल",
     "fieldLabels.location": "इलाका और राज्य",
     "fieldLabels.problem": "समस्या",
-    "fieldLabels.duration": "कब से"
+    "fieldLabels.duration": "कब से",
+    "hearAgain": "फिर से सुनें",
+    "stillNeeded": "अभी बाकी है",
+    "filledCount": "{total} में से {filled} भरे गए",
+    "newWordsFor": "{field} के लिए नए शब्द बोलिए या लिखिए।",
+    "cancel": "रद्द करें",
+    "gettingToken": "टोकन बन रहा है…",
+    "sessionExpired": "फ़ॉर्म का समय खत्म हो गया। फिर से शुरू कर रहे हैं।",
+    "connectionError": "अस्पताल सिस्टम से जुड़ नहीं पाए। फिर से कोशिश कीजिए।"
   },
   "questions": {
     "name": "आपका पूरा नाम क्या है?",

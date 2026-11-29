@@ -10,6 +10,9 @@ describe('language packs', () => {
     for (const pack of allPacks()) {
       for (const key of uiKeys) expect(pack.ui[key].length).toBeGreaterThan(0);
       expect(pack.ui.switchedTo).toContain('{language}');
+      expect(pack.ui.filledCount).toContain('{filled}');
+      expect(pack.ui.filledCount).toContain('{total}');
+      expect(pack.ui.newWordsFor).toContain('{field}');
     }
   });
 

@@ -30,7 +30,15 @@
     "fieldLabels.mobile": "மொபைல்",
     "fieldLabels.location": "பகுதி மற்றும் மாநிலம்",
     "fieldLabels.problem": "பிரச்சனை",
-    "fieldLabels.duration": "எவ்வளவு காலமாக"
+    "fieldLabels.duration": "எவ்வளவு காலமாக",
+    "hearAgain": "மீண்டும் கேளுங்கள்",
+    "stillNeeded": "இன்னும் தேவை",
+    "filledCount": "{total} இல் {filled} நிரப்பப்பட்டது",
+    "newWordsFor": "{field} க்கான புதிய சொற்களைச் சொல்லுங்கள் அல்லது தட்டச்சு செய்யுங்கள்.",
+    "cancel": "ரத்து செய்",
+    "gettingToken": "உங்கள் டோக்கன் தயாராகிறது…",
+    "sessionExpired": "படிவத்தின் நேரம் முடிந்தது. மீண்டும் தொடங்குகிறோம்.",
+    "connectionError": "மருத்துவமனை அமைப்புடன் இணைக்க முடியவில்லை. மீண்டும் முயற்சி செய்யுங்கள்."
   },
   "questions": {
     "name": "உங்கள் முழுப் பெயர் என்ன?",

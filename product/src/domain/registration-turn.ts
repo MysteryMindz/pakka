@@ -66,7 +66,8 @@ export function prepareTurn(current: RegistrationSessionState, request: TurnRequ
   const correcting = request.field;
   const base = { switched: false, spoken: state.language, target: correcting ?? nextQuestion(state.draft) };
 
-  if (!text) return { ...base, state, stop: 'empty', allowed: [] };
+  // Empty text opens a session, or (with a language picked on screen) re-asks in that language.
+  if (!text) return { ...base, state, switched: request.language !== current.language, stop: 'empty', allowed: [] };
 
   if (findDangerPhrase(text)) {
     const pack = packFor(state.language);

@@ -30,7 +30,15 @@
     "fieldLabels.mobile": "Mobile",
     "fieldLabels.location": "Area and state",
     "fieldLabels.problem": "Problem",
-    "fieldLabels.duration": "Since when"
+    "fieldLabels.duration": "Since when",
+    "hearAgain": "Hear again",
+    "stillNeeded": "Still needed",
+    "filledCount": "{filled} of {total} filled",
+    "newWordsFor": "Say or type the new {field}.",
+    "cancel": "Cancel",
+    "gettingToken": "Getting your token…",
+    "sessionExpired": "This form timed out. Starting again.",
+    "connectionError": "Could not reach the hospital system. Please try again."
   },
   "questions": {
     "name": "What is your full name?",

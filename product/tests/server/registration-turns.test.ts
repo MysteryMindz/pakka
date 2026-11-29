@@ -109,6 +109,21 @@ describe('server-side registration turns', () => {
     expect(() => parseTurnInput({ ...ok, field: 'blood_group' })).toThrow(/field/i);
     expect(() => parseTurnInput({ ...ok, exactText: 'x'.repeat(301) })).toThrow(/300/);
     expect(() => parseTurnInput({ ...ok, actionId: 'short' })).toThrow(/action/i);
-    expect(() => parseTurnInput({ ...ok, sessionId: randomUUID(), exactText: '  ' })).toThrow(/answer/i);
+    // Empty text with a session is the "language picked on screen" re-ask (contract §6).
+    expect(parseTurnInput({ ...ok, sessionId: randomUUID(), exactText: '' })).toMatchObject({ exactText: '' });
+  });
+
+  it('re-asks the current question in a language picked on screen and keeps every field', async () => {
+    const service = new RegistrationService(':memory:');
+    const turns = new RegistrationTurns(service, null);
+    const view = await register(turns, 'en', ['Ramesh Nayak', '45']);
+    const picked = await turns.turn(turnInput({ sessionId: view.sessionId, language: 'ta', exactText: '' }));
+    expect(picked).toMatchObject({ language: 'ta', switched: true, filledThisTurn: [], error: null });
+    expect(picked.nextQuestion?.field).toBe('sex');
+    expect(picked.nextQuestion?.text).toMatch(/[஀-௿]/);
+    expect(picked.fields.name?.value).toBe('Ramesh Nayak');
+    const same = await turns.turn(turnInput({ sessionId: view.sessionId, language: 'ta', exactText: '' }));
+    expect(same.switched).toBe(false);
+    service.close();
   });
 });

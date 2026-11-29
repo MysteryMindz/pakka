@@ -24,7 +24,6 @@ export function parseTurnInput(body: unknown): TurnInput {
   if (typeof input.exactText !== 'string' || input.exactText.length > 300 || /[\u0000-\u0008\u000b-\u001f]/.test(input.exactText)) {
     throw new Error('exactText must be text of at most 300 characters');
   }
-  if (!input.exactText.trim() && sessionId !== null) throw new Error('Say or type an answer first');
   const field = input.field ?? null;
   if (field !== null && !isRegistrationField(field)) throw new Error('Unknown field');
   const sttLanguage = input.sttLanguage ?? null;
