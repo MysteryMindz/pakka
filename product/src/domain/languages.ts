@@ -43,6 +43,10 @@ export const uiKeys = [
   'fieldLabels.name', 'fieldLabels.age', 'fieldLabels.sex', 'fieldLabels.mobile', 'fieldLabels.location',
   'fieldLabels.problem', 'fieldLabels.duration',
   'hearAgain', 'stillNeeded', 'filledCount', 'newWordsFor', 'cancel', 'gettingToken', 'sessionExpired', 'connectionError',
+  // Phase 2 patient screen (P8). Medicine-card labels are clinical: show them from the playback language's pack.
+  'carePlanTitle', 'medicines', 'tests', 'warnings', 'avoid', 'followUp', 'morning', 'afternoon', 'night',
+  'beforeFood', 'afterFood', 'withFood', 'listen', 'repeatBack', 'repeatBackSend', 'askQuestion', 'talkingWithDoctor',
+  'waitingForDoctor', 'planChanged', 'awaitingReview',
 ] as const;
 export type UiKey = typeof uiKeys[number];
 

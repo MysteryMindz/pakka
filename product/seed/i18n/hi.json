@@ -38,7 +38,27 @@
     "cancel": "रद्द करें",
     "gettingToken": "टोकन बन रहा है…",
     "sessionExpired": "फ़ॉर्म का समय खत्म हो गया। फिर से शुरू कर रहे हैं।",
-    "connectionError": "अस्पताल सिस्टम से जुड़ नहीं पाए। फिर से कोशिश कीजिए।"
+    "connectionError": "अस्पताल सिस्टम से जुड़ नहीं पाए। फिर से कोशिश कीजिए।",
+    "carePlanTitle": "आपकी देखभाल योजना",
+    "medicines": "दवाइयाँ",
+    "tests": "जाँचें",
+    "warnings": "इन हालात में वापस आएँ",
+    "avoid": "इनसे बचें",
+    "followUp": "अगली मुलाक़ात",
+    "morning": "सुबह",
+    "afternoon": "दोपहर",
+    "night": "रात",
+    "beforeFood": "खाने से पहले",
+    "afterFood": "खाने के बाद",
+    "withFood": "खाने के साथ",
+    "listen": "सुनें",
+    "repeatBack": "अपने शब्दों में बताइए कि आप ये दवाइयाँ कैसे लेंगे",
+    "repeatBackSend": "मेरे शब्द जाँचें",
+    "askQuestion": "सवाल पूछें",
+    "talkingWithDoctor": "डॉक्टर से बात",
+    "waitingForDoctor": "डॉक्टर ने अभी देखभाल योजना साझा नहीं की है।",
+    "planChanged": "डॉक्टर ने योजना बदली है। कृपया नए संस्करण का इंतज़ार करें।",
+    "awaitingReview": "इस भाषा की समीक्षा बाकी है। {language} में दिखा रहे हैं।"
   },
   "questions": {
     "name": "आपका पूरा नाम क्या है?",
@@ -62,40 +82,248 @@
   "emergencyMessage": "कृपया अभी आपातकालीन स्टाफ़ से मिलिए। यह जाँच बीमारी तय नहीं कर सकती। OPD टोकन का इंतज़ार न करें।",
   "readbackTemplate": "{name}, उम्र {age}, {sex}, मोबाइल {mobile}, {location} से; {problem}, {duration} से। क्या यह सही है?",
   "words": {
-    "yes": ["हाँ", "हां", "जी", "जी हाँ", "सही", "haan", "han", "ha", "ji", "sahi", "yes", "ok"],
-    "no": ["नहीं", "ना", "गलत", "ग़लत", "nahi", "nahin", "na", "galat", "no"],
+    "yes": [
+      "हाँ",
+      "हां",
+      "जी",
+      "जी हाँ",
+      "सही",
+      "haan",
+      "han",
+      "ha",
+      "ji",
+      "sahi",
+      "yes",
+      "ok"
+    ],
+    "no": [
+      "नहीं",
+      "ना",
+      "गलत",
+      "ग़लत",
+      "nahi",
+      "nahin",
+      "na",
+      "galat",
+      "no"
+    ],
     "sex": {
-      "male": ["पुरुष", "आदमी", "मर्द", "लड़का", "purush", "aadmi", "mard", "male"],
-      "female": ["महिला", "औरत", "स्त्री", "लड़की", "mahila", "aurat", "female"],
-      "other": ["अन्य", "anya", "other"]
+      "male": [
+        "पुरुष",
+        "आदमी",
+        "मर्द",
+        "लड़का",
+        "purush",
+        "aadmi",
+        "mard",
+        "male"
+      ],
+      "female": [
+        "महिला",
+        "औरत",
+        "स्त्री",
+        "लड़की",
+        "mahila",
+        "aurat",
+        "female"
+      ],
+      "other": [
+        "अन्य",
+        "anya",
+        "other"
+      ]
     },
-    "sexLabels": { "male": "पुरुष", "female": "महिला", "other": "अन्य" },
+    "sexLabels": {
+      "male": "पुरुष",
+      "female": "महिला",
+      "other": "अन्य"
+    },
     "numbers": {
-      "शून्य": 0, "एक": 1, "दो": 2, "तीन": 3, "चार": 4, "पांच": 5, "पाँच": 5, "छह": 6, "छः": 6, "सात": 7, "आठ": 8, "नौ": 9,
-      "दस": 10, "ग्यारह": 11, "बारह": 12, "तेरह": 13, "चौदह": 14, "पंद्रह": 15, "सोलह": 16, "सत्रह": 17, "अठारह": 18,
-      "उन्नीस": 19, "बीस": 20, "तीस": 30, "चालीस": 40, "पचास": 50, "साठ": 60, "सत्तर": 70, "अस्सी": 80, "नब्बे": 90, "सौ": 100,
-      "ek": 1, "do": 2, "teen": 3, "char": 4, "chaar": 4, "paanch": 5, "panch": 5, "chhe": 6, "saat": 7, "aath": 8, "nau": 9, "das": 10
+      "शून्य": 0,
+      "एक": 1,
+      "दो": 2,
+      "तीन": 3,
+      "चार": 4,
+      "पांच": 5,
+      "पाँच": 5,
+      "छह": 6,
+      "छः": 6,
+      "सात": 7,
+      "आठ": 8,
+      "नौ": 9,
+      "दस": 10,
+      "ग्यारह": 11,
+      "बारह": 12,
+      "तेरह": 13,
+      "चौदह": 14,
+      "पंद्रह": 15,
+      "सोलह": 16,
+      "सत्रह": 17,
+      "अठारह": 18,
+      "उन्नीस": 19,
+      "बीस": 20,
+      "तीस": 30,
+      "चालीस": 40,
+      "पचास": 50,
+      "साठ": 60,
+      "सत्तर": 70,
+      "अस्सी": 80,
+      "नब्बे": 90,
+      "सौ": 100,
+      "ek": 1,
+      "do": 2,
+      "teen": 3,
+      "char": 4,
+      "chaar": 4,
+      "paanch": 5,
+      "panch": 5,
+      "chhe": 6,
+      "saat": 7,
+      "aath": 8,
+      "nau": 9,
+      "das": 10
     },
     "durationUnits": {
-      "day": ["दिन", "din", "dino"],
-      "week": ["हफ्ते", "हफ़्ते", "हफ्ता", "हफ़्ता", "सप्ताह", "hafte", "hafta"],
-      "month": ["महीने", "महीना", "mahine", "mahina"],
-      "year": ["साल", "वर्ष", "saal", "sal"]
+      "day": [
+        "दिन",
+        "din",
+        "dino"
+      ],
+      "week": [
+        "हफ्ते",
+        "हफ़्ते",
+        "हफ्ता",
+        "हफ़्ता",
+        "सप्ताह",
+        "hafte",
+        "hafta"
+      ],
+      "month": [
+        "महीने",
+        "महीना",
+        "mahine",
+        "mahina"
+      ],
+      "year": [
+        "साल",
+        "वर्ष",
+        "saal",
+        "sal"
+      ]
     },
-    "durationLabels": { "day": "दिन", "week": "हफ़्ते", "month": "महीने", "year": "साल" },
-    "namePrefixes": ["मेरा नाम", "mera naam", "mera nam", "नाम", "naam", "मैं", "main"],
-    "nameSuffixes": ["है", "हूँ", "हूं", "hai", "hoon", "hun"],
-    "hedges": ["शायद", "लगभग", "करीब", "या", "shayad", "lagbhag", "kareeb", "ya"],
-    "timesWords": ["बार", "baar", "bar", "dafa", "दफ़ा", "दफा"],
-    "frequencyWords": { "रोज़": 1, "रोज": 1, "daily": 1, "once": 1, "twice": 2 },
-    "beforeFood": ["खाने से पहले", "खाना खाने से पहले", "भोजन से पहले", "khane se pehle", "khana khane se pehle", "खाली पेट"],
-    "afterFood": ["खाने के बाद", "खाना खाने के बाद", "भोजन के बाद", "khane ke baad", "khana khane ke baad", "khane ke bad"],
-    "tabletWords": ["गोली", "गोलियाँ", "गोलियां", "टैबलेट", "goli", "tablet", "कैप्सूल"]
+    "durationLabels": {
+      "day": "दिन",
+      "week": "हफ़्ते",
+      "month": "महीने",
+      "year": "साल"
+    },
+    "namePrefixes": [
+      "मेरा नाम",
+      "mera naam",
+      "mera nam",
+      "नाम",
+      "naam",
+      "मैं",
+      "main"
+    ],
+    "nameSuffixes": [
+      "है",
+      "हूँ",
+      "हूं",
+      "hai",
+      "hoon",
+      "hun"
+    ],
+    "hedges": [
+      "शायद",
+      "लगभग",
+      "करीब",
+      "या",
+      "shayad",
+      "lagbhag",
+      "kareeb",
+      "ya"
+    ],
+    "timesWords": [
+      "बार",
+      "baar",
+      "bar",
+      "dafa",
+      "दफ़ा",
+      "दफा"
+    ],
+    "frequencyWords": {
+      "रोज़": 1,
+      "रोज": 1,
+      "daily": 1,
+      "once": 1,
+      "twice": 2
+    },
+    "beforeFood": [
+      "खाने से पहले",
+      "खाना खाने से पहले",
+      "भोजन से पहले",
+      "khane se pehle",
+      "khana khane se pehle",
+      "खाली पेट"
+    ],
+    "afterFood": [
+      "खाने के बाद",
+      "खाना खाने के बाद",
+      "भोजन के बाद",
+      "khane ke baad",
+      "khana khane ke baad",
+      "khane ke bad"
+    ],
+    "tabletWords": [
+      "गोली",
+      "गोलियाँ",
+      "गोलियां",
+      "टैबलेट",
+      "goli",
+      "tablet",
+      "कैप्सूल"
+    ]
   },
   "danger": [
-    "सीने में दर्द", "छाती में दर्द", "seene mein dard", "seene me dard", "chhati mein dard", "chhati me dard",
-    "सांस नहीं", "साँस नहीं", "saans nahi", "sans nahi", "बेहोश", "behosh", "बहुत खून", "bahut khoon"
+    "सीने में दर्द",
+    "छाती में दर्द",
+    "seene mein dard",
+    "seene me dard",
+    "chhati mein dard",
+    "chhati me dard",
+    "सांस नहीं",
+    "साँस नहीं",
+    "saans nahi",
+    "sans nahi",
+    "बेहोश",
+    "behosh",
+    "बहुत खून",
+    "bahut khoon"
   ],
-  "switchPhrases": ["hindi", "हिंदी", "हिन्दी", "hindi mein bolo", "hindi me bolo", "hindi mein", "हिंदी में बोलो", "हिंदी में", "हिन्दी में बोलिए"],
-  "latinMarkers": ["hai", "nahi", "nahin", "mera", "meri", "mujhe", "kya", "aur", "mein", "hoon", "bahut", "dard"]
+  "switchPhrases": [
+    "hindi",
+    "हिंदी",
+    "हिन्दी",
+    "hindi mein bolo",
+    "hindi me bolo",
+    "hindi mein",
+    "हिंदी में बोलो",
+    "हिंदी में",
+    "हिन्दी में बोलिए"
+  ],
+  "latinMarkers": [
+    "hai",
+    "nahi",
+    "nahin",
+    "mera",
+    "meri",
+    "mujhe",
+    "kya",
+    "aur",
+    "mein",
+    "hoon",
+    "bahut",
+    "dard"
+  ]
 }
