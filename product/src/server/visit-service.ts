@@ -9,6 +9,7 @@ import { buildClaimPackPdf } from './exports';
 import { defaultDatabasePath } from './auth-store';
 import { currentCarePlan, isCareKind, planBlockers } from '../domain/care-plan';
 import { carePlanView, structureView, type StructureView } from '../domain/care-plan-view';
+import { answerPlanQuestion } from '../domain/care-plan-questions';
 import type { LanguageCode } from '../domain/languages';
 import type { Encounter, OutputKind } from '../domain/model';
 import { RevisionConflict, VisitStore, type CareQuestion, type VisitSnapshot } from './store';
@@ -34,7 +35,7 @@ export interface UploadAttachmentInput extends AttachmentAction { name: string; 
 export interface ReviewAttachmentInput extends AttachmentAction { reviewedValue: string; reviewer: string; }
 export interface AcknowledgeInput { encounterId: string; expectedRevision: number; actionId: string; actorRole: ActorRole; typedName: string; registration: string; }
 export type CareQuestionResult =
-  | { kind: 'answered'; answer: string; sourceText: string; sourceRevision: number; saved: false }
+  | { kind: 'answered'; answer: string; sourceText: string; sourceRevision: number; saved: false; factIds?: string[] }
   | { kind: 'deferred'; answer: string; saved: true; question: CareQuestion };
 
 function requireSyntheticMitra(input: AttachmentAction): void {
@@ -68,13 +69,25 @@ export class VisitService {
   listCareQuestions(id: string): CareQuestion[] { return this.store.listCareQuestions(id); }
   resetSyntheticCase(id: string): VisitSnapshot { return this.store.resetSyntheticCase(id); }
 
-  askCareQuestion(input: { encounterId: string; actionId: string; exactText: string }): CareQuestionResult {
+  askCareQuestion(input: { encounterId: string; actionId: string; exactText: string; language?: LanguageCode }): CareQuestionResult {
     if (!/^SYN-[A-Za-z0-9-]+$/.test(input.encounterId)) throw new Error('Only synthetic cases are available');
     if (!input.actionId.trim()) throw new Error('Action ID required');
     const exactText = input.exactText.trim();
     if (exactText.length < 3 || exactText.length > 280) throw new Error('Question must be 3 to 280 characters');
     const snapshot = this.store.get(input.encounterId);
     if (!snapshot) throw new Error('Visit not found');
+
+    // P7: a multi-item plan answers only from its confirmed, currently published items (English in Phase 2).
+    if (snapshot.encounter.facts.some(fact => isCareKind(fact.kind))) {
+      const plan = currentCarePlan(snapshot.encounter);
+      const playback = snapshot.outputs.patient_playback;
+      const published = playback.status === 'current' && planBlockers(plan).length === 0;
+      const found = published && (input.language ?? 'en') === 'en'
+        ? answerPlanQuestion(plan.entries.map(entry => ({ factId: entry.factId, item: entry.item })), exactText) : null;
+      if (found) return { kind: 'answered', answer: found.answer, sourceText: found.sourceText, sourceRevision: playback.sourceRevision!, saved: false, factIds: found.factIds };
+      const question = this.store.addCareQuestion(input.encounterId, input.actionId, exactText, published ? playback.sourceRevision : null);
+      return { kind: 'deferred', answer: 'The doctor did not say this in your current care plan. Your exact question is saved for the doctor. For medical concerns now, speak to a clinician.', saved: true, question };
+    }
     const fact = currentFact(snapshot.encounter, 'care-instruction');
     const instruction = fact && fact.status === 'confirmed' && snapshot.outputs.patient_playback.status === 'current'
       ? readInstruction(fact.value) : null;
@@ -161,7 +174,8 @@ export class VisitService {
   carePlan(id: string, language: LanguageCode, view: 'doctor' | 'patient') {
     const snapshot = this.store.get(id);
     if (!snapshot) throw new Error('Visit not found');
-    return carePlanView(snapshot.encounter, snapshot.outputs.patient_playback, language, view);
+    const attemptAt = snapshot.events.findLast(event => event.factId === 'teachback-attempt')?.at ?? null;
+    return carePlanView(snapshot.encounter, snapshot.outputs.patient_playback, language, view, attemptAt);
   }
 
   publishOutput(id: string, kind: OutputKind, expectedRevision: number, actionId: string, actorRole: ActorRole): CommandResult {

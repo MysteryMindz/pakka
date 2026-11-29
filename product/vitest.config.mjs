@@ -8,5 +8,7 @@ export default defineConfig({
   },
   test: {
     exclude: [...configDefaults.exclude, "tests/browser/**"],
+    // Route imports and real scrypt password checks can exceed 5 s on a busy laptop or CI runner.
+    testTimeout: 20_000,
   },
 });

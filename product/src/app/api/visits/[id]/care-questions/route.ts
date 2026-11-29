@@ -1,3 +1,4 @@
+import { isLanguageCode } from '@/domain/languages';
 import { guard } from '@/server/auth';
 import { demoService } from '@/server/demo';
 
@@ -27,7 +28,8 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
     if (input.syntheticAcknowledged !== true) throw new Error('Synthetic demonstration only');
     const result = demoService().askCareQuestion({ encounterId: id,
       actionId: typeof input.actionId === 'string' ? input.actionId : '',
-      exactText: typeof input.exactText === 'string' ? input.exactText : '' });
+      exactText: typeof input.exactText === 'string' ? input.exactText : '',
+      language: isLanguageCode(input.language) ? input.language : 'en' });
     return Response.json(result, { headers: { 'Cache-Control': 'no-store' } });
   } catch (error) {
     return Response.json({ error: error instanceof Error ? error.message : 'Question could not be saved' }, { status: 422 });

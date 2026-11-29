@@ -34,6 +34,14 @@ function requireDoctorForClinical(kind: string, role: ActorRole): void {
 /** Care items must be exactly what their source words parse to (never edited free-hand). */
 function checkCareValue(kind: string, value: string, source: SourceRef): void {
   if (isCareKind(kind)) validateCareFact(kind, value, source.exactText);
+  if (kind === 'teachback_attempt') {
+    // A repeat-back is the patient's own words: the stored text must be exactly what was heard or typed.
+    let text: unknown;
+    try { text = (JSON.parse(value) as { text?: unknown }).text; } catch { text = undefined; }
+    if (typeof text !== 'string' || text !== source.exactText || text.length > 2000) {
+      throw new Error("A repeat-back must store the patient's exact words");
+    }
+  }
 }
 
 function validatedValue(value: string): string {

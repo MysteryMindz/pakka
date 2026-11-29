@@ -68,12 +68,35 @@ describe('care plan core loop (P2 → P3 → P4)', () => {
     expect(patient.playback.lines[2]).not.toHaveProperty('medicine');
     expect(patient.playback.lines).toHaveLength(7);
 
+    // P7: questions are answered only from the published plan; Hindi questions go to the doctor in Phase 2.
+    const asked = (exactText: string, language: 'en' | 'hi' = 'en') => service.askCareQuestion({ encounterId: id, actionId: randomUUID(), exactText, language });
+    expect(asked('Which tablet after food?')).toMatchObject({ kind: 'answered', factIds: ['care-medicine-1'], saved: false });
+    expect(asked('खाने के बाद कौन सी गोली?', 'hi')).toMatchObject({ kind: 'deferred', saved: true });
+    expect(asked('Can I drink tea?')).toMatchObject({ kind: 'deferred', saved: true });
+
+    // P5: the patient repeats the plan back in their own words; the doctor view compares it per medicine.
+    const playbackRevision = service.carePlan(id, 'en', 'patient').playback.sourceRevision!;
+    const words = 'paracetamol 500 one tablet twice a day after food for 5 days';
+    const attempt = (text: string) => ({ type: 'propose', factId: 'teachback-attempt', kind: 'teachback_attempt',
+      value: JSON.stringify({ text, language: 'en', playbackRevision }), source: { kind: 'patient_turn', id: randomUUID(), exactText: words }, actorRole: 'patient' });
+    const patientCommand = (command: Record<string, unknown>) => service.execute({ encounterId: id,
+      expectedRevision: service.get(id)!.encounter.revision, actionId: randomUUID(), actorRole: 'patient', command: command as never });
+    expect(() => patientCommand(attempt('something else entirely'))).toThrow(/exact words/);
+    patientCommand(attempt(words));
+    const checked = service.carePlan(id, 'en', 'doctor');
+    expect(checked.playback.status).toBe('current'); // a repeat-back does not make playback stale
+    expect(checked.teachback).toMatchObject({ status: 'current', result: 'difference', resultText: 'Difference for doctor review',
+      attempt: { exactText: words, language: 'en', at: expect.any(String) } });
+    expect(checked.teachback.status === 'current' && checked.teachback.perMedicine.find(entry => entry.factId === 'care-medicine-1')?.different).toEqual(['frequency']);
+
     // The doctor re-words one medicine; the old playback must disappear, not linger.
     const reworded = service.structureCarePlan(id, { actorRole: 'doctor', notesText: 'Tab Paracetamol 500 mg one tablet twice a day after food for 5 days', language: 'en' }).items[0];
     doctorCommand(service, id, { type: 'correct', factId: 'care-medicine-1', value: reworded.value,
       source: { kind: 'staff_turn', id: randomUUID(), exactText: reworded.exactText } });
     const stale = service.carePlan(id, 'en', 'patient');
     expect(stale.playback).toMatchObject({ status: 'stale', lines: [] });
+    expect(stale.teachback).toMatchObject({ status: 'stale', perMedicine: [] });
+    expect(asked('Which tablet after food?')).toMatchObject({ kind: 'deferred' }); // never answered from a stale plan
     expect(service.carePlan(id, 'en', 'doctor').blockers).toEqual(['care-medicine-1: not yet confirmed by the doctor']);
     service.close();
   });
