@@ -4,11 +4,13 @@ test('a confirmed registration reaches nurse and public board, then patient sees
   expect((await request.post('/api/demo/reset-registrations')).ok()).toBe(true);
   await page.goto('/h/demo-ggh/register');
   for (const answer of ['Ramesh Nayak', '45', 'male', '98410 23456', 'Ganjam Odisha', 'Fever', '3 days']) {
-    await page.getByLabel('Your exact words').fill(answer);
-    await page.getByRole('button', { name: 'Save this answer' }).click();
+    await page.locator('#registration-words').fill(answer);
+    await page.getByRole('button', { name: 'Send', exact: true }).click();
+    await page.waitForFunction(() => !document.querySelector('[aria-busy="true"]')
+      && (document.querySelector<HTMLTextAreaElement>('#registration-words')?.value ?? '') === '');
   }
-  await page.getByRole('button', { name: 'Yes, correct — get demo token' }).click();
-  await expect(page).toHaveURL(/\/token\/SYN-OPD-/);
+  await page.getByRole('button', { name: 'Yes, correct' }).click();
+  await expect(page).toHaveURL(/\/token\/SYN-OPD-/, { timeout: 20_000 }); // first dev compile of the token page is slow
   await expect(page.getByRole('region', { name: 'Live token status' })).toContainText('Waiting for staff');
 
   const nurse = await page.context().newPage();

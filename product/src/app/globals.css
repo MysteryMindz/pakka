@@ -46,3 +46,51 @@ select { display: block; margin: 10px 0 18px; padding: 12px; border: 1px solid #
 .alert-list { list-style: none; padding: 0; }
 .alert-list li { margin: 12px 0; padding: 18px; border: 2px solid #a43a32; border-radius: 10px; background: #fff3f1; }
 .alert-list small { display: block; color: #725650; }
+
+/* Round 2: voice registration (register page, LanguagePicker, MicButton, DemoBanner) */
+.shell.wide { width: min(1120px, calc(100% - 28px)); margin: 4vh auto; }
+.page-title { font-size: clamp(2.4rem, 7vw, 4rem); }
+.register .lead { margin: 8px 0 18px; }
+.demo-banner { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; margin: 12px 0; padding: 10px 14px; border: 1px dashed #bd8b29; border-radius: 10px; background: #fff8e6; color: #6b4c00; font-size: .95rem; }
+.demo-banner-tag { padding: 2px 8px; border-radius: 6px; background: #6b4c00; color: #fff; font-size: .75rem; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; }
+.language-picker { display: flex; flex-wrap: wrap; gap: 10px; }
+.language-option { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 132px; margin: 0; padding: 12px 16px; border: 2px solid #c4d2c9; background: #fff; color: #183a32; text-align: left; }
+.language-option.selected { border-color: #144f40; background: #e3f1e8; box-shadow: inset 0 0 0 1px #144f40; }
+.language-option:disabled { cursor: wait; }
+.language-native { font-size: 1.35rem; }
+.language-english { color: #486059; font-size: .82rem; font-weight: 400; }
+.draft-badge { margin-top: 4px; padding: 2px 6px; border-radius: 5px; background: #fff1cd; color: #805b00; font-size: .7rem; font-weight: 700; }
+.toast { margin: 14px 0 0; padding: 12px 16px; border-radius: 10px; background: #144f40; color: #fff; font-weight: 700; animation: toast-in .25s ease-out; }
+@keyframes toast-in { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+.register-grid { display: grid; grid-template-columns: minmax(0, 3fr) minmax(260px, 2fr); gap: 18px; align-items: start; }
+.register-grid .panel { margin-top: 20px; }
+@media (max-width: 760px) { .register-grid { grid-template-columns: 1fr; } .register-grid .form-panel { order: -1; } }
+.question-text { font-size: clamp(1.4rem, 3.4vw, 2rem); line-height: 1.3; }
+.button-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.button-row button { margin-top: 14px; }
+.ghost-button { background: transparent; color: #144f40; border: 2px solid #144f40; }
+.mic-button { display: inline-flex; align-items: center; gap: 10px; min-height: 64px; margin-top: 20px; padding: 14px 26px; border-radius: 999px; font-size: 1.2rem; }
+.mic-button.active { background: #9d2727; animation: mic-pulse 1.2s ease-in-out infinite; }
+@keyframes mic-pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(157, 39, 39, .45); } 50% { box-shadow: 0 0 0 10px rgba(157, 39, 39, 0); } }
+.mic-status { font-size: .9rem; font-weight: 400; opacity: .9; }
+.turn-error { margin: 14px 0 0; padding: 10px 14px; border-left: 4px solid #b93939; background: #fce2df; color: #8c2020; font-weight: 700; }
+.notice { margin: 14px 0 0; color: #486059; }
+.form-panel { padding: 20px; }
+.form-rows { margin: 10px 0 0; padding: 0; list-style: none; }
+.panel .form-rows li { margin: 0; }
+.form-row { border-bottom: 1px solid #e1e8e2; transition: background-color .4s; }
+.form-row-button { display: flex; justify-content: space-between; gap: 12px; width: 100%; margin: 0; padding: 12px 8px; border-radius: 0; background: transparent; color: #7b8c86; font-weight: 400; text-align: left; }
+.form-row-button:disabled { opacity: 1; cursor: default; }
+.form-row-label { font-weight: 700; color: #315d52; }
+.form-row-value { text-align: right; overflow-wrap: anywhere; }
+.form-row.filled { background: #eef8f1; }
+.form-row.filled .form-row-button { color: #0c5d3c; }
+.form-row.filled .form-row-value::before { content: '✓ '; }
+.form-row.fresh { background: #d7efe1; box-shadow: inset 4px 0 0 #168654; }
+.from-words { margin: 0; padding: 0 8px 12px; color: #486059; font-size: .92rem; }
+.field-choices { display: flex; flex-wrap: wrap; gap: 8px; }
+.field-choices .secondary-button { padding: 12px 16px; font-size: 1rem; }
+.emergency { margin: -28px; padding: 28px; border-radius: 16px; background: #fff0ee; border: 3px solid #9d2727; color: #772020; }
+.emergency h2 { font-size: clamp(1.6rem, 4vw, 2.2rem); }
+.emergency-message { font-size: clamp(1.2rem, 3vw, 1.5rem); font-weight: 700; line-height: 1.45; }
+@media (prefers-reduced-motion: reduce) { .toast, .mic-button.active { animation: none; } .form-row { transition: none; } }
