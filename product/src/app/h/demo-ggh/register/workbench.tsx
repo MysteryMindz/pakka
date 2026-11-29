@@ -3,12 +3,26 @@
 // Patient registration on POST /api/registration/turn (contract §6). The server owns the form: field order,
 // parsing, danger check and language switching. This screen shows, speaks and collects words only.
 import { useCallback, useEffect, useRef, useState } from 'react';
+import ConsentCard from '@/components/ConsentCard';
 import DemoBanner from '@/components/DemoBanner';
+import KioskReceipt from '@/components/KioskReceipt';
 import LanguagePicker from '@/components/LanguagePicker';
 import MicButton from '@/components/MicButton';
-import { ApiError, fieldKeys, fill, register, registrationTurn, type FieldKey, type LanguageInfo, type TurnResponse } from '@/lib/client/api';
+import { ApiError, fieldKeys, fill, getConfig, register, registrationTurn, type AppConfig, type FieldKey, type LanguageInfo, type RegistrationReceipt, type TurnResponse } from '@/lib/client/api';
+import { getConsent, type ConsentText } from '@/lib/client/auth-api';
 import { speak, stopSpeaking, unlockAudio } from '@/lib/client/speak';
 import { useLanguage } from '@/lib/client/use-language';
+
+// English defaults for consent and receipt text until every pack has these keys (requested from the backend).
+const registerDefaults: Record<string, string> = {
+  consentAgree: 'I agree', consentDecline: 'No, thank you', consentDraft: 'This consent text is not yet approved by the hospital.',
+  consentDeclined: 'We cannot register you without your consent. Please go to the registration desk for help.',
+  receiptScan: 'Scan with your phone to see your token and care plan', receiptOpen: 'Open my visit',
+  receiptClears: 'This code disappears in {seconds} seconds.', receiptDone: 'Done', receiptReview: 'Staff will confirm the department and room.',
+  tokenTitle: 'Your token',
+};
+
+type ConsentState = 'loading' | 'show' | 'accepted' | 'declined' | 'not-required';
 
 type Phase = 'loading' | 'form' | 'readback' | 'choose-field' | 'emergency';
 
@@ -38,8 +52,12 @@ export default function RegistrationWorkbench() {
   const opened = useRef(false);
   const lastSpoken = useRef<string | null>(null);
   const input = useRef<HTMLTextAreaElement>(null);
+  const [config, setConfig] = useState<AppConfig | null>(null);
+  const [consent, setConsent] = useState<ConsentText | null>(null);
+  const [consentState, setConsentState] = useState<ConsentState>('loading');
+  const [receipt, setReceipt] = useState<RegistrationReceipt | null>(null);
   const ui = pack?.ui ?? {};
-  const t = (key: string, values: Record<string, string | number> = {}) => fill(ui[key] ?? '', values);
+  const t = (key: string, values: Record<string, string | number> = {}) => fill(ui[key] ?? registerDefaults[key] ?? '', values);
   const label = (field: FieldKey) => ui[`fieldLabels.${field}`] ?? field;
   const phase: Phase = choosingField ? 'choose-field' : phaseOf(turn);
 
@@ -57,8 +75,10 @@ export default function RegistrationWorkbench() {
     if (pending.current?.key !== key) pending.current = { key, actionId: crypto.randomUUID() };
     setBusy(true);
     try {
+      const opening = !turn?.sessionId && !exactText;
       const response = await registrationTurn({ sessionId: turn?.sessionId ?? null, language: target, exactText,
-        field: options.field ?? null, sttLanguage: exactText ? sttLanguage : null, actionId: pending.current.actionId });
+        field: options.field ?? null, sttLanguage: exactText ? sttLanguage : null, actionId: pending.current.actionId,
+        ...(opening && consent && consentState === 'accepted' ? { consent: { version: consent.version, language: consent.language, accepted: true as const } } : {}) });
       pending.current = null;
       setTurn(response);
       if (response.language !== target) setCode(response.language);
@@ -74,14 +94,30 @@ export default function RegistrationWorkbench() {
       } else setNotice(error instanceof ApiError && error.status === 422 ? error.message : 'connectionError');
       return null;
     } finally { setBusy(false); }
-  }, [code, setCode, sttLanguage, turn?.sessionId]);
+  }, [code, consent, consentState, setCode, sttLanguage, turn?.sessionId]);
 
-  // Open a session (empty text) as soon as the language is known.
+  useEffect(() => { getConfig().then(setConfig).catch(() => setConfig(null)); }, []);
+
+  // Consent first (auth contract A7), in the chosen language, until the patient accepts it.
   useEffect(() => {
-    if (!code || opened.current || turn) return;
+    if (!code || consentState === 'accepted' || consentState === 'not-required' || turn) return;
+    let live = true;
+    getConsent(code).then(text => { if (live) { setConsent(text); setConsentState(current => current === 'declined' ? current : 'show'); } })
+      .catch(error => {
+        if (!live) return;
+        // A server without the consent endpoint (404) does not require it; anything else blocks registration.
+        if (error instanceof ApiError && error.status === 404) setConsentState('not-required');
+        else setNotice('connectionError');
+      });
+    return () => { live = false; };
+  }, [code, consentState, turn]);
+
+  // Open a session (empty text) once consent is given and the language is known.
+  useEffect(() => {
+    if (!code || opened.current || turn || (consentState !== 'accepted' && consentState !== 'not-required')) return;
     opened.current = true;
     void sendTurn('');
-  }, [code, sendTurn, turn]);
+  }, [code, consentState, sendTurn, turn]);
 
   // Speak what the screen now asks, in the session language. Nothing plays before the first tap.
   useEffect(() => {
@@ -120,8 +156,13 @@ export default function RegistrationWorkbench() {
     const key = `register:${turn.sessionId}`;
     if (pending.current?.key !== key) pending.current = { key, actionId: crypto.randomUUID() };
     try {
-      const receipt = await register({ sessionId: turn.sessionId, actionId: pending.current.actionId, syntheticAcknowledged: true });
-      window.location.assign(`/token/${encodeURIComponent(receipt.encounterId)}`);
+      // syntheticAcknowledged only in synthetic data mode (auth contract A0).
+      const synthetic = config?.dataMode !== 'real';
+      const result = await register({ sessionId: turn.sessionId, actionId: pending.current.actionId, ...(synthetic ? { syntheticAcknowledged: true as const } : {}) });
+      pending.current = null;
+      if (result.patientLink) { setReceipt(result); setBusy(false); setNotice(null); }
+      else window.location.assign(`/token/${encodeURIComponent(result.encounterId)}`); // server without patient links
+
     } catch (error) {
       setNotice(error instanceof ApiError ? error.message : 'connectionError');
       setBusy(false);
@@ -139,6 +180,23 @@ export default function RegistrationWorkbench() {
 
   if (language.error) return <section className="panel"><p role="alert">{language.error}</p></section>;
   if (!pack || !info) return <section className="panel" aria-busy="true"><p>Loading…</p></section>;
+
+  // A fresh page clears the receipt, the sign-in details and every answer: the next person starts clean.
+  if (receipt) return <KioskReceipt receipt={receipt} ui={t} onDone={() => window.location.reload()} />;
+
+  if (consentState === 'loading' || ((consentState === 'show' || consentState === 'declined') && consent)) {
+    return <div className="register" lang={info.bcp47}>
+      <DemoBanner reminder={ui.demoBanner} />
+      <p className="lead">{ui.welcome}</p>
+      <LanguagePicker languages={language.languages} value={code} onChange={next => void pickLanguage(next)}
+        label={ui.chooseLanguage} draftLabel={ui.draftBadge} />
+      {consent && consentState !== 'loading'
+        ? <ConsentCard consent={consent} language={info} ui={key => t(key)} draftLabel={ui.draftBadge} busy={busy}
+          declined={consentState === 'declined'} onAccept={() => setConsentState('accepted')} onDecline={() => setConsentState('declined')} />
+        : <p aria-busy="true">…</p>}
+      {notice && <p className="notice" role="status">{ui[notice] ?? notice}</p>}
+    </div>;
+  }
 
   const filledCount = turn ? fieldKeys.filter(field => turn.fields[field]).length : 0;
   const noticeText = notice ? ui[notice] ?? notice : null;

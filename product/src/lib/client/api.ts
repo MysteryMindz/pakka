@@ -6,6 +6,8 @@ export type FieldKey = typeof fieldKeys[number];
 
 export interface AppConfig {
   demoMode: boolean;
+  /** `synthetic` (default): fictional data only, notice shown. `real`: protections verified at server start. */
+  dataMode?: 'synthetic' | 'real';
   providers: { ai: 'claude' | 'rules'; stt: 'sarvam' | 'browser'; tts: 'sarvam' | 'browser' };
 }
 
@@ -38,6 +40,8 @@ export interface TurnRequest {
   field?: FieldKey | null;
   sttLanguage?: LanguageCode | null;
   actionId: string;
+  /** Required on the opening turn (auth contract A7): no consent, no session. */
+  consent?: { version: string; language: LanguageCode; accepted: true };
 }
 
 export interface TurnResponse {
@@ -53,7 +57,8 @@ export interface TurnResponse {
   extractor: 'claude' | 'rules';
 }
 
-export interface RegisterRequest { sessionId: string; actionId: string; syntheticAcknowledged: true; }
+/** `syntheticAcknowledged` is sent only in synthetic data mode. */
+export interface RegisterRequest { sessionId: string; actionId: string; syntheticAcknowledged?: true; }
 export interface RegistrationReceipt {
   encounterId: string;
   token: string;
@@ -62,6 +67,8 @@ export interface RegistrationReceipt {
   reviewNeeded: boolean;
   day: string;
   language?: LanguageCode;
+  /** One-time patient link (auth contract A6). Shown once; on a kiosk only as a QR code. */
+  patientLink?: { path: string; expiresAt: string };
 }
 
 export class ApiError extends Error {
