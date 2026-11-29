@@ -287,8 +287,16 @@ export class RegistrationService {
       const ids = this.db.prepare('SELECT encounter_id FROM registrations').all() as { encounter_id: string }[];
       if (ids.some(row => !row.encounter_id.startsWith('SYN-OPD-'))) throw new Error('Only synthetic OPD registrations may be reset');
       this.db.exec('DELETE FROM safety_alerts; DELETE FROM queue_actions; DELETE FROM queue_state; DELETE FROM queue_versions; DELETE FROM registrations; DELETE FROM registration_turns; DELETE FROM registration_sessions;');
+      // The visit engine (store.ts) keeps rows that reference these encounters; remove them first,
+      // or the foreign keys roll the whole reset back. Only tables that exist in this database.
+      const present = new Set((this.db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all() as { name: string }[]).map(row => row.name));
+      const dependents = ['outputs', 'audit_events', 'actions', 'attachments', 'claim_acknowledgments', 'care_questions'].filter(table => present.has(table));
+      const removeDependents = dependents.map(table => this.db.prepare(`DELETE FROM ${table} WHERE encounter_id = ?`));
       const remove = this.db.prepare('DELETE FROM encounters WHERE id = ?');
-      for (const row of ids) remove.run(row.encounter_id);
+      for (const row of ids) {
+        for (const statement of removeDependents) statement.run(row.encounter_id);
+        remove.run(row.encounter_id);
+      }
       this.db.exec('COMMIT');
     } catch (error) { this.db.exec('ROLLBACK'); throw error; }
   }
