@@ -1,13 +1,14 @@
 // Hospital content endpoints (B13, docs/api-contract-content.md C2–C6, C9).
 // Admin endpoints edit drafts and publish; public endpoints only ever read published content.
 import {
-  answerFromContent, ContentShapeError, contentKinds, localized, noAnswer,
-  type ContentKind, type LocalText,
+  answerFromContent, contentKinds, localized, noAnswer,
+  type ContentKind, type ContentShapeError, type LocalText,
 } from '../domain/content';
 import { isLanguageCode, type LanguageCode } from '../domain/languages';
 import { authStore, guard } from './auth';
 import type { SessionUser } from './auth-store';
-import { ContentRefusal, ContentStore, type Person } from './content-store';
+import { ContentStore, type ContentRefusal, type Person } from './content-store';
+import { isNamedError } from './errors';
 
 const noStore = { 'Cache-Control': 'no-store' };
 const MAX_DRAFT_BYTES = 512 * 1024;
@@ -27,7 +28,7 @@ const error = (status: number, message: string, extra: Record<string, unknown> =
 const realModeConfigured = () => process.env.PAKKA_DATA_MODE?.trim() === 'real';
 
 class BadRequest extends Error {
-  constructor(readonly status: number, message: string) { super(message); }
+  constructor(readonly status: number, message: string) { super(message); this.name = 'BadRequest'; }
 }
 
 async function jsonBody(request: Request, limit: number): Promise<Record<string, unknown>> {
@@ -44,9 +45,9 @@ function audit(user: SessionUser, action: string, result: 'allowed' | 'denied', 
 }
 
 function failure(caught: unknown): Response {
-  if (caught instanceof ContentRefusal) return error(caught.status, caught.message, { reason: caught.reason, ...caught.details });
-  if (caught instanceof ContentShapeError) return error(422, caught.message, { reason: 'malformed' });
-  if (caught instanceof BadRequest) return error(caught.status, caught.message);
+  if (isNamedError<ContentRefusal>(caught, 'ContentRefusal')) return error(caught.status, caught.message, { reason: caught.reason, ...caught.details });
+  if (isNamedError<ContentShapeError>(caught, 'ContentShapeError')) return error(422, caught.message, { reason: 'malformed' });
+  if (isNamedError<BadRequest>(caught, 'BadRequest')) return error(caught.status, caught.message);
   throw caught;
 }
 
@@ -165,7 +166,7 @@ export async function publishResponse(request: Request, kind: string): Promise<R
     audit(check.user, 'content.published', 'allowed', { kind, version: published.version, note });
     return Response.json(published, { headers: noStore });
   } catch (caught) {
-    if (caught instanceof ContentRefusal) audit(check.user, 'content.publish.denied', 'denied', { kind, version, reason: caught.reason });
+    if (isNamedError<ContentRefusal>(caught, 'ContentRefusal')) audit(check.user, 'content.publish.denied', 'denied', { kind, version, reason: caught.reason });
     return failure(caught);
   }
 }

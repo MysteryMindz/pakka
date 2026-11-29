@@ -1,6 +1,7 @@
 import type { ActorRole, FactCommand } from '../domain/commands';
 import type { SourceRef } from '../domain/model';
-import { RevisionConflict, type CommandEnvelope, type VisitService } from './visit-service';
+import { isNamedError } from './errors';
+import type { CommandEnvelope, RevisionConflict, VisitService } from './visit-service';
 
 function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -73,7 +74,7 @@ export async function commandResponse(service: VisitService, id: string, request
   try {
     return Response.json(service.execute(envelope), { headers: { 'Cache-Control': 'no-store' } });
   } catch (error) {
-    if (error instanceof RevisionConflict) {
+    if (isNamedError<RevisionConflict>(error, 'RevisionConflict')) {
       return Response.json({ error: 'Visit changed; refresh and review', currentRevision: error.currentRevision }, { status: 409 });
     }
     if (error instanceof Error && error.message === 'Visit not found') {
@@ -101,7 +102,7 @@ export async function playbackResponse(service: VisitService, id: string, reques
   try {
     return Response.json(service.publishOutput(id, 'patient_playback', revision, actionId, 'doctor'), { headers: { 'Cache-Control': 'no-store' } });
   } catch (error) {
-    if (error instanceof RevisionConflict) return Response.json({ error: 'Visit changed; refresh and review', currentRevision: error.currentRevision }, { status: 409 });
+    if (isNamedError<RevisionConflict>(error, 'RevisionConflict')) return Response.json({ error: 'Visit changed; refresh and review', currentRevision: error.currentRevision }, { status: 409 });
     if (error instanceof Error && error.message === 'Visit not found') return Response.json({ error: 'Visit not found' }, { status: 404 });
     return Response.json({ error: error instanceof Error ? error.message : 'Playback not published' }, { status: 422 });
   }

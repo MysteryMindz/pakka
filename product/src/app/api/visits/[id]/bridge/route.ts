@@ -1,6 +1,7 @@
 import { isLanguageCode } from '@/domain/languages';
 import { guard, VISIT_READERS } from '@/server/auth';
-import { BridgeError } from '@/server/bridge-service';
+import type { BridgeError } from '@/server/bridge-service';
+import { isNamedError } from '@/server/errors';
 import { demoService } from '@/server/demo';
 import { bridgeService } from '@/server/providers';
 
@@ -46,7 +47,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
       exactText: typeof body.exactText === 'string' ? body.exactText : '', actionId: typeof body.actionId === 'string' ? body.actionId : '' });
     return Response.json(turn, { status: 201, headers });
   } catch (error) {
-    if (error instanceof BridgeError) return Response.json({ error: error.message }, { status: error.status, headers });
+    if (isNamedError<BridgeError>(error, 'BridgeError')) return Response.json({ error: error.message }, { status: error.status, headers });
     return Response.json({ error: 'Turn could not be saved' }, { status: 422, headers });
   }
 }

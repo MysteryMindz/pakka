@@ -1,9 +1,8 @@
-import { ConsentRequired } from '@/domain/consent';
 import { authStore, clientKey, tokenFrom } from '@/server/auth';
 import { dataMode } from '@/server/config';
+import { isNamedError } from '@/server/errors';
 import { registrationTurns } from '@/server/providers';
-import { SessionConflict, SessionNotFound } from '@/server/registration-service';
-import { parseTurnInput, RegistrationRateLimited } from '@/server/registration-turns';
+import { parseTurnInput, type RegistrationRateLimited } from '@/server/registration-turns';
 
 export const runtime = 'nodejs';
 
@@ -26,13 +25,13 @@ export async function POST(request: Request): Promise<Response> {
   try {
     return Response.json(await registrationTurns().turn(input, { dataMode: dataMode(), client: clientKey(request), recordedBy }), { headers });
   } catch (error) {
-    if (error instanceof ConsentRequired) return Response.json({ error: error.message, reason: 'consent_required' }, { status: 422, headers });
-    if (error instanceof RegistrationRateLimited) {
+    if (isNamedError(error, 'ConsentRequired')) return Response.json({ error: error.message, reason: 'consent_required' }, { status: 422, headers });
+    if (isNamedError<RegistrationRateLimited>(error, 'RegistrationRateLimited')) {
       return Response.json({ error: error.message, retryAfterSeconds: error.retryAfterSeconds },
         { status: 429, headers: { ...headers, 'Retry-After': String(error.retryAfterSeconds) } });
     }
-    if (error instanceof SessionNotFound) return Response.json({ error: error.message }, { status: 404, headers });
-    if (error instanceof SessionConflict) return Response.json({ error: error.message }, { status: 409, headers });
+    if (isNamedError(error, 'SessionNotFound')) return Response.json({ error: error.message }, { status: 404, headers });
+    if (isNamedError(error, 'SessionConflict')) return Response.json({ error: error.message }, { status: 409, headers });
     return Response.json({ error: error instanceof Error ? error.message : 'Turn failed' }, { status: 422, headers });
   }
 }

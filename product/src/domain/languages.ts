@@ -51,6 +51,12 @@ export const uiKeys = [
   'consentDraft', 'receiptSignIn', 'receiptId', 'receiptPassword', 'receiptWriteDown', 'receiptReturning', 'receiptClears',
   'receiptDone', 'receiptOpen', 'receiptReview', 'askHint', 'askSend', 'fromDoctorWords', 'savedForDoctor', 'yourQuestions',
   'doctorWords', 'doctorOwnWords',
+  // Hospital guide (B4) and the Ask page (B2). The guide's step sentences come from the server; these are the screen's labels.
+  'guideTitle', 'guideDone', 'guideWhereNow', 'guideSay', 'guideSend', 'guideCurrent', 'guideFinished', 'guideFloor',
+  'guideHelpDesk', 'guidePlanChanged',
+  'askTitle', 'askLabel', 'askGet', 'askFromHospital', 'askPerson', 'askDirections',
+  // The printed QR poster at the entrance (B13): all three languages appear on one sheet.
+  'posterTitle', 'posterScan', 'posterHelp',
 ] as const;
 export type UiKey = typeof uiKeys[number];
 
