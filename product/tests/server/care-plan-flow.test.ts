@@ -58,12 +58,14 @@ describe('care plan core loop (P2 → P3 → P4)', () => {
     const patient = service.carePlan(id, 'hi', 'patient');
     expect(patient.items).toEqual([]);
     expect(patient.playback).toMatchObject({ status: 'current', language: 'en', languageStatus: 'awaiting_review' });
-    expect(patient.playback.lines[0]).toEqual({
+    expect(patient.playback.lines[0]).toMatchObject({
       factId: 'care-medicine-1', kind: 'care_medicine',
       text: 'Take one tablet of Paracetamol 500 mg three times a day after food for five days.',
       spokenText: 'Take one tablet of Paracetamol 500 milligrams three times a day after food for five days.',
       verbatim: ['Paracetamol', '500 mg'],
+      medicine: { name: 'Paracetamol', food: 'after', slots: null, duration: { text: '5 days' } },
     });
+    expect(patient.playback.lines[2]).not.toHaveProperty('medicine');
     expect(patient.playback.lines).toHaveLength(7);
 
     // The doctor re-words one medicine; the old playback must disappear, not linger.
@@ -101,6 +103,16 @@ describe('care plan core loop (P2 → P3 → P4)', () => {
         name: 'Ramesh Nayak', age: '45', sex: 'male', mobile: '9841023456', location: 'Ganjam Odisha', problem: 'Fever', duration: '3 days' } });
       expect(visits.get(receipt.encounterId)?.encounter.kind).toBe('opd');
       expect(visits.carePlan(receipt.encounterId, 'en', 'doctor').playback.status).toBe('not_created');
+
+      // Regression: resetting registrations used to fail once a visit had care-plan rows (foreign keys).
+      const [item] = visits.structureCarePlan(receipt.encounterId, { actorRole: 'doctor', notesText: 'Cetirizine 10 mg once daily for 5 days', language: 'en' }).items;
+      proposeAll(visits, receipt.encounterId, [item]);
+      doctorCommand(visits, receipt.encounterId, { type: 'confirm', factId: item.factId });
+      visits.publishOutput(receipt.encounterId, 'patient_playback', visits.get(receipt.encounterId)!.encounter.revision, randomUUID(), 'doctor');
+      visits.askCareQuestion({ encounterId: receipt.encounterId, actionId: randomUUID(), exactText: 'Can I drink tea?' });
+      registration.resetSyntheticRegistrations();
+      expect(visits.get(receipt.encounterId)).toBeNull();
+      expect(registration.list()).toEqual([]);
     } finally {
       registration.close();
       visits.close();

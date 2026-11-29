@@ -116,7 +116,7 @@ export function structureView(encounter: Encounter, notesText: string): Structur
 
 export type OutputState = { status: 'not_created' | 'current' | 'stale'; sourceRevision: number | null };
 
-export interface PlaybackLine { factId: string; kind: string; text: string; spokenText: string; verbatim: string[]; }
+export interface PlaybackLine { factId: string; kind: string; text: string; spokenText: string; verbatim: string[]; medicine?: MedicineView; }
 
 const spokenUnits: [RegExp, string][] = [
   [/\b(\d+(?:\.\d+)?) mg\b/g, '$1 milligrams'], [/\b(\d+(?:\.\d+)?) mcg\b/g, '$1 micrograms'],
@@ -145,7 +145,8 @@ export function carePlanView(encounter: Encounter, playbackOutput: OutputState, 
     const text = formatCareItem(entry.item);
     return { factId: entry.factId, kind: entry.fact.kind, text,
       spokenText: spokenUnits.reduce((out, [regex, replacement]) => out.replace(regex, replacement), text),
-      verbatim: verbatimParts(entry.item) };
+      verbatim: verbatimParts(entry.item),
+      ...(entry.item.type === 'medicine' ? { medicine: medicineView(entry.item) } : {}) };
   }) : [];
   return {
     revision: encounter.revision,

@@ -1,8 +1,11 @@
+import { guard } from '@/server/auth';
 import { registrationService } from '@/server/registration-demo';
 
 export const runtime = 'nodejs';
 
 export async function POST(request: Request, context: { params: Promise<{ id: string }> }): Promise<Response> {
+  const check = guard(request, { roles: ['nurse', 'doctor'], action: 'safety_alert.acknowledge', write: true });
+  if ('response' in check) return check.response;
   try {
     const { id } = await context.params;
     const text = await request.text();
@@ -13,7 +16,8 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
     const alert = registrationService().acknowledgeSafetyAlert({ id,
       expectedRevision: typeof input.expectedRevision === 'number' ? input.expectedRevision : -1,
       actionId: typeof input.actionId === 'string' ? input.actionId : '',
-      reviewer: typeof input.reviewer === 'string' ? input.reviewer : '',
+      // The reviewer is the signed-in nurse or doctor; a typed name is used only while logins are switched off.
+      reviewer: check.user?.name ?? (typeof input.reviewer === 'string' ? input.reviewer : ''),
     });
     return Response.json(alert, { headers: { 'Cache-Control': 'no-store' } });
   } catch (error) {

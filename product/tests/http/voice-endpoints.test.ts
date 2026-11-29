@@ -9,6 +9,8 @@ function clearProviders() {
 beforeEach(() => {
   vi.stubEnv('ANTHROPIC_API_KEY', '');
   vi.stubEnv('SARVAM_API_KEY', '');
+  vi.stubEnv('PAKKA_AUTH_ENFORCE', '');
+  vi.stubEnv('PAKKA_DATA_MODE', '');
   clearProviders();
 });
 afterEach(() => { vi.unstubAllEnvs(); clearProviders(); });
@@ -17,7 +19,7 @@ describe('voice and language endpoints without keys', () => {
   it('GET /api/config reports demo mode and never exposes keys', async () => {
     const { GET } = await import('../../src/app/api/config/route');
     const body = await GET().json();
-    expect(body).toEqual({ demoMode: true, providers: { ai: 'rules', stt: 'browser', tts: 'browser' } });
+    expect(body).toEqual({ demoMode: true, dataMode: 'synthetic', authEnforced: true, providers: { ai: 'rules', stt: 'browser', tts: 'browser' } });
   });
 
   it('GET /api/languages lists en, hi, ta with review status and no server speech', async () => {

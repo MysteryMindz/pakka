@@ -1,8 +1,12 @@
+import { guard } from '@/server/auth';
 import { registrationService } from '@/server/registration-demo';
 
 export const runtime = 'nodejs';
 
-export function GET(): Response {
+/** Alerts hold the patient's own words, so only clinical staff may read them. */
+export function GET(request: Request): Response {
+  const check = guard(request, { roles: ['nurse', 'doctor', 'admin'], action: 'safety_alert.list' });
+  if ('response' in check) return check.response;
   return Response.json(registrationService().listSafetyAlerts(), { headers: { 'Cache-Control': 'no-store' } });
 }
 
