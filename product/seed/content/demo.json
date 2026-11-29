@@ -1,0 +1,41 @@
+{
+  "fictional": true,
+  "label": "Synthetic Demo General Hospital, not a real facility. Replace with the hospital's own content before real use.",
+  "hospital": {
+    "name": { "en": { "text": "Demo Government General Hospital (fictional)", "status": "reviewed", "reviewedBy": "Pakka demo content" } },
+    "address": { "en": { "text": "Fictional address: this is not a real hospital.", "status": "reviewed", "reviewedBy": "Pakka demo content" } },
+    "helpDesk": { "en": { "text": "Demo Counter 1 near the main entrance", "status": "reviewed", "reviewedBy": "Pakka demo content" } },
+    "emergencyEntrance": { "en": { "text": "The ground-floor entrance marked Emergency", "status": "reviewed", "reviewedBy": "Pakka demo content" } },
+    "openingHours": { "en": { "text": "OPD 8 am to 1 pm (fictional)", "status": "reviewed", "reviewedBy": "Pakka demo content" } }
+  },
+  "rooms": [
+    { "id": "demo-room-12", "name": { "en": { "text": "Demo Room 12", "status": "reviewed", "reviewedBy": "Pakka demo content" } }, "floor": "Ground floor", "directions": { "en": { "text": "From the main entrance, turn left past the registration desk.", "status": "reviewed", "reviewedBy": "Pakka demo content" } } },
+    { "id": "demo-room-14", "name": { "en": { "text": "Demo Room 14", "status": "reviewed", "reviewedBy": "Pakka demo content" } }, "floor": "Ground floor", "directions": { "en": { "text": "From the main entrance, go straight past the pharmacy; it is the second door on the right.", "status": "reviewed", "reviewedBy": "Pakka demo content" } } },
+    { "id": "demo-room-18", "name": { "en": { "text": "Demo Room 18", "status": "reviewed", "reviewedBy": "Pakka demo content" } }, "floor": "First floor", "directions": { "en": { "text": "Take the stairs beside the pharmacy to the first floor and turn right.", "status": "reviewed", "reviewedBy": "Pakka demo content" } } },
+    { "id": "demo-room-20", "name": { "en": { "text": "Demo Room 20", "status": "reviewed", "reviewedBy": "Pakka demo content" } }, "floor": "First floor", "directions": { "en": { "text": "Take the stairs beside the pharmacy to the first floor and turn left.", "status": "reviewed", "reviewedBy": "Pakka demo content" } } },
+    { "id": "demo-room-21", "name": { "en": { "text": "Demo Room 21", "status": "reviewed", "reviewedBy": "Pakka demo content" } }, "floor": "First floor", "directions": { "en": { "text": "Take the stairs beside the pharmacy to the first floor; it is at the end of the corridor.", "status": "reviewed", "reviewedBy": "Pakka demo content" } } },
+    { "id": "demo-counter-1", "name": { "en": { "text": "Demo Counter 1", "status": "reviewed", "reviewedBy": "Pakka demo content" } }, "floor": "Ground floor", "directions": { "en": { "text": "Just inside the main entrance, on the right.", "status": "reviewed", "reviewedBy": "Pakka demo content" } } }
+  ],
+  "departments": [
+    { "code": "PD", "name": { "en": { "text": "Paediatrics", "status": "reviewed", "reviewedBy": "Pakka demo content" } }, "roomId": "demo-room-12", "avgMinutesPerPatient": 6, "doctorsOnDuty": 1, "keywords": { "en": [] }, "ageRule": { "maxAge": 11 }, "fallback": false },
+    { "code": "GM", "name": { "en": { "text": "General Medicine", "status": "reviewed", "reviewedBy": "Pakka demo content" } }, "roomId": "demo-room-14", "avgMinutesPerPatient": 4, "doctorsOnDuty": 2,
+      "keywords": { "en": ["fever", "cough", "body pain", "weakness", "sugar", "blood pressure", "bp"], "hi": ["बुखार", "खांसी", "खाँसी", "बदन दर्द", "कमजोरी", "कमज़ोरी", "शुगर", "bukhar", "khansi"], "ta": ["காய்ச்சல்", "இருமல்", "உடல் வலி", "சர்க்கரை", "kaichal", "irumal"] }, "ageRule": null, "fallback": false },
+    { "code": "DE", "name": { "en": { "text": "Dermatology", "status": "reviewed", "reviewedBy": "Pakka demo content" } }, "roomId": "demo-room-18", "avgMinutesPerPatient": 5, "doctorsOnDuty": 1,
+      "keywords": { "en": ["rash", "itching", "skin"], "hi": ["खुजली", "चकत्ते", "त्वचा", "khujli"], "ta": ["அரிப்பு", "தோல்", "தடிப்பு"] }, "ageRule": null, "fallback": false },
+    { "code": "OP", "name": { "en": { "text": "Ophthalmology", "status": "reviewed", "reviewedBy": "Pakka demo content" } }, "roomId": "demo-room-20", "avgMinutesPerPatient": 5, "doctorsOnDuty": 1,
+      "keywords": { "en": ["eye", "vision"], "hi": ["आँख", "आंख", "नज़र", "aankh"], "ta": ["கண்", "பார்வை"] }, "ageRule": null, "fallback": false },
+    { "code": "DN", "name": { "en": { "text": "Dental", "status": "reviewed", "reviewedBy": "Pakka demo content" } }, "roomId": "demo-room-21", "avgMinutesPerPatient": 8, "doctorsOnDuty": 1,
+      "keywords": { "en": ["tooth", "teeth", "dental"], "hi": ["दाँत", "दांत", "daant"], "ta": ["பல்", "பற்கள்"] }, "ageRule": null, "fallback": false },
+    { "code": "GD", "name": { "en": { "text": "Registration desk review", "status": "reviewed", "reviewedBy": "Pakka demo content" } }, "roomId": "demo-counter-1", "avgMinutesPerPatient": 3, "doctorsOnDuty": 1, "keywords": { "en": [] }, "ageRule": null, "fallback": true }
+  ],
+  "answers": [
+    { "id": "pharmacy", "questions": { "en": ["pharmacy", "medicine counter", "collect medicines"] }, "answer": { "en": { "text": "In this synthetic hospital, the pharmacy is Demo Counter 3 on the ground floor, past the registration desk.", "status": "reviewed", "reviewedBy": "Pakka demo content" } } },
+    { "id": "registration", "questions": { "en": ["registration counter", "op ticket", "register", "opd token"] }, "answer": { "en": { "text": "In this synthetic hospital, registration help is at Demo Counter 1 near the main entrance.", "status": "reviewed", "reviewedBy": "Pakka demo content" } }, "roomId": "demo-counter-1" },
+    { "id": "lab", "questions": { "en": ["laboratory", "blood test", "lab room", "lab"] }, "answer": { "en": { "text": "In this synthetic hospital, the lab is Demo Room 104 on the first floor. Ask a staff member to confirm your order and route.", "status": "reviewed", "reviewedBy": "Pakka demo content" } } },
+    { "id": "emergency", "questions": { "en": ["emergency entrance", "emergency department", "casualty entrance"] }, "answer": { "en": { "text": "In this synthetic hospital, seek the emergency staff at the ground-floor entrance marked Emergency. If someone may be in danger, ask a person for help immediately.", "status": "reviewed", "reviewedBy": "Pakka demo content" } } },
+    { "id": "water", "questions": { "en": ["drinking water", "water point"] }, "answer": { "en": { "text": "In this synthetic hospital, drinking water is beside Demo Counter 1 near the main entrance.", "status": "reviewed", "reviewedBy": "Pakka demo content" } }, "roomId": "demo-counter-1" },
+    { "id": "toilet", "questions": { "en": ["toilet", "washroom", "restroom"] }, "answer": { "en": { "text": "In this synthetic hospital, the ground-floor toilet is beyond Demo Counter 2. Ask staff if you need an accessible route.", "status": "reviewed", "reviewedBy": "Pakka demo content" } } },
+    { "id": "ayushman-desk", "questions": { "en": ["ayushman desk", "scheme desk", "insurance desk"] }, "answer": { "en": { "text": "In this synthetic hospital, the scheme help desk is Demo Counter 5. Staff must verify any actual eligibility or claim.", "status": "reviewed", "reviewedBy": "Pakka demo content" } } },
+    { "id": "wheelchair", "questions": { "en": ["wheelchair", "mobility help"] }, "answer": { "en": { "text": "In this synthetic hospital, ask at Demo Counter 1 for wheelchair assistance.", "status": "reviewed", "reviewedBy": "Pakka demo content" } }, "roomId": "demo-counter-1" }
+  ]
+}

@@ -4,7 +4,9 @@ import { dirname, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import type { Encounter, Fact } from '../domain/model';
 import { isLanguageCode, type LanguageCode } from '../domain/languages';
-import { answerRegistration, departmentFor, emptyRegistration, hasDangerPhrase, nextQuestion, registrationFields, type RegistrationDraft, type RegistrationField } from '../domain/registration';
+import { answerRegistration, emptyRegistration, hasDangerPhrase, nextQuestion, registrationFields, type RegistrationDraft, type RegistrationField } from '../domain/registration';
+import { localized, routeDepartment, waitEstimate } from '../domain/content';
+import { ContentStore } from './content-store';
 import type { RegistrationSessionState } from '../domain/registration-turn';
 import { defaultDatabasePath } from './auth-store';
 import { openText, sealText } from './data-crypto';
@@ -49,7 +51,17 @@ export class SessionConflict extends Error {
 export interface RegistrationRecord extends RegistrationReceipt { encounter: Encounter; }
 export interface QueueItem { encounterId: string; token: string; room: string; status: 'waiting' | 'called'; }
 export interface QueueSnapshot { departmentCode: string; revision: number; waiting: QueueItem[]; called: QueueItem[]; }
-export interface TokenStatus extends RegistrationReceipt { status: 'waiting' | 'called' | 'expired'; peopleAhead: number; queueRevision: number; }
+export interface TokenStatus extends RegistrationReceipt {
+  status: 'waiting' | 'called' | 'expired';
+  peopleAhead: number;
+  queueRevision: number;
+  /** C8: an estimate from the published department, or null (with `reason`) when no doctor is on duty. */
+  estimate: { minutes: number; basis: string } | null;
+  reason?: 'no_doctor_on_duty';
+  /** The department's room in the patient's language (falls back to English). */
+  roomDetails: { name: LocalizedText; floor: string; directions: LocalizedText } | null;
+}
+type LocalizedText = { text: string; language: LanguageCode; draft: boolean };
 export interface SafetyAlert {
   id: string;
   exactText: string;
@@ -71,10 +83,12 @@ export function indiaDay(now = new Date()): string {
 
 export class RegistrationService {
   private db: DatabaseSync;
+  private readonly content: ContentStore;
 
   constructor(path = defaultDatabasePath()) {
     if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true });
     this.db = new DatabaseSync(path);
+    this.content = new ContentStore(path);
     this.db.exec(`
       PRAGMA foreign_keys = ON;
       PRAGMA busy_timeout = 5000;
@@ -182,7 +196,7 @@ export class RegistrationService {
     return null;
   }
 
-  close(): void { this.db.close(); }
+  close(): void { this.content.close(); this.db.close(); }
 
   register(input: RegisterInput): RegistrationReceipt {
     requireSyntheticAcknowledgment(input.syntheticAcknowledged);
@@ -235,7 +249,12 @@ export class RegistrationService {
         return receipt;
       }
       const { draft, language } = build();
-      const department = departmentFor(draft.fields.problem!.value, Number(draft.fields.age!.value));
+      // Routing from the hospital's published content (B13); names are stored in English for staff and the board.
+      const routed = routeDepartment(this.content.published('departments').data, draft.fields.problem!.value,
+        Number(draft.fields.age!.value), language ?? 'en');
+      const roomEntry = this.content.published('rooms').data.find(room => room.id === routed.roomId);
+      const department = { code: routed.code, name: localized(routed.name, 'en').text,
+        room: roomEntry ? localized(roomEntry.name, 'en').text : routed.roomId, reviewNeeded: true };
       const day = indiaDay();
       const row = this.db.prepare('SELECT COALESCE(MAX(sequence), 0) + 1 AS next_number FROM registrations WHERE day = ? AND department_code = ?')
         .get(day, department.code) as { next_number: number };
@@ -369,7 +388,7 @@ export class RegistrationService {
   }
 
   queue(departmentCode: string): QueueSnapshot {
-    if (!/^[A-Z]{2}$/.test(departmentCode)) throw new Error('Invalid department code');
+    if (!/^[A-Z]{2,4}$/.test(departmentCode)) throw new Error('Invalid department code');
     const day = indiaDay();
     const version = this.db.prepare('SELECT revision FROM queue_versions WHERE day = ? AND department_code = ?')
       .get(day, departmentCode) as { revision: number } | undefined;
@@ -389,20 +408,24 @@ export class RegistrationService {
   tokenStatus(id: string): TokenStatus | null {
     const receipt = this.get(id);
     if (!receipt) return null;
-    if (receipt.day !== indiaDay()) return { encounterId: id, token: receipt.token,
-      department: receipt.department, room: receipt.room, reviewNeeded: receipt.reviewNeeded,
-      day: receipt.day, status: 'expired', peopleAhead: 0, queueRevision: 0 };
     const code = receipt.token.split('-')[0];
+    const language = receipt.language ?? 'en';
+    const department = this.content.published('departments').data.find(item => item.code === code);
+    const room = department && this.content.published('rooms').data.find(item => item.id === department.roomId);
+    const roomDetails = room ? { name: localized(room.name, language), floor: room.floor, directions: localized(room.directions, language) } : null;
+    const base = { encounterId: id, token: receipt.token, department: receipt.department, room: receipt.room,
+      reviewNeeded: receipt.reviewNeeded, day: receipt.day, ...(receipt.language ? { language: receipt.language } : {}), roomDetails };
+    if (receipt.day !== indiaDay()) return { ...base, status: 'expired', peopleAhead: 0, queueRevision: 0, estimate: null };
     const queue = this.queue(code);
     const waitingIndex = queue.waiting.findIndex(item => item.encounterId === id);
-    return { encounterId: id, token: receipt.token, department: receipt.department,
-      room: receipt.room, reviewNeeded: receipt.reviewNeeded, day: receipt.day,
-      status: waitingIndex === -1 ? 'called' : 'waiting',
-      peopleAhead: waitingIndex === -1 ? 0 : waitingIndex, queueRevision: queue.revision };
+    const peopleAhead = waitingIndex === -1 ? 0 : waitingIndex;
+    const estimate = waitingIndex === -1 || !department ? null : waitEstimate(peopleAhead, department);
+    return { ...base, status: waitingIndex === -1 ? 'called' : 'waiting', peopleAhead, queueRevision: queue.revision, estimate,
+      ...(waitingIndex !== -1 && department && !estimate ? { reason: 'no_doctor_on_duty' as const } : {}) };
   }
 
   callNext(input: { departmentCode: string; expectedRevision: number; actionId: string }): QueueItem {
-    if (!/^[A-Z]{2}$/.test(input.departmentCode)) throw new Error('Invalid department code');
+    if (!/^[A-Z]{2,4}$/.test(input.departmentCode)) throw new Error('Invalid department code');
     if (!Number.isSafeInteger(input.expectedRevision) || input.expectedRevision < 0) throw new Error('Invalid queue revision');
     if (!/^[A-Za-z0-9-]{8,100}$/.test(input.actionId)) throw new Error('Valid action ID required');
     const day = indiaDay();
