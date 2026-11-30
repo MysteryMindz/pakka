@@ -7,6 +7,21 @@ services:
       - "3000:3000"
     volumes:
       - pakka_data:/app/data
+    # Starts with no .env file and no API keys. The defaults below create synthetic demo logins (admin, doctor, nurse,
+    # desk, all with the same password) and fill every screen with fictional demo data. Override any of them in a .env
+    # file next to this one (see .env.example).
+    environment:
+      PAKKA_DATA_MODE: ${PAKKA_DATA_MODE:-synthetic}
+      PAKKA_BOOTSTRAP_ADMIN_USERNAME: ${PAKKA_BOOTSTRAP_ADMIN_USERNAME:-admin}
+      PAKKA_BOOTSTRAP_ADMIN_PASSWORD: ${PAKKA_BOOTSTRAP_ADMIN_PASSWORD:-pakka-demo-2026}
+      PAKKA_BOOTSTRAP_ADMIN_NAME: ${PAKKA_BOOTSTRAP_ADMIN_NAME:-Demo admin}
+      PAKKA_BOOTSTRAP_DEMO_STAFF: ${PAKKA_BOOTSTRAP_DEMO_STAFF:-1}
+      PAKKA_PUBLIC_URL: ${PAKKA_PUBLIC_URL:-}
+      # Optional. Empty means rules and browser speech; the app runs fully without them.
+      PAKKA_AI_PROVIDER: ${PAKKA_AI_PROVIDER:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      SARVAM_API_KEY: ${SARVAM_API_KEY:-}
 
   legacy:
     profiles: [legacy]

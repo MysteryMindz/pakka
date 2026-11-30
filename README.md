@@ -551,8 +551,19 @@ Phone-first patient screens, large tap targets, one question at a time, and ever
 docker compose up --build
 ```
 
-Open **<http://localhost:3000>**. Data lives in the `pakka_data` volume (`/app/data`). For real use, put it behind an HTTPS
-reverse proxy and set `PAKKA_COOKIE_SECURE=1`.
+Open **<http://localhost:3000>**. No `.env` file and no API key are needed. Sign in with the synthetic demo logins it
+creates on first start (every screen starts filled with fictional demo data):
+
+| Username | Password | Sees |
+| --- | --- | --- |
+| `admin` | `pakka-demo-2026` | Accounts, content, audit, entrance poster |
+| `doctor` | `pakka-demo-2026` | My patients, confirming answers |
+| `nurse` | `pakka-demo-2026` | Queue, alerts, vitals, forms |
+| `desk` | `pakka-demo-2026` | Queue, registration, claim checklist |
+
+To change these or add optional AI and speech keys, copy [`.env.example`](.env.example) to `.env` next to
+`docker-compose.yml`. Data lives in the `pakka_data` volume (`/app/data`). These demo logins are for synthetic mode only:
+for real use, set your own password, put it behind an HTTPS reverse proxy and set `PAKKA_COOKIE_SECURE=1`.
 
 ### Option B: Node.js 24.15 or newer
 
