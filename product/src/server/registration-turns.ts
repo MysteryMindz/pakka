@@ -95,7 +95,7 @@ export class RegistrationTurns {
       })
       : null;
 
-    const outcome = completeTurn(prepared, request, proposals);
+    const outcome = completeTurn(prepared, request, proposals, this.ai?.name ?? 'claude');
     const view = turnView(session.id, outcome, alertId);
     this.service.saveTurn({ sessionId: session.id, expectedRevision: session.revision, actionId: input.actionId,
       fingerprint, state: outcome.state, result: view });
