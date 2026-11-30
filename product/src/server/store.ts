@@ -4,7 +4,7 @@ import { dirname, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import type { Encounter, OutputKind } from '../domain/model';
 import { createEncounter } from '../domain/model';
-import type { AttachmentMeta } from '../domain/claims';
+import type { AttachmentFieldReview, AttachmentMeta } from '../domain/claims';
 import { demoAngioplastyRule, evaluateClaim } from '../domain/claims';
 import { openBytes, openNullable, openText, sealBytes, sealText } from './data-crypto';
 
@@ -101,6 +101,7 @@ export class VisitStore {
         reviewed_value TEXT,
         reviewed_by TEXT,
         reviewed_at TEXT,
+        review_fields TEXT,
         PRIMARY KEY (encounter_id, id),
         FOREIGN KEY (encounter_id) REFERENCES encounters(id)
       );
@@ -126,6 +127,30 @@ export class VisitStore {
         FOREIGN KEY (encounter_id) REFERENCES encounters(id)
       );
     `);
+    this.migrateAttachmentReviews();
+  }
+
+  private migrateAttachmentReviews(): void {
+    const columns = this.db.prepare("PRAGMA table_info('attachments')").all() as { name: string }[];
+    if (!columns.some(column => column.name === 'review_fields')) {
+      this.db.exec('ALTER TABLE attachments ADD COLUMN review_fields TEXT');
+    }
+
+    const legacyRows = this.db.prepare(`SELECT encounter_id, id, reviewed_value, reviewed_by, reviewed_at
+      FROM attachments WHERE review_fields IS NULL AND reviewed_value IS NOT NULL AND reviewed_by IS NOT NULL AND reviewed_at IS NOT NULL`).all() as
+      { encounter_id: string; id: string; reviewed_value: string; reviewed_by: string; reviewed_at: string }[];
+    const stentDocument = demoAngioplastyRule.documents.find(document => document.id === demoAngioplastyRule.documentId);
+    const stentField = stentDocument?.reviewFields.length === 1 ? stentDocument.reviewFields[0] : null;
+    if (!stentField) throw new Error('The angioplasty review migration needs exactly one stent-label review field');
+    for (const row of legacyRows) {
+      if (row.id !== demoAngioplastyRule.documentId) continue;
+      const value = openText(row.reviewed_value, 'attachment_review');
+      const reviews: Record<string, AttachmentFieldReview> = {
+        [stentField.id]: { value, reviewedBy: row.reviewed_by, reviewedAt: row.reviewed_at },
+      };
+      this.db.prepare('UPDATE attachments SET review_fields = ? WHERE encounter_id = ? AND id = ?')
+        .run(sealText(JSON.stringify(reviews), 'attachment_reviews'), row.encounter_id, row.id);
+    }
   }
 
   close(): void { this.db.close(); }
@@ -167,13 +192,15 @@ export class VisitStore {
     for (const item of outputRows) outputs[item.kind] = { status: item.status, sourceRevision: item.source_revision };
     const events = this.db.prepare('SELECT id, type, actor_role, fact_id, revision, at FROM audit_events WHERE encounter_id = ? ORDER BY rowid').all(id) as
       { id: string; type: string; actor_role: string; fact_id: string | null; revision: number; at: string }[];
-    const attachmentRows = this.db.prepare('SELECT id, name, mime, sha256, bytes, uploaded_revision, reviewed_value, reviewed_by, reviewed_at FROM attachments WHERE encounter_id = ? ORDER BY id').all(id) as
-      { id: string; name: string; mime: string; sha256: string; bytes: number; uploaded_revision: number; reviewed_value: string | null; reviewed_by: string | null; reviewed_at: string | null }[];
+    const attachmentRows = this.db.prepare('SELECT id, name, mime, sha256, bytes, uploaded_revision, reviewed_value, reviewed_by, reviewed_at, review_fields FROM attachments WHERE encounter_id = ? ORDER BY id').all(id) as
+      { id: string; name: string; mime: string; sha256: string; bytes: number; uploaded_revision: number; reviewed_value: string | null; reviewed_by: string | null; reviewed_at: string | null; review_fields: string | null }[];
     const acknowledgmentRow = this.db.prepare('SELECT id, revision, source_revision, typed_name, registration, rule_version, evidence_sha256, at FROM claim_acknowledgments WHERE encounter_id = ? ORDER BY revision DESC LIMIT 1').get(id) as
       { id: string; revision: number; source_revision: number; typed_name: string; registration: string; rule_version: string; evidence_sha256: string; at: string } | undefined;
     return {
       encounter: JSON.parse(openText(row.payload, 'encounter')) as Encounter,
-      attachments: attachmentRows.map(item => ({ id: item.id, name: openText(item.name, 'attachment_name'), mime: item.mime, sha256: item.sha256, bytes: item.bytes, uploadedRevision: item.uploaded_revision, reviewedValue: openNullable(item.reviewed_value, 'attachment_review'), reviewedBy: item.reviewed_by, reviewedAt: item.reviewed_at })),
+      attachments: attachmentRows.map(item => ({ id: item.id, name: openText(item.name, 'attachment_name'), mime: item.mime, sha256: item.sha256, bytes: item.bytes, uploadedRevision: item.uploaded_revision,
+        reviewedValue: openNullable(item.reviewed_value, 'attachment_review'), reviewedBy: item.reviewed_by, reviewedAt: item.reviewed_at,
+        reviewFields: item.review_fields ? JSON.parse(openText(item.review_fields, 'attachment_reviews')) as Record<string, AttachmentFieldReview> : undefined })),
       acknowledgment: acknowledgmentRow ? { id: acknowledgmentRow.id, revision: acknowledgmentRow.revision, sourceRevision: acknowledgmentRow.source_revision, typedName: acknowledgmentRow.typed_name, registration: acknowledgmentRow.registration, ruleVersion: acknowledgmentRow.rule_version, evidenceSha256: acknowledgmentRow.evidence_sha256, at: acknowledgmentRow.at } : null,
       outputs,
       events: events.map(event => ({ id: event.id, type: event.type, actorRole: event.actor_role, factId: event.fact_id, revision: event.revision, at: event.at }))
@@ -218,11 +245,11 @@ export class VisitStore {
 
   uploadAttachment(id: string, expectedRevision: number, actionId: string, fingerprint: string, input: { attachmentId: string; name: string; mime: string; sha256: string; bytes: Uint8Array }) {
     return this.run(id, expectedRevision, actionId, fingerprint, 'mitra', input.attachmentId, 'attachment.uploaded', encounter => {
-      this.db.prepare(`INSERT INTO attachments (encounter_id, id, name, mime, sha256, bytes, content, uploaded_revision, reviewed_value, reviewed_by, reviewed_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, NULL)
+      this.db.prepare(`INSERT INTO attachments (encounter_id, id, name, mime, sha256, bytes, content, uploaded_revision, reviewed_value, reviewed_by, reviewed_at, review_fields)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, NULL, NULL)
         ON CONFLICT(encounter_id, id) DO UPDATE SET name = excluded.name, mime = excluded.mime, sha256 = excluded.sha256,
           bytes = excluded.bytes, content = excluded.content, uploaded_revision = excluded.uploaded_revision,
-          reviewed_value = NULL, reviewed_by = NULL, reviewed_at = NULL`)
+          reviewed_value = NULL, reviewed_by = NULL, reviewed_at = NULL, review_fields = NULL`)
         .run(id, input.attachmentId, sealText(input.name, 'attachment_name'), input.mime, input.sha256, input.bytes.length,
           Buffer.from(sealBytes(input.bytes, 'attachment')), expectedRevision + 1);
       return { encounter: { ...encounter, revision: expectedRevision + 1 }, invalidated: ['claim_pack'] as OutputKind[] };
@@ -233,8 +260,16 @@ export class VisitStore {
     return this.run(id, expectedRevision, actionId, fingerprint, 'mitra', input.attachmentId, 'attachment.reviewed', encounter => {
       const attachment = this.db.prepare('SELECT id FROM attachments WHERE encounter_id = ? AND id = ?').get(id, input.attachmentId);
       if (!attachment) throw new Error('Attachment not found');
-      this.db.prepare('UPDATE attachments SET reviewed_value = ?, reviewed_by = ?, reviewed_at = ? WHERE encounter_id = ? AND id = ?')
-        .run(sealText(input.value, 'attachment_review'), input.reviewer, new Date().toISOString(), id, input.attachmentId);
+      const reviewedAt = new Date().toISOString();
+      const document = demoAngioplastyRule.documents.find(item => item.id === input.attachmentId);
+      const field = document?.reviewFields.length === 1 ? document.reviewFields[0] : null;
+      if (!field) throw new Error('The current document review requires exactly one configured review field');
+      const reviews: Record<string, AttachmentFieldReview> = {
+        [field.id]: { value: input.value, reviewedBy: input.reviewer, reviewedAt },
+      };
+      this.db.prepare('UPDATE attachments SET reviewed_value = ?, reviewed_by = ?, reviewed_at = ?, review_fields = ? WHERE encounter_id = ? AND id = ?')
+        .run(sealText(input.value, 'attachment_review'), input.reviewer, reviewedAt,
+          sealText(JSON.stringify(reviews), 'attachment_reviews'), id, input.attachmentId);
       return { encounter: { ...encounter, revision: expectedRevision + 1 }, invalidated: ['claim_pack'] as OutputKind[] };
     });
   }
