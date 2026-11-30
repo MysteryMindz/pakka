@@ -35,10 +35,12 @@ export function buildClaimPackLines(snapshot: VisitSnapshot, rule: ClaimRule): s
     `Doctor acknowledgment revision: ${acknowledgment.revision}`,
     `Checklist version: ${acknowledgment.ruleVersion}`,
     `Checklist source: ${rule.source}`,
+    `Signed record digest (SHA-256): ${acknowledgment.recordDigest ?? 'none - sign off again'}`,
     ...factLines,
     ...documentLines,
     `Clinician acknowledgment: ${acknowledgment.typedName} / ${acknowledgment.registration} (synthetic, identity unverified)`,
     `Acknowledged at: ${acknowledgment.at}`,
+    'The sign-off covers exactly the record with this digest. Any later change to a fact, file or review gives a different digest and blocks export.',
     'This pack records local preparation checks. It does not submit a claim or promise approval.',
     'Automated checks, clinician-acknowledged (synthetic demo only)'
   ];

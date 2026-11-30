@@ -9,6 +9,7 @@ import { canonicalClaimValue } from '../domain/claim-extractors';
 import { claimPackage } from '../domain/claim-packages';
 import type { ClaimDocumentRule, ClaimRule } from '../domain/claim-rules';
 import { buildClaimPackPdf } from './exports';
+import { claimRecordDigest } from './claim-digest';
 import { defaultDatabasePath } from './auth-store';
 import { currentCarePlan, isCareKind, planBlockers } from '../domain/care-plan';
 import { carePlanView, playbackLanguage, structureView, type StructureView } from '../domain/care-plan-view';
@@ -220,10 +221,11 @@ export class VisitService {
     requireSyntheticClaimCase(id);
     if (!snapshot) throw new Error('Synthetic visit not found');
     const rule = ruleForCase(snapshot);
-    const evidence = rule ? snapshot.attachments.find(item => item.id === rule.documents[0].id) : undefined;
+    // The export must be exactly what the doctor signed: same package version and the same record digest.
     if (!rule || snapshot.outputs.claim_pack.status !== 'current' || !snapshot.acknowledgment ||
         snapshot.acknowledgment.ruleVersion !== rule.version ||
-        snapshot.acknowledgment.evidenceSha256 !== evidence?.sha256 ||
+        !snapshot.acknowledgment.recordDigest ||
+        snapshot.acknowledgment.recordDigest !== claimRecordDigest(snapshot.encounter, snapshot.attachments, rule) ||
         !evaluateClaim(snapshot.encounter, snapshot.attachments, rule).ready) {
       throw new Error('Current doctor acknowledgment required before export');
     }
