@@ -9,6 +9,9 @@ export const DEMO_ID = 'SYN-IPD-001';
  */
 export const DEMO_CASES: readonly { id: string; claimPackageId: string | null; description: string }[] = [
   { id: DEMO_ID, claimPackageId: 'angioplasty-one-stent-demo', description: 'Illustrative synthetic angioplasty case' },
+  // No seeded package: the desk chooses one, as it would for a real admission.
+  { id: 'SYN-IPD-002', claimPackageId: null, description: 'Illustrative synthetic cataract surgery case' },
+  { id: 'SYN-IPD-003', claimPackageId: null, description: 'Illustrative synthetic delivery case' },
 ];
 
 export const isDemoCase = (id: string) => DEMO_CASES.some(item => item.id === id);

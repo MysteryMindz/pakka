@@ -147,6 +147,7 @@ export default function MitraDesk({ encounterId }: { encounterId: string }) {
     {checklist!.ready && snapshot.outputs.claim_pack.status === 'current' ? <div className="fact-box">
       <h2>Prepared record</h2>
       <p>Doctor&apos;s synthetic acknowledgment: {snapshot.acknowledgment?.typedName} · revision {snapshot.acknowledgment?.revision}</p>
+      {snapshot.acknowledgment?.recordDigest && <p className="hint">Signed record digest: <code>{snapshot.acknowledgment.recordDigest.slice(0, 16)}…</code> The PDF matches exactly this signed version.</p>}
       <a className="download-link" href={`${base}/export`}>Download prepared PDF</a>
       <p className="hint">The PDF is a local preparation record. It is not a government claim submission or approval.</p>
       <p className="hint">This demo PDF uses an English/Roman-script font. Export stops if it cannot preserve the doctor&apos;s original script.</p>
@@ -171,7 +172,7 @@ export default function MitraDesk({ encounterId }: { encounterId: string }) {
       const attachment = snapshot.attachments.find(item => item.id === document.id);
       const inputId = `file-${document.id}`;
       const reviewerId = `reviewer-${document.id}`;
-      return <div className="fact-box" key={document.id}>
+      return <section className="fact-box" key={document.id} aria-label={document.label}>
         <h2>{document.label}</h2>
         <label htmlFor={inputId}><strong>Attach synthetic {document.name}</strong></label>
         <input id={inputId} type="file" accept={document.acceptedMimeTypes.join(',')} onChange={event => setFiles(previous => ({ ...previous, [document.id]: event.target.files?.[0] ?? null }))} />
@@ -193,7 +194,7 @@ export default function MitraDesk({ encounterId }: { encounterId: string }) {
             onClick={() => void changeAttachment(document, 'review')}>Review {document.name}</button>
           <button type="button" disabled={busy} onClick={() => void changeAttachment(document, 'remove')}>Remove {document.name}</button>
         </>}
-      </div>;
+      </section>;
     })}
     {message && <p role="status">{message}</p>}
   </section>;

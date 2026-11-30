@@ -1,0 +1,62 @@
+{
+  "schemaVersion": 1,
+  "version": "synthetic-1",
+  "illustrative": true,
+  "source": "Illustrative demo checklist, not an official PM-JAY rule",
+  "claimTargetDays": 7,
+  "claimTargetSource": "Illustrative demo reminder, not an official PM-JAY timeline. Load the official rule before real use.",
+  "id": "delivery-demo",
+  "label": "Delivery (vaginal or caesarean)",
+  "clinicalFacts": [
+    {
+      "id": "delivery-mode",
+      "kind": "delivery_detail",
+      "label": "Doctor-confirmed delivery mode",
+      "name": "delivery mode",
+      "question": "Was the delivery vaginal or caesarean?",
+      "example": "Delivered by caesarean section.",
+      "extractor": "delivery_mode_v1",
+      "validator": "delivery_mode_v1"
+    },
+    {
+      "id": "birth-weight",
+      "kind": "delivery_detail",
+      "label": "Doctor-confirmed birth weight",
+      "name": "birth weight",
+      "question": "What was the baby’s birth weight, with the unit?",
+      "example": "The baby weighed 2.8 kg.",
+      "extractor": "birth_weight_v1",
+      "validator": "birth_weight_v1"
+    }
+  ],
+  "documents": [
+    {
+      "id": "delivery-record",
+      "label": "Actual delivery record",
+      "name": "delivery record",
+      "acceptedMimeTypes": [
+        "image/png",
+        "image/jpeg",
+        "application/pdf"
+      ],
+      "missingText": "Upload the real synthetic delivery record.",
+      "reviewText": "File attached; inspect and record the delivery mode and birth weight it states.",
+      "reviewFields": [
+        {
+          "id": "delivery-mode",
+          "label": "Delivery mode in the record",
+          "placeholder": "Caesarean",
+          "validator": "delivery_mode_v1",
+          "compareToFactId": "delivery-mode"
+        },
+        {
+          "id": "birth-weight",
+          "label": "Birth weight in the record",
+          "placeholder": "2800 g",
+          "validator": "birth_weight_v1",
+          "compareToFactId": "birth-weight"
+        }
+      ]
+    }
+  ]
+}
