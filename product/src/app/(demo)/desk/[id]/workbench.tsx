@@ -147,6 +147,7 @@ export default function MitraDesk({ encounterId }: { encounterId: string }) {
     {checklist!.ready && snapshot.outputs.claim_pack.status === 'current' ? <div className="fact-box">
       <h2>Prepared record</h2>
       <p>Doctor&apos;s synthetic acknowledgment: {snapshot.acknowledgment?.typedName} · revision {snapshot.acknowledgment?.revision}</p>
+      {snapshot.acknowledgment?.recordDigest && <p className="hint">Signed record digest: <code>{snapshot.acknowledgment.recordDigest.slice(0, 16)}…</code> The PDF matches exactly this signed version.</p>}
       <a className="download-link" href={`${base}/export`}>Download prepared PDF</a>
       <p className="hint">The PDF is a local preparation record. It is not a government claim submission or approval.</p>
       <p className="hint">This demo PDF uses an English/Roman-script font. Export stops if it cannot preserve the doctor&apos;s original script.</p>
