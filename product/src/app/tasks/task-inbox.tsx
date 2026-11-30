@@ -97,10 +97,12 @@ export default function TaskInbox({ initialVisit }: { initialVisit?: string }) {
             <option value="">Choose if needed</option>{recipients.map(person => <option key={person.id} value={person.id}>{person.name} · {person.role}</option>)}
           </select>
         </label>
+        <label className={styles.label}>Priority
+          <select className={styles.select} value={priority} onChange={event => setPriority(event.target.value as 'normal' | 'urgent')}><option value="normal">Normal</option><option value="urgent">Urgent</option></select>
+        </label>
       </div>
       <div className={styles.actions}>
         <button className={styles.secondary} type="button" onClick={startVoice} disabled={listening}>{listening ? 'Listening…' : '🎙 Speak request'}</button>
-        <label className={styles.small}>Priority <select className={styles.select} value={priority} onChange={event => setPriority(event.target.value as 'normal' | 'urgent')}><option value="normal">Normal</option><option value="urgent">Urgent</option></select></label>
       </div>
       {speechMessage && <p className={styles.small} role="status">{speechMessage}</p>}
       {(parsed.status !== 'ready' || !chosen) && command.trim() && <p className={styles.error} role="alert">{parsed.message}</p>}
@@ -110,7 +112,7 @@ export default function TaskInbox({ initialVisit }: { initialVisit?: string }) {
 
     <section aria-labelledby="task-list-heading">
       <div className={styles.tabs} role="tablist"><button className={`${styles.tab} ${view === 'inbox' ? styles.active : ''}`} role="tab" aria-selected={view === 'inbox'} onClick={() => setView('inbox')}>My inbox</button><button className={`${styles.tab} ${view === 'sent' ? styles.active : ''}`} role="tab" aria-selected={view === 'sent'} onClick={() => setView('sent')}>Sent by me</button></div>
-      <h2 id="task-list-heading" className="sr-only">{view === 'inbox' ? 'My task inbox' : 'Tasks sent by me'}</h2>
+      <h2 id="task-list-heading" className="visually-hidden">{view === 'inbox' ? 'My task inbox' : 'Tasks sent by me'}</h2>
       {listError && <p className={styles.error} role="alert">{listError}</p>}
       <div className={styles.list}>
         {!tasks.length && <div className={styles.empty}><p>No tasks here yet.</p><p className={styles.small}>A confirmed handoff will appear here without changing the clinical record automatically.</p></div>}

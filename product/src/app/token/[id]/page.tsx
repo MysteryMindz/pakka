@@ -17,7 +17,7 @@ export default async function TokenPage({ params }: { params: Promise<{ id: stri
   if (!record) return <main className="shell"><h1>Token not found</h1><Link href="/h/demo-ggh/register">Return to registration</Link></main>;
   return <main className="shell">
     <div className="eyebrow">{dataMode() === 'synthetic' ? 'Synthetic OPD token' : 'OPD token'} · {record.day}</div>
-    <h1>{record.token}</h1>
+    <h1 className="token-big">{record.token}</h1>
     <p className="lead">{record.department} · {record.room}</p>
     <StaffGate roles={['patient', 'nurse', 'desk', 'doctor', 'admin']}><TokenStatusPanel encounterId={id} /></StaffGate>
     <TokenReview encounterId={id} />

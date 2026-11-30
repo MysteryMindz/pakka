@@ -3,9 +3,9 @@
 .composer h2, .taskCard h2 { margin: 0; font-size: 1.1rem; }
 .hint { color: #55635A; margin: .35rem 0 1rem; }
 .label { display: grid; gap: .4rem; font-weight: 700; margin-top: .9rem; }
-.input, .select, .textarea { width: 100%; border: 1px solid #C2AE87; border-radius: 10px; padding: .75rem .8rem; font: inherit; color: #1F3D2B; background: #fff; }
+.input, .select, .textarea { width: 100%; min-height: 46px; margin: 0; border: 1px solid #DCCDAF; border-radius: 10px; padding: .75rem .8rem; font: inherit; color: #1F3D2B; background: #fff; }
 .textarea { min-height: 100px; resize: vertical; }
-.row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(180px, .45fr); gap: .8rem; align-items: end; }
+.row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(200px, .6fr) minmax(130px, .3fr); gap: .8rem; align-items: end; }
 .actions, .tabs, .meta, .taskActions { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; }
 .actions { margin-top: 1rem; }
 .button { border: 0; border-radius: 999px; background: #1F3D2B; color: #fff; padding: .7rem 1rem; font: inherit; font-weight: 700; cursor: pointer; }

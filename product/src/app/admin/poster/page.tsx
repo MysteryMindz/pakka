@@ -1,6 +1,6 @@
 import { headers } from 'next/headers';
-import Link from 'next/link';
 import Forbidden from '@/components/Forbidden';
+import PageHeader from '@/components/PageHeader';
 import StaffGate from '@/components/StaffGate';
 import { packFor } from '@/domain/language-packs';
 import { languageCodes, languageInfo } from '@/domain/languages';
@@ -21,13 +21,13 @@ export default async function PosterPage() {
       title: pack.ui.posterTitle, scan: pack.ui.posterScan, help: pack.ui.posterHelp, demo: pack.ui.demoBanner };
   });
   return <main className="shell wide">
-    <div className="eyebrow no-print">Administrator</div>
-    <h1 className="page-title no-print">Entrance QR poster</h1>
+    <PageHeader className="no-print" trail={[{ href: '/admin', label: 'Accounts and audit' }]} eyebrow="Administrator" title="Entrance QR poster"
+      lead="Print this at the entrance. Patients scan it to register by voice on their own phone." />
     <StaffGate roles={['admin']}>
       <PosterMaker initialAddress={initialAddress} fromSetting={configured !== null} languages={languages}
         synthetic={dataMode() === 'synthetic'} />
     </StaffGate>
     <p className="note no-print">Patients scan the poster with their phone camera. It opens voice registration on their phone; at the end they are
-      signed in and their patient ID and password stay on their screen. <Link href="/admin">Back to accounts and audit</Link></p>
+      signed in and their patient ID and password stay on their screen.</p>
   </main>;
 }
