@@ -10,7 +10,7 @@ export interface AppConfig {
   dataMode?: 'synthetic' | 'real';
   /** Always true: logins are enforced. Kept by the server for compatibility. */
   authEnforced?: boolean;
-  providers: { ai: 'claude' | 'rules'; stt: 'sarvam' | 'browser'; tts: 'sarvam' | 'browser' };
+  providers: { ai: 'claude' | 'groq' | 'rules'; stt: 'sarvam' | 'browser'; tts: 'sarvam' | 'browser' };
 }
 
 export interface LanguageInfo {
@@ -58,7 +58,7 @@ export interface TurnResponse {
   error: string | null;
   warning: { message: string; alertId: string | null } | null;
   readback: { text: string; spokenText: string } | null;
-  extractor: 'claude' | 'rules';
+  extractor: 'claude' | 'groq' | 'rules';
 }
 
 /** `syntheticAcknowledged` is sent only in synthetic data mode. */

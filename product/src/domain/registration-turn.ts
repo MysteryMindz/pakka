@@ -47,7 +47,8 @@ export interface TurnOutcome {
   filledThisTurn: RegistrationField[];
   error: string | null;
   danger: boolean;
-  extractor: 'claude' | 'rules';
+  /** Which AI provider proposed fields this turn, or rules. */
+  extractor: 'claude' | 'groq' | 'rules';
 }
 
 export function newSessionState(language: LanguageCode): RegistrationSessionState {
@@ -114,9 +115,10 @@ function corroborated(proposal: ProposedField, exactText: string, spoken: Langua
 }
 
 /** Step 2: fills fields from AI proposals (when given) or from the rule parser for the asked field. */
-export function completeTurn(prepared: PreparedTurn, request: TurnRequest, proposals: ProposedField[] | null): TurnOutcome {
+export function completeTurn(prepared: PreparedTurn, request: TurnRequest, proposals: ProposedField[] | null,
+  provider: 'claude' | 'groq' = 'claude'): TurnOutcome {
   const { state, switched, spoken, target, allowed } = prepared;
-  const extractor: TurnOutcome['extractor'] = proposals ? 'claude' : 'rules';
+  const extractor: TurnOutcome['extractor'] = proposals ? provider : 'rules';
   const finish = (next: RegistrationSessionState, filled: RegistrationField[], error: string | null): TurnOutcome =>
     ({ state: next, switched, filledThisTurn: filled, error, danger: prepared.stop === 'danger', extractor });
 
@@ -160,7 +162,7 @@ export interface TurnView {
   error: string | null;
   warning: { message: string; alertId: string | null } | null;
   readback: { text: string; spokenText: string } | null;
-  extractor: 'claude' | 'rules';
+  extractor: 'claude' | 'groq' | 'rules';
 }
 
 function displayValue(field: RegistrationField, value: string, language: LanguageCode): string {

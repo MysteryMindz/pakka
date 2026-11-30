@@ -389,3 +389,15 @@ input.poster-address { display: block; width: 100%; margin: 10px 0 8px; padding:
   .poster { position: absolute; inset: 0 0 auto; max-width: none; margin: 0; border: 0; padding: 0; }
   .poster-code img, .poster-code-empty { width: 85mm; height: 85mm; }
 }
+
+/* Scheme help */
+.scheme-question { margin: 12px 0 0; padding: 10px 12px; border: 1px solid #d0d9d4; border-radius: 10px; }
+.scheme-question legend { padding: 0 6px; font-weight: 700; }
+.scheme-cards { display: grid; gap: 10px; margin: 8px 0 0; padding: 0; list-style: none; }
+.panel .scheme-cards li { margin: 0; }
+.scheme-card { padding: 14px 16px; border: 1px solid #c4d2c9; border-left: 6px solid #2a6f97; border-radius: 12px; background: #fff; }
+.scheme-card.desk { border-left-color: #bd8b29; }
+.scheme-card.not { border-left-color: #c4d2c9; opacity: .8; }
+.scheme-card p { margin: 6px 0 0; }
+.scheme-why { color: #315d52; }
+.desk-check { padding: 10px 14px; border-radius: 10px; background: #e3eef6; color: #1d4e6e; }

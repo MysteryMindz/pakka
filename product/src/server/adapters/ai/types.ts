@@ -26,8 +26,10 @@ export interface TranslateInput {
   to: LanguageCode;
 }
 
+export type AiProviderName = 'claude' | 'groq';
+
 export interface AiProvider {
-  readonly name: 'claude';
+  readonly name: AiProviderName;
   /** Never throws: returns null when the provider failed, timed out or refused (caller uses the rules). */
   extractFields(input: ExtractFieldsInput): Promise<FieldProposal[] | null>;
   /**

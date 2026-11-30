@@ -5,8 +5,17 @@ import { realModeProblems } from './real-mode';
 
 export interface ProviderConfig {
   anthropicApiKey: string | null;
+  /** Groq, the other optional AI provider; used when there is no Anthropic key. */
+  groqApiKey: string | null;
   sarvamApiKey: string | null;
   aiModel: string;
+  groqModel: string;
+}
+
+/** Which AI provider runs: Claude when its key is set, else Groq when its key is set, else none (rules only). */
+export function aiProviderName(config: ProviderConfig): 'claude' | 'groq' | null {
+  if (config.anthropicApiKey) return 'claude';
+  return config.groqApiKey ? 'groq' : null;
 }
 
 export type DataMode = 'synthetic' | 'real';
@@ -32,8 +41,10 @@ function key(value: string | undefined): string | null {
 export function providerConfig(env: Record<string, string | undefined> = process.env): ProviderConfig {
   return {
     anthropicApiKey: key(env.ANTHROPIC_API_KEY),
+    groqApiKey: key(env.GROQ_API_KEY),
     sarvamApiKey: key(env.SARVAM_API_KEY),
     aiModel: key(env.PAKKA_AI_MODEL) ?? 'claude-sonnet-5-5',
+    groqModel: key(env.PAKKA_GROQ_MODEL) ?? 'openai/gpt-oss-120b',
   };
 }
 
@@ -42,17 +53,17 @@ export interface PublicConfig {
   dataMode: DataMode;
   /** Always true: logins can no longer be switched off. Kept for clients that read it. */
   authEnforced: true;
-  providers: { ai: 'claude' | 'rules'; stt: 'sarvam' | 'browser'; tts: 'sarvam' | 'browser' };
+  providers: { ai: 'claude' | 'groq' | 'rules'; stt: 'sarvam' | 'browser'; tts: 'sarvam' | 'browser' };
 }
 
 /** What the browser may know: which providers are on, never the keys. */
 export function publicConfig(config: ProviderConfig = providerConfig(), env: Record<string, string | undefined> = process.env): PublicConfig {
   return {
-    demoMode: config.anthropicApiKey === null,
+    demoMode: aiProviderName(config) === null,
     dataMode: dataMode(env),
     authEnforced: true,
     providers: {
-      ai: config.anthropicApiKey ? 'claude' : 'rules',
+      ai: aiProviderName(config) ?? 'rules',
       stt: config.sarvamApiKey ? 'sarvam' : 'browser',
       tts: config.sarvamApiKey ? 'sarvam' : 'browser',
     },

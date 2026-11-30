@@ -1,7 +1,8 @@
 'use client';
 
 import type { LanguageInfo } from '@/lib/client/api';
-import { emptyText, roomServices, type AnswerData, type DepartmentData, type HospitalData, type Issue, type LocalText, type RoomData } from '@/lib/client/content-api';
+import { indianStates } from '@/lib/client/scheme-api';
+import { emptyText, roomServices, type SchemeData, type AnswerData, type DepartmentData, type HospitalData, type Issue, type LocalText, type RoomData } from '@/lib/client/content-api';
 import { Issues, issuesAt, LocalTextField, NumberField, PhraseListField } from './fields';
 
 interface Common { languages: LanguageInfo[]; errors: Issue[]; warnings: Issue[]; }
@@ -131,5 +132,56 @@ export function AnswersEditor({ data, onChange, rooms, ...common }: Common & { d
       </label>
     </section>)}
     <button type="button" className="secondary-button" onClick={() => onChange([...data, { id: '', questions: Object.fromEntries(codes(common.languages).map(code => [code, []])), answer: emptyText(codes(common.languages)), roomId: null }])}>Add an answer</button>
+  </div>;
+}
+
+const schemeQuestions = [
+  { question: 'ayushmanCard', label: 'Has an Ayushman (PM-JAY) card' }, { question: 'rationCard', label: 'Has a ration card' },
+  { question: 'age70', label: 'Is 70 or older (from the registered age)' },
+] as const;
+
+export function SchemesEditor({ data, onChange, ...common }: Common & { data: SchemeData[]; onChange: (next: SchemeData[]) => void }) {
+  const update = (index: number, scheme: SchemeData) => onChange(data.map((item, at) => at === index ? scheme : item));
+  const blank = (): SchemeData => ({ id: '', name: emptyText(codes(common.languages)), summary: emptyText(codes(common.languages)),
+    documents: emptyText(codes(common.languages)), appliesTo: [], match: { anyOf: [] }, states: [], source: { title: '', url: 'https://' }, lastCheckedOn: '' });
+  return <div className="content-editor">
+    <p className="hint">Schemes patients may ask about. Pakka shows them only as &ldquo;might apply&rdquo; and always says the desk will check the official portal. Give every scheme its official source and the date you last checked it: rules change.</p>
+    {data.map((scheme, index) => <section key={index} className="content-item" aria-label={`Scheme ${scheme.id || index + 1}`}>
+      <div className="content-item-head">
+        <label>Scheme id <input type="text" value={scheme.id} spellCheck={false} onChange={event => update(index, { ...scheme, id: event.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '') })} /></label>
+        <RowTools index={index} count={data.length} label={scheme.id || `scheme ${index + 1}`} onMove={by => onChange(move(data, index, by))} onRemove={() => onChange(data.filter((_, at) => at !== index))} />
+      </div>
+      <Issues errors={issuesAt(common.errors, `${index}.id`)} warnings={[]} />
+      <LocalTextField label="Scheme name" value={scheme.name} path={`${index}.name`} {...common} onChange={name => update(index, { ...scheme, name })} />
+      <LocalTextField label="What it helps with (one or two plain sentences)" value={scheme.summary} path={`${index}.summary`} multiline {...common} onChange={summary => update(index, { ...scheme, summary })} />
+      <LocalTextField label="Documents to bring" value={scheme.documents} path={`${index}.documents`} multiline {...common} onChange={documents => update(index, { ...scheme, documents })} />
+      <fieldset className="services-pick">
+        <legend>Show as &ldquo;might apply&rdquo; when the patient&hellip; (any of these)</legend>
+        {schemeQuestions.map(item => {
+          const on = scheme.match.anyOf.some(rule => rule.question === item.question && rule.is === 'yes');
+          return <label key={item.question}><input type="checkbox" checked={on} onChange={event => update(index, { ...scheme, match: { anyOf: event.target.checked
+            ? [...scheme.match.anyOf, { question: item.question, is: 'yes' }] : scheme.match.anyOf.filter(rule => rule.question !== item.question) } })} /> {item.label}</label>;
+        })}
+        <Issues errors={issuesAt(common.errors, `${index}.match`)} warnings={issuesAt(common.warnings, `${index}.match`)} />
+      </fieldset>
+      <fieldset className="services-pick">
+        <legend>Covers</legend>
+        {(['opd', 'admission'] as const).map(type => <label key={type}><input type="checkbox" checked={scheme.appliesTo.includes(type)}
+          onChange={event => update(index, { ...scheme, appliesTo: event.target.checked ? [...scheme.appliesTo, type] : scheme.appliesTo.filter(item => item !== type) })} /> {type === 'opd' ? 'OPD visits' : 'Admissions'}</label>)}
+        <span className="hint">None ticked = both.</span>
+      </fieldset>
+      <label className="field-label">States where it runs (none selected = all states)
+        <select multiple size={6} value={scheme.states} onChange={event => update(index, { ...scheme, states: [...event.target.selectedOptions].map(option => option.value) })}>
+          {indianStates.map(([code, name]) => <option key={code} value={code}>{name}</option>)}
+        </select>
+      </label>
+      <div className="number-row">
+        <label className="number-field">Official source title <input type="text" value={scheme.source.title} onChange={event => update(index, { ...scheme, source: { ...scheme.source, title: event.target.value } })} /></label>
+        <label className="number-field">Official source link (https) <input type="url" value={scheme.source.url} onChange={event => update(index, { ...scheme, source: { ...scheme.source, url: event.target.value } })} /></label>
+        <label className="number-field">Last checked on <input type="date" value={scheme.lastCheckedOn} onChange={event => update(index, { ...scheme, lastCheckedOn: event.target.value })} /></label>
+      </div>
+      <Issues errors={issuesAt(common.errors, `${index}.source`).concat(issuesAt(common.errors, `${index}.lastCheckedOn`))} warnings={issuesAt(common.warnings, `${index}.lastCheckedOn`)} />
+    </section>)}
+    <button type="button" className="secondary-button" onClick={() => onChange([...data, blank()])}>Add a scheme</button>
   </div>;
 }

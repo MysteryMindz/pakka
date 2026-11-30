@@ -24,6 +24,7 @@ const VISIT_TABLES: { table: string; column: string }[] = [
   { table: 'vitals_records', column: 'encounter_id' },
   { table: 'phone_calls', column: 'encounter_id' },
   { table: 'claim_case_events', column: 'encounter_id' },
+  { table: 'scheme_help', column: 'encounter_id' },
   { table: 'safety_alerts', column: 'encounter_id' },
   { table: 'registrations', column: 'encounter_id' },
   { table: 'patient_visits', column: 'visit_id' },

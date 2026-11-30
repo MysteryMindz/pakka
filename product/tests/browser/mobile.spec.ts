@@ -6,7 +6,9 @@ import { registerByApi } from './registration-helpers';
 const phone = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true };
 
 async function expectPhoneFriendly(page: Page, label: string) {
-  await page.waitForLoadState('networkidle').catch(() => undefined);
+  // Not 'networkidle': live-update streams (EventSource) stay open, so the network is never idle.
+  await page.waitForLoadState('load');
+  await page.waitForTimeout(800);
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(overflow, `${label}: page wider than the screen by ${overflow}px`).toBeLessThanOrEqual(1);
   const small = await page.evaluate(() => [...document.querySelectorAll('button')]
