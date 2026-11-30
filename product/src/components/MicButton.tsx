@@ -2,14 +2,15 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { postStt, type LanguageInfo } from '@/lib/client/api';
-import { unlockAudio } from '@/lib/client/speak';
+import { stopSpeaking, unlockAudio } from '@/lib/client/speak';
 
+type RecognitionResult = ArrayLike<{ transcript: string }> & { isFinal?: boolean };
 type Recognition = {
   lang: string;
   interimResults: boolean;
   continuous?: boolean;
   maxAlternatives?: number;
-  onresult: ((event: { results: { [index: number]: { [index: number]: { transcript: string } } } }) => void) | null;
+  onresult: ((event: { results: ArrayLike<RecognitionResult> }) => void) | null;
   onerror: ((event?: { error?: string }) => void) | null;
   onend?: (() => void) | null;
   start: () => void;
@@ -41,6 +42,8 @@ interface Props {
 
 type Mode = 'idle' | 'recording' | 'listening' | 'sending';
 const maxRecordMs = 30_000;
+/** Quiet after the last recognised word before browser listening ends by itself. */
+const pauseMs = 1_500;
 
 function browserRecognizer(): (new () => Recognition) | null {
   if (typeof window === 'undefined') return null;
@@ -54,10 +57,14 @@ export default function MicButton({ language, labels, onTranscript, onUnavailabl
   const recorder = useRef<MediaRecorder | null>(null);
   const recognition = useRef<Recognition | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /** Ends browser listening now and hands over the words heard so far. */
+  const endListening = useRef<(() => void) | null>(null);
+  const [heard, setHeard] = useState('');
 
   useEffect(() => () => {
     if (timer.current) clearTimeout(timer.current);
-    recognition.current?.abort?.();
+    const listening = recognition.current;
+    if (listening) { listening.onresult = null; listening.onerror = null; listening.onend = null; listening.abort?.(); }
     if (recorder.current?.state === 'recording') recorder.current.stop();
   }, []);
 
@@ -67,31 +74,65 @@ export default function MicButton({ language, labels, onTranscript, onUnavailabl
   const useServer = language.speech.serverStt && !serverFailed && typeof window !== 'undefined'
     && 'MediaRecorder' in window && Boolean(navigator.mediaDevices?.getUserMedia);
 
+  /**
+   * Browser recognition. Chrome on desktop often never marks a result final while it still hears room noise, so it
+   * stayed on "Listening…" until something else on the page ended the session. Interim words are kept, and a pause
+   * after speaking (or a tap on Stop) ends listening here and hands over what was heard.
+   */
   function listenInBrowser(): boolean {
     const Constructor = browserRecognizer();
     if (!Constructor) return false;
+    // Pakka's own voice (or the silent unlock utterance) still queued can hold back the recogniser in Chrome.
+    stopSpeaking();
     const instance = new Constructor();
     instance.lang = language.bcp47;
-    instance.interimResults = false;
+    instance.interimResults = true;
     instance.continuous = false;
     instance.maxAlternatives = 1;
-    let heard = false;
-    instance.onresult = event => {
-      const text = event.results[0]?.[0]?.transcript?.trim() ?? '';
-      heard = Boolean(text);
-      if (text) onTranscript(text, null);
+    let words = '';
+    let done = false;
+    let quiet: ReturnType<typeof setTimeout> | null = null;
+    const finish = (report: 'words' | 'unavailable' | 'silent') => {
+      if (done) return;
+      done = true;
+      if (quiet) clearTimeout(quiet);
+      if (timer.current) clearTimeout(timer.current);
+      instance.onresult = null; instance.onerror = null; instance.onend = null;
+      try { instance.abort?.(); } catch { /* already ended */ }
+      if (recognition.current === instance) recognition.current = null;
+      endListening.current = null;
+      setHeard('');
       setMode('idle');
+      if (report === 'unavailable') onUnavailable(labels.micUnavailable);
+      else if (words) onTranscript(words, null);
+      else if (report === 'words') onNotice(labels.notHeard);
+    };
+    instance.onresult = event => {
+      const results = Array.from(event.results);
+      words = results.map(result => result[0]?.transcript ?? '').join(' ').replace(/\s+/g, ' ').trim();
+      setHeard(words);
+      // Fakes and some browsers leave isFinal unset: treat that as final.
+      if (results.length && results.every(result => result.isFinal !== false)) { finish('words'); return; }
+      if (quiet) clearTimeout(quiet);
+      quiet = setTimeout(() => finish('words'), pauseMs);
     };
     instance.onerror = event => {
-      setMode('idle');
-      if (event?.error === 'not-allowed' || event?.error === 'service-not-allowed' || event?.error === 'audio-capture') onUnavailable(labels.micUnavailable);
-      else onNotice(labels.notHeard);
+      const blocked = event?.error === 'not-allowed' || event?.error === 'service-not-allowed' || event?.error === 'audio-capture';
+      finish(blocked ? 'unavailable' : 'words');
     };
-    instance.onend = () => { setMode(current => (current === 'listening' ? 'idle' : current)); if (!heard) recognition.current = null; };
+    instance.onend = () => finish('words');
     recognition.current = instance;
+    endListening.current = () => finish('silent');
     setMode('listening');
+    // Nothing heard for a while, or a very long answer: stop with what there is.
+    timer.current = setTimeout(() => finish('words'), maxRecordMs);
     try { instance.start(); }
-    catch { setMode('idle'); return false; }
+    catch {
+      done = true;
+      if (timer.current) clearTimeout(timer.current);
+      endListening.current = null; recognition.current = null; setMode('idle');
+      return false;
+    }
     return true;
   }
 
@@ -167,7 +208,7 @@ export default function MicButton({ language, labels, onTranscript, onUnavailabl
   async function toggle() {
     unlockAudio();
     if (mode === 'recording') { recorder.current?.stop(); return; }
-    if (mode === 'listening') { recognition.current?.stop?.(); setMode('idle'); return; }
+    if (mode === 'listening') { if (endListening.current) endListening.current(); else setMode('idle'); return; }
     if (mode === 'sending') return;
     if (useServer && await recordForServer()) return;
     if (listenInBrowser()) return;
@@ -178,6 +219,6 @@ export default function MicButton({ language, labels, onTranscript, onUnavailabl
   return <button type="button" className={active ? 'mic-button active' : 'mic-button'} onClick={() => void toggle()}
     disabled={disabled || mode === 'sending'} aria-pressed={active}>
     <span aria-hidden="true">{active ? '■' : '🎤'}</span> {active ? labels.stop : labels.speak}
-    {active && <span className="mic-status" role="status">{labels.listening}</span>}
+    {active && <span className="mic-status" role="status">{heard ? `“${heard}”` : labels.listening}</span>}
   </button>;
 }
