@@ -5,6 +5,7 @@
 // always labelled as an estimate, never a promise.
 import { useEffect, useState } from 'react';
 import { useLive } from '@/lib/client/use-live';
+import { usePatientText } from '@/lib/client/patient-text';
 
 interface Localized { text: string; language: string; draft: boolean; }
 interface TokenStatus {
@@ -18,9 +19,10 @@ interface TokenStatus {
   roomDetails: { name: Localized; floor: string; directions: Localized } | null;
 }
 
-const Shown = ({ value }: { value: Localized }) => <>{value.text}{value.draft && <span className="draft-badge">draft translation</span>}</>;
 
 export default function TokenStatusPanel({ encounterId }: { encounterId: string }) {
+  const { t, pack } = usePatientText();
+  const Shown = ({ value }: { value: Localized }) => <>{value.text}{value.draft && <span className="draft-badge">{pack?.ui.draftBadge ?? 'draft translation'}</span>}</>;
   const [status, setStatus] = useState<TokenStatus | null>(null);
   const [message, setMessage] = useState('');
   const [tick, setTick] = useState(0);
@@ -33,7 +35,7 @@ export default function TokenStatusPanel({ encounterId }: { encounterId: string 
         if (!response.ok) throw new Error('Could not refresh token status');
         const next = await response.json() as TokenStatus;
         if (active) { setStatus(next); setMessage(''); }
-      } catch { if (active) setMessage('Live token status unavailable. Ask registration staff.'); }
+      } catch { if (active) setMessage('unavailable'); }
     }
     void refresh();
     const timer = window.setInterval(refresh, 30_000); // safety net
@@ -42,20 +44,20 @@ export default function TokenStatusPanel({ encounterId }: { encounterId: string 
 
   const room = status?.roomDetails;
   return <section className="panel" aria-label="Live token status">
-    <h2>{status?.status === 'expired' ? 'This token was for an earlier day' : status?.status === 'called' ? 'Your token has been called' : 'Waiting for staff to call your token'}</h2>
+    <h2>{t(status?.status === 'expired' ? 'tokenExpiredTitle' : status?.status === 'called' ? 'tokenCalledTitle' : 'tokenWaitingTitle')}</h2>
     {status?.status === 'waiting' && <>
-      <p>{status.peopleAhead} waiting token{status.peopleAhead === 1 ? '' : 's'} ahead of you.</p>
-      {status.estimate ? <p className="estimate"><strong>Estimated wait: about {status.estimate.minutes} minute{status.estimate.minutes === 1 ? '' : 's'}</strong>
-        <br /><span className="hint">An estimate only ({status.estimate.basis}). Staff may call tokens in a different order.</span></p>
-        : status.reason === 'no_doctor_on_duty' ? <p className="hint">No doctor is on duty in this department right now, so there is no wait estimate. Please ask at the help desk.</p> : null}
+      <p>{t('tokenAhead', { count: status.peopleAhead })}</p>
+      {status.estimate ? <p className="estimate"><strong>{t('tokenEstimate', { minutes: status.estimate.minutes })}</strong>
+        <br /><span className="hint">{t('tokenEstimateNote', { basis: status.estimate.basis })}</span></p>
+        : status.reason === 'no_doctor_on_duty' ? <p className="hint">{t('tokenNoDoctor')}</p> : null}
     </>}
-    {status?.status === 'called' && <p><strong>Please go to {room ? <Shown value={room.name} /> : status.room} now.</strong></p>}
-    {status?.status === 'expired' && <p>Ask registration staff for a current token. Do not use this old queue position.</p>}
-    {room && status?.status !== 'expired' && <div className="fact-box" aria-label="Where to go">
-      <h3>Where to go</h3>
+    {status?.status === 'called' && <p><strong>{t('tokenGoNow', { room: room ? room.name.text : status.room })}</strong></p>}
+    {status?.status === 'expired' && <p>{t('tokenExpiredNote')}</p>}
+    {room && status?.status !== 'expired' && <div className="fact-box" role="group" aria-label={t('tokenWhereToGo')}>
+      <h3>{t('tokenWhereToGo')}</h3>
       <p><strong><Shown value={room.name} /></strong> · {room.floor}</p>
       <p><Shown value={room.directions} /></p>
     </div>}
-    <p role="status">{message}</p>
+    <p role="status">{message ? t('tokenUnavailable') : ''}</p>
   </section>;
 }

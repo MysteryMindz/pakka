@@ -68,6 +68,11 @@ export function useLanguage(): LanguageState {
     try { window.localStorage.setItem(storageKey, next); } catch { /* private mode */ }
   }, []);
 
+  useEffect(() => {
+    const tag = languages.find(language => language.code === code)?.bcp47;
+    if (tag) document.documentElement.lang = tag;
+  }, [code, languages]);
+
   const infoFor = useCallback((target: LanguageCode) => languages.find(language => language.code === target) ?? null, [languages]);
   const info = code ? infoFor(code) : null;
   // While a new pack loads (~100 ms) the previous one stays on screen instead of a loading flash.

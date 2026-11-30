@@ -4,6 +4,7 @@ import Forbidden from '@/components/Forbidden';
 import StaffGate from '@/components/StaffGate';
 import { guardPage } from '@/lib/page-guard';
 import PatientCarePlan from '@/components/care/PatientCarePlan';
+import PatientNote from '@/components/care/PatientNote';
 
 
 export default async function PatientPage({ params }: { params: Promise<{ id: string }> }) {
@@ -16,6 +17,6 @@ export default async function PatientPage({ params }: { params: Promise<{ id: st
     <StaffGate roles={['patient', 'doctor', 'nurse', 'desk', 'admin']}>
       <PatientCarePlan visitId={id} />
     </StaffGate>
-    <p className="note"><Link href={`/token/${id}`}>My token and queue</Link> · Only what your doctor has confirmed is shown here. If you feel worse, speak to a nurse or doctor straight away.</p>
+    <PatientNote visitId={id} />
   </main>;
 }

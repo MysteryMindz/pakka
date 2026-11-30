@@ -59,10 +59,26 @@ export const uiKeys = [
   'schemeTitle', 'schemeIntro', 'schemeAyushmanCard', 'schemeRationCard', 'schemeState', 'schemeYes', 'schemeNo', 'schemeNotSure',
   'schemeCheck', 'schemeMightApply', 'schemeAskDesk', 'schemeNone', 'schemeDocuments', 'schemeSource', 'schemeLastChecked',
   'schemeDeskWillCheck', 'schemeDeskChecked',
+  // Patient-facing screens moved off hard-coded English: token, header, sign-in, password, patient pages, kiosk headers.
+  'tokenWaitingTitle', 'tokenCalledTitle', 'tokenExpiredTitle', 'tokenAhead', 'tokenEstimate', 'tokenEstimateNote', 'tokenNoDoctor',
+  'tokenGoNow', 'tokenExpiredNote', 'tokenWhereToGo', 'tokenUnavailable', 'tokenReviewTitle', 'tokenReviewText', 'tokenMyCarePlan', 'tokenMyToken',
+  'navMyVisit', 'navChangePassword', 'navLogOut', 'checkingSignIn', 'noAccess', 'goToYourPage', 'rolePatient',
+  'loginTitle', 'loginId', 'loginPassword', 'loginShow', 'loginHide', 'loginButton', 'loginSigningIn', 'loginPatientHint', 'loginWrong',
+  'loginLocked', 'loginNote',
+  'pwTitle', 'pwTemporary', 'pwCurrent', 'pwNew', 'pwRepeat', 'pwSubmit', 'pwTooShort', 'pwDifferent', 'pwSame', 'pwWrongCurrent',
+  'myVisitsTitle', 'myVisitsNone', 'myVisitsLatest', 'myVisitsToken', 'myVisitsChangePw', 'patientNote', 'repeatSaved', 'guideFictional',
+  'schemeFictional', 'schemeNotThisVisit', 'schemeChange',
+  'registerTitle', 'registerNote', 'askPageTitle', 'askPageNote',
   // The printed QR poster at the entrance (B13): all three languages appear on one sheet.
   'posterTitle', 'posterScan', 'posterHelp',
 ] as const;
 export type UiKey = typeof uiKeys[number];
+
+/** Placeholders the screens fill in; every pack must keep them. */
+const UI_SLOTS: [UiKey, string][] = [
+  ['tokenAhead', '{count}'], ['tokenEstimate', '{minutes}'], ['tokenEstimateNote', '{basis}'], ['tokenGoNow', '{room}'],
+  ['loginLocked', '{minutes}'], ['pwNew', '{minimum}'], ['pwTooShort', '{minimum}'], ['myVisitsToken', '{token}'],
+];
 
 export const packFields = ['name', 'age', 'sex', 'mobile', 'location', 'problem', 'duration'] as const;
 export type PackField = typeof packFields[number];
@@ -159,6 +175,8 @@ export function validatePack(expected: LanguageCode, data: unknown): LanguagePac
   const ui = textRecord(expected, 'ui', pack.ui, uiKeys);
   if (!ui.switchedTo.includes('{language}')) fail(expected, 'ui.switchedTo slot {language}');
   if (!ui.receiptClears.includes('{seconds}')) fail(expected, 'ui.receiptClears slot {seconds}');
+  // A translation that drops a slot would show a sentence with the number or room missing.
+  for (const [key, slot] of UI_SLOTS) if (!ui[key].includes(slot)) fail(expected, `ui.${key} slot ${slot}`);
   return {
     code: expected,
     status: pack.status,

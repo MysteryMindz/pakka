@@ -181,7 +181,7 @@ select { display: block; margin: 10px 0 18px; padding: 12px; border: 1px solid #
 .worklist th, .worklist td { padding: 10px 8px; border-bottom: 1px solid #e1e8e2; text-align: left; vertical-align: top; }
 .worklist th { color: #315d52; font-size: .82rem; text-transform: uppercase; letter-spacing: .05em; }
 .worklist small { color: #486059; }
-.worklist .visit.seen { opacity: .7; }
+.worklist .visit.seen { background: #f4f7f5; } /* tinted, not faded: text keeps full contrast */
 .status.waiting { background: #fff1cd; color: #805b00; }
 .status.called { background: #e3eef6; color: #1d4e6e; }
 .status.seen { background: #d7efe1; color: #0c5d3c; }
@@ -262,7 +262,7 @@ select { display: block; margin: 10px 0 18px; padding: 12px; border: 1px solid #
 .panel .guide-steps li { margin: 0; }
 .guide-step { padding: 14px 16px; border: 1px solid #c4d2c9; border-left: 6px solid #c4d2c9; border-radius: 12px; background: #fff; }
 .guide-step.current { border-left-color: #144f40; background: #f1f8f3; }
-.guide-step.done { opacity: .7; }
+.guide-step.done { background: #f4f7f5; border-left-color: #168654; }
 .guide-step-head { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 .guide-number { display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: #144f40; color: #fff; font-weight: 800; }
 .guide-step.done .guide-number { background: #168654; }
@@ -397,7 +397,7 @@ input.poster-address { display: block; width: 100%; margin: 10px 0 8px; padding:
 .panel .scheme-cards li { margin: 0; }
 .scheme-card { padding: 14px 16px; border: 1px solid #c4d2c9; border-left: 6px solid #2a6f97; border-radius: 12px; background: #fff; }
 .scheme-card.desk { border-left-color: #bd8b29; }
-.scheme-card.not { border-left-color: #c4d2c9; opacity: .8; }
+.scheme-card.not { border-left-color: #c4d2c9; background: #f6f8f7; }
 .scheme-card p { margin: 6px 0 0; }
 .scheme-why { color: #315d52; }
 .desk-check { padding: 10px 14px; border-radius: 10px; background: #e3eef6; color: #1d4e6e; }

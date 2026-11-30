@@ -130,7 +130,7 @@ test('the patient repeats the plan back; a wrong frequency reaches the doctor as
   await expect(page.getByRole('region', { name: 'Saved care plan' })).toContainText('Patient playback: current');
 
   const patient = await signInAsPatient(browser, baseURL!, visit.username, visit.password);
-  await patient.getByLabel('Type here').first().fill('I take paracetamol 500 mg one tablet two times a day after food for 5 days');
+  await patient.locator('#repeat-words').fill('I take paracetamol 500 mg one tablet two times a day after food for 5 days');
   await patient.getByRole('button', { name: 'Check my words' }).click();
   await expect(patient.getByText('Your words were saved for your doctor to check with you.')).toBeVisible();
 
