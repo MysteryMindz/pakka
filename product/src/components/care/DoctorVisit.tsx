@@ -14,8 +14,11 @@ export default function DoctorVisit({ visitId }: { visitId: string }) {
   const infoFor = (code: string) => languages.find(language => language.code === code) ?? null;
   return <>
     <DoctorCarePlan visitId={visitId} />
-    <BridgePanel visitId={visitId} role="doctor" language={infoFor('en') ?? english} title="Talking with the patient" infoFor={infoFor}
-      labels={{ speak: 'Speak', stop: 'Stop', listening: 'Listening…', micUnavailable: 'Microphone is unavailable. Please type or use Wispr Flow.',
-        notHeard: 'Sorry, please say that again.', typeHere: 'Your words to the patient', send: 'Send', draftBadge: 'Draft translation', doctorOwnWords: 'untranslated' }} />
+    {/* id="talk": the doctor visit page's "On this page" list jumps here. */}
+    <div id="talk" className="visit-anchor">
+      <BridgePanel visitId={visitId} role="doctor" language={infoFor('en') ?? english} title="Talking with the patient" infoFor={infoFor}
+        labels={{ speak: 'Speak', stop: 'Stop', listening: 'Listening…', micUnavailable: 'Microphone is unavailable. Please type or use Wispr Flow.',
+          notHeard: 'Sorry, please say that again.', typeHere: 'Your words to the patient', send: 'Send', draftBadge: 'Draft translation', doctorOwnWords: 'untranslated' }} />
+    </div>
   </>;
 }

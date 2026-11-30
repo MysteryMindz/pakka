@@ -45,7 +45,7 @@ export default function NurseAlerts() {
 
   const pending = alerts.filter(alert => alert.status === 'pending');
   const acknowledged = alerts.filter(alert => alert.status === 'acknowledged');
-  return <section className="panel" aria-labelledby="nurse-alerts-heading">
+  return <section className={`panel alerts-panel${pending.length ? ' has-alerts' : ''}`} aria-labelledby="nurse-alerts-heading">
     <h2 id="nurse-alerts-heading">Nurse alert inbox</h2>
     <p className="hint">Raised when a patient says a danger phrase (a limited phrase check, not a diagnosis, and no automatic dispatch). A patient must still go to staff directly. Go to the patient first, then acknowledge.</p>
     <p role="status">{message}</p>
@@ -54,7 +54,7 @@ export default function NurseAlerts() {
       <p>Heard: “{alert.exactText}”</p>
       <small>Received {new Date(alert.createdAt).toLocaleString()}{alert.encounterId ? <> · <Link href={`/patient/${encodeURIComponent(alert.encounterId)}`}>Open this patient&apos;s visit</Link></> : ' · at registration (no visit yet)'}</small>
       <button type="button" disabled={busy} onClick={() => acknowledge(alert)}>Acknowledge alert</button>
-    </li>)}</ul> : <p>No pending alerts.</p>}
+    </li>)}</ul> : <p className="alerts-none">No pending alerts.</p>}
     {acknowledged.length > 0 && <div className="fact-box"><h3>Recently acknowledged</h3><ul>{acknowledged.slice(0, 3).map(alert => <li key={alert.id}>
       “{alert.exactText}” · Acknowledged by {alert.reviewedBy}
     </li>)}</ul></div>}

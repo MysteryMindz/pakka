@@ -2,7 +2,10 @@ import Link from 'next/link';
 import { isInpatientVisit, isVisitId } from '@/lib/visit-id';
 import ClaimPackUnavailable from '@/components/ClaimPackUnavailable';
 import Forbidden from '@/components/Forbidden';
+import Icon from '@/components/Icon';
+import PageHeader from '@/components/PageHeader';
 import { dataMode } from '@/server/config';
+import { visitLabel } from '@/server/visit-label';
 import StaffGate from '@/components/StaffGate';
 import CareTeamPanel from '@/components/CareTeamPanel';
 import { guardPage } from '@/lib/page-guard';
@@ -15,26 +18,45 @@ import DoctorCareQuestions from './care-questions';
 
 export default async function DoctorPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  if (!isVisitId(id)) return <main className="shell"><h1>Visit not found</h1><Link href="/">Back to Pakka</Link></main>;
+  if (!isVisitId(id)) return <main className="shell"><h1>Visit not found</h1><Link href="/doctor">Back to my patients</Link></main>;
   if (!(await guardPage(['doctor', 'admin'], `/doctor/${id}`)).allowed) return <Forbidden />;
   const inpatient = isInpatientVisit(id);
+  const synthetic = dataMode() === 'synthetic';
+  const label = visitLabel(id);
+  // The page in the order the doctor works: read, check vitals, write the plan, talk it through, answer questions.
+  const steps: [string, string][] = inpatient
+    ? [['care-plan', 'Care plan'], ['talk', 'Talk with the patient'], ['questions', 'Patient questions'], ['care-team', 'Care team'], ['claim-record', 'Claim details and sign-off']]
+    : [['summary', 'Before you see the patient'], ['vitals', 'Vitals'], ['care-plan', 'Care plan'], ['talk', 'Talk with the patient'], ['questions', 'Patient questions']];
+
   return (
     <main className="shell wide">
-      <div className="eyebrow">Doctor · Visit {id}</div>
-      <h1 className="page-title">Doctor review</h1>
-      <p className="lead">Dictate the care plan, check every medicine name and number against your words, confirm, then publish to the patient.</p>
-      <p><Link className="home-action" href={`/tasks?visit=${encodeURIComponent(id)}`}>Send task to staff</Link> <span className="hint">A task is a handoff only; it never changes this record.</span></p>
-      {inpatient && dataMode() === 'synthetic' && <p className="desk-check"><a href="#claim-record">Jump to the Ayushman desk question and claim sign-off for this inpatient case ↓</a></p>}
-      <StaffGate roles={['doctor', 'admin']}>
-        {!inpatient && <VisitSummary visitId={id} />}
-        {!inpatient && <VitalsPanel visitId={id} canRecord />}
-        <DoctorVisit visitId={id} />
-        <DoctorCareQuestions encounterId={id} />
-        {inpatient && <CareTeamPanel visitId={id} />}
-        {/* The implant and claim sign-off runs on an illustrative demo rule: synthetic data only. */}
-        {inpatient && (dataMode() === 'synthetic' ? <DoctorWorkbench encounterId={id} /> : <ClaimPackUnavailable />)}
-      </StaffGate>
-      <p className="note"><Link href="/doctor">All my patients</Link> · <Link href={`/case/${id}`}>Shared case record</Link> · Wispr Flow dictates into whichever box has focus; it is a separate app, not an embedded API.</p>
+      <PageHeader
+        trail={[{ href: '/doctor', label: 'My patients' }]}
+        eyebrow={label ? `${label.department} · ${label.room}` : inpatient ? `Inpatient case · ${id}` : 'Outpatient visit'}
+        title={label ? `${label.token} · Doctor review` : 'Doctor review'}
+        lead="Dictate the care plan, check every medicine name and number against your words, confirm, then share it with the patient."
+        actions={<>
+          <Link className="ui-button secondary" href={`/tasks?visit=${encodeURIComponent(id)}`}><Icon name="send" />Send task to staff</Link>
+          {inpatient && synthetic && <Link className="ui-button secondary" href={`/case/${id}`}>Shared case record</Link>}
+        </>} />
+      <div className="visit-layout">
+        <nav className="visit-steps" aria-label="On this page">
+          <p className="visit-steps-title">On this page</p>
+          <ol>{steps.map(([anchor, text], index) => <li key={anchor}><a href={`#${anchor}`}><span>{index + 1}</span>{text}</a></li>)}</ol>
+          <p className="visit-steps-tip">Wispr Flow types into whichever box has focus. It is a separate app on this computer.</p>
+        </nav>
+        <div className="visit-sections">
+          <StaffGate roles={['doctor', 'admin']}>
+            {!inpatient && <div id="summary" className="visit-anchor"><VisitSummary visitId={id} /></div>}
+            {!inpatient && <div id="vitals" className="visit-anchor"><VitalsPanel visitId={id} canRecord /></div>}
+            <div id="care-plan" className="visit-anchor"><DoctorVisit visitId={id} /></div>
+            <div id="questions" className="visit-anchor"><DoctorCareQuestions encounterId={id} /></div>
+            {inpatient && <div id="care-team" className="visit-anchor"><CareTeamPanel visitId={id} /></div>}
+            {/* The implant and claim sign-off runs on an illustrative demo rule: synthetic data only. */}
+            {inpatient && (synthetic ? <DoctorWorkbench encounterId={id} /> : <div id="claim-record" className="visit-anchor"><ClaimPackUnavailable /></div>)}
+          </StaffGate>
+        </div>
+      </div>
     </main>
   );
 }
