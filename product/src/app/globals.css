@@ -537,3 +537,26 @@ input.poster-address { display: block; width: 100%; margin: 10px 0 8px; padding:
 .accent-button:hover:not(:disabled), a.accent-button:hover, .hero-button.primary:hover { background: var(--accent-hover); color: #fff; transform: translateY(-1px); box-shadow: 0 12px 28px var(--accent-glow); }
 button.accent-button:disabled { box-shadow: none; transform: none; }
 @media (prefers-reduced-motion: reduce) { .accent-button, .hero-button.primary { transition: none; } .accent-button:hover:not(:disabled), a.accent-button:hover, .hero-button.primary:hover { transform: none; } }
+
+/* Patient forms on staff screens: patient-reported answers are never green; green is kept for doctor-confirmed facts. */
+.status.form-done { background: #1F3D2B; color: #F6F1E7; }
+.form-status-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; }
+.form-status-head h2 { margin: 0; }
+.form-status-sections { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 12px; }
+.form-status-section, .form-status-consent { padding: 14px; border: 1px solid #E8DCC4; border-radius: 10px; background: #FBF7EE; }
+.form-status-section dl { margin: 6px 0 0; display: grid; gap: 6px; }
+.form-status-section dt { color: #55635A; font-size: .85rem; }
+.form-status-section dd { margin: 0; font-weight: 600; }
+.form-status-words { color: #55635A; font-weight: 400; font-size: .85rem; }
+.form-status-consent { margin-top: 12px; }
+.form-status-consent p { margin: 6px 0; }
+.form-status-witness { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 8px; background: #FFF1CD; }
+.form-status-witness p { margin: 0; font-weight: 600; color: #7A5600; }
+.form-status-witness button { margin-top: 0; }
+@media (max-width: 700px) { .form-status-sections { grid-template-columns: 1fr; } }
+
+/* Hands-free voice: a switch, and the visible countdown before recognised words are sent (Stop cancels it). */
+.hands-free { display: flex; align-items: flex-start; gap: 8px; margin: 10px 0 4px; color: #55635A; font-size: .9rem; line-height: 1.4; }
+.hands-free input { width: 20px; height: 20px; margin: 0; flex: none; accent-color: #1F3D2B; }
+.auto-send { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 8px 0; padding: 10px 12px; border-radius: 10px; background: #FFF1CD; color: #7A5600; font-weight: 600; }
+.auto-send button { margin: 0; }

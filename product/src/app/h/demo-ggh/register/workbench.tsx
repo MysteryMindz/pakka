@@ -11,7 +11,8 @@ import LanguagePicker from '@/components/LanguagePicker';
 import MicButton from '@/components/MicButton';
 import { ApiError, fieldKeys, fill, getConfig, register, registrationTurn, type AppConfig, type FieldKey, type LanguageInfo, type RegistrationReceipt, type TurnResponse } from '@/lib/client/api';
 import { getConsent, me, type ConsentText, type SessionUser } from '@/lib/client/auth-api';
-import { speak, stopSpeaking, unlockAudio } from '@/lib/client/speak';
+import { speak, stopSpeaking, unlockAudio, waitUntilSilent } from '@/lib/client/speak';
+import AutoSend from '@/components/AutoSend';
 import { useLanguage } from '@/lib/client/use-language';
 
 // English defaults for consent and receipt text until every pack has these keys (requested from the backend).
@@ -28,6 +29,7 @@ const registerDefaults: Record<string, string> = {
 };
 
 type ConsentState = 'loading' | 'show' | 'accepted' | 'declined' | 'not-required';
+const HANDS_FREE_KEY = 'pakka.handsFree';
 
 type Phase = 'loading' | 'form' | 'readback' | 'choose-field' | 'emergency';
 
@@ -66,15 +68,30 @@ export default function RegistrationWorkbench() {
   const [assistance, setAssistance] = useState<Assistance>({ answeredBy: 'patient' });
   // ?device=own (the QR poster flow): the patient's own phone, so they are signed in and nothing auto-clears.
   const [ownDevice] = useState(() => typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('device') === 'own');
+  // Hands-free (on unless switched off): Pakka listens after each question and sends after a countdown that can be stopped.
+  const [handsFree, setHandsFree] = useState(() => {
+    try { return typeof window === 'undefined' || window.localStorage.getItem(HANDS_FREE_KEY) !== 'off'; } catch { return true; }
+  });
+  const handsFreeRef = useRef(handsFree);
+  useEffect(() => { handsFreeRef.current = handsFree; }, [handsFree]);
+  const [armed, setArmed] = useState<number | null>(null);
+  const [listenToken, setListenToken] = useState(0);
+  // Listen by itself only while the patient is answering by voice; someone typing is never interrupted by the microphone.
+  const answeringByVoice = useRef(false);
+  // Hands-free listens only for the question on screen now, and never while recognised words wait to be sent.
+  const currentTurn = useRef<TurnResponse | null>(null);
+  const armedRef = useRef<number | null>(null);
+  useEffect(() => { armedRef.current = armed; }, [armed]);
   const ui = pack?.ui ?? {};
   const t = (key: string, values: Record<string, string | number> = {}) => fill(ui[key] ?? registerDefaults[key] ?? '', values);
   const label = (field: FieldKey) => ui[`fieldLabels.${field}`] ?? field;
   const phase: Phase = choosingField ? 'choose-field' : phaseOf(turn);
 
   const say = useCallback(async (text: string, target: LanguageInfo | null) => {
-    if (!target) return;
+    if (!target) return null;
     const result = await speak(text, target);
     if (result !== 'blocked') setVoiceMissing(result === 'text-only');
+    return result;
   }, []);
 
   /** Sends one turn. Resending the same words reuses the actionId, so a double tap or retry is safe. */
@@ -134,16 +151,26 @@ export default function RegistrationWorkbench() {
   // Speak what the screen now asks, in the session language. Nothing plays before the first tap.
   useEffect(() => {
     if (!turn) return;
+    currentTurn.current = turn;
     const text = turn.warning?.message ?? turn.error ?? turn.readback?.spokenText ?? turn.nextQuestion?.text ?? null;
     if (!text || text === lastSpoken.current) return;
     lastSpoken.current = text;
-    void say(text, infoFor(turn.language));
+    const asking = Boolean(turn.nextQuestion && !turn.warning && !turn.readback);
+    void say(text, infoFor(turn.language)).then(async result => {
+      // Hands-free: once Pakka has finished reading the question, listen for the answer without a tap.
+      // Before the first tap the browser blocks sound and the microphone, so the patient starts with one tap.
+      if (!asking || !handsFreeRef.current || !answeringByVoice.current || result === 'blocked' || result === null) return;
+      await waitUntilSilent();
+      if (currentTurn.current !== turn || armedRef.current !== null) return;
+      setListenToken(value => value + 1);
+    });
   }, [turn, infoFor, say]);
 
   useEffect(() => () => stopSpeaking(), []);
 
   async function submit() {
     unlockAudio();
+    setArmed(null);
     const exactText = words.trim();
     if (!exactText || busy) return;
     setNotice(null);
@@ -262,16 +289,30 @@ export default function RegistrationWorkbench() {
           <h2 id="register-question" className="question-text">{prompt}</h2>
           {!correcting && turn.nextQuestion && <button type="button" className="secondary-button" onClick={() => { unlockAudio(); void say(turn.nextQuestion!.text, sessionInfo); }}>🔊 {ui.hearAgain}</button>}
           {turn.error && <p className="turn-error" role="alert">{turn.error}</p>}
-          <MicButton language={info} disabled={busy}
+          <MicButton language={info} disabled={busy} listenToken={correcting ? undefined : listenToken}
             labels={{ speak: ui.speak, stop: ui.stop, listening: ui.listening, micUnavailable: ui.micUnavailable, notHeard: ui.notHeard }}
-            onTranscript={(text, heardLanguage) => { setWords(text); setSttLanguage(heardLanguage); setReviewing(true); setNotice(null); input.current?.focus(); }}
+            onTranscript={(text, heardLanguage) => {
+              answeringByVoice.current = true;
+              setWords(text); setSttLanguage(heardLanguage); setReviewing(true); setNotice(null);
+              if (handsFreeRef.current) setArmed(Date.now()); else input.current?.focus();
+            }}
             onUnavailable={message => { setNotice(message); input.current?.focus(); }}
             onNotice={message => setNotice(message)} />
+          <label className="hands-free">
+            <input type="checkbox" checked={handsFree} onChange={event => {
+              const on = event.target.checked;
+              setHandsFree(on);
+              if (!on) setArmed(null);
+              try { window.localStorage.setItem(HANDS_FREE_KEY, on ? 'on' : 'off'); } catch { /* private mode */ }
+            }} /> {t('handsFree')}
+          </label>
           <label htmlFor="registration-words" className="field-label">{ui.typeHere}</label>
           <textarea id="registration-words" ref={input} value={words} rows={3} maxLength={300}
-            onChange={event => { setWords(event.target.value); setSttLanguage(null); }}
+            onChange={event => { answeringByVoice.current = false; setWords(event.target.value); setSttLanguage(null); setArmed(null); }}
             onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); void submit(); } }} />
           {reviewing && <p className="hint">{ui.reviewWords}</p>}
+          <AutoSend armed={armed} onSend={() => void submit()} onStop={() => { setArmed(null); input.current?.focus(); }}
+            sendingIn={t('sendingIn')} stopLabel={t('stopToEdit')} />
           <div className="button-row">
             <button type="button" className="accent-button" onClick={() => void submit()} disabled={!words.trim() || busy}>{ui.send}</button>
             {correcting && <button type="button" className="ghost-button" onClick={() => { setCorrecting(null); setWords(''); }}>{ui.cancel}</button>}

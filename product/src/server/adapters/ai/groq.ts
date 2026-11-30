@@ -4,8 +4,13 @@
 import * as z from 'zod/v4';
 import { languageInfo } from '../../../domain/languages';
 import { registrationFields } from '../../../domain/registration';
-import { EXTRACTION_PROMPT, TRANSLATE_PROMPT } from './prompts';
-import type { AiProvider, ExtractFieldsInput, FieldProposal, TranslateInput } from './types';
+import { EXTRACTION_PROMPT, FORM_PROMPT, TRANSLATE_PROMPT } from './prompts';
+import type { AiProvider, ExtractFieldsInput, FieldProposal, FormFieldProposal, ProposeFormInput, TranslateInput } from './types';
+
+const FormSchema = z.object({ fields: z.array(z.object({ fieldId: z.string(), value: z.string(), sourceWords: z.string() })) });
+const FORM_JSON = `${FORM_PROMPT}
+
+Reply with JSON only, exactly this shape: {"fields":[{"fieldId":"...","value":"...","sourceWords":"..."}]}`;
 
 const ENDPOINT = 'https://api.groq.com/openai/v1/chat/completions';
 export const DEFAULT_GROQ_MODEL = 'openai/gpt-oss-120b';
@@ -80,6 +85,14 @@ export class GroqProvider implements AiProvider {
     if (!parsed.success) return null;
     const allowed = input.onlyField ? [input.onlyField] : input.missingFields;
     return parsed.data.fields.filter(item => allowed.includes(item.field));
+  }
+
+  async proposeFormFields(input: ProposeFormInput): Promise<FormFieldProposal[] | null> {
+    const reply = await this.complete(FORM_JSON, { language: languageInfo[input.language].name, fields: input.fields, answer: input.exactText }, 'form extraction');
+    const parsed = FormSchema.safeParse(reply);
+    if (!parsed.success) return null;
+    const allowed = new Set(input.fields.map(field => field.id));
+    return parsed.data.fields.filter(item => allowed.has(item.fieldId));
   }
 
   async translate(input: TranslateInput): Promise<string | null> {

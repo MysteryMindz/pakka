@@ -1,0 +1,84 @@
+/* Patient voice form: phone-first, forest + beige, the purple accent only on each screen's one main action. */
+.phone { max-width: 440px; margin: 0 auto; min-height: min(844px, 100dvh); background: var(--page, #F6F1E7); color: var(--forest, #1F3D2B);
+  border: 1px solid var(--beige, #E8DCC4); border-radius: 18px; display: flex; flex-direction: column; overflow: hidden; }
+.body { flex: 1; padding: 20px; display: flex; flex-direction: column; gap: 14px; }
+.footer { padding: 14px 20px 22px; display: flex; flex-direction: column; gap: 10px; border-top: 1px solid var(--beige, #E8DCC4); background: var(--page, #F6F1E7);
+  position: sticky; bottom: 0; }
+.row { display: flex; gap: 10px; }
+.row > * { flex: 1; }
+.row input { min-height: 46px; border-radius: 12px; border: 1px solid #DCCDAF; padding: 0 12px; font: inherit; background: #fff; color: inherit; }
+
+.languages { display: flex; gap: 8px; }
+.languages button { flex: 1; min-height: 44px; border-radius: 10px; border: 1px solid #DCCDAF; background: #fff; color: inherit; font: inherit; cursor: pointer; }
+.languages button[aria-pressed="true"] { border: 2px solid var(--forest, #1F3D2B); background: var(--beige, #E8DCC4); font-weight: 600; }
+
+.eyebrow { margin: 0; color: var(--muted, #55635A); font-size: 12px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; }
+.eyebrowSmall { margin: 0; color: var(--muted, #55635A); font-size: 13px; font-weight: 600; }
+.title { margin: 6px 0 8px; font-family: 'Source Serif 4', Georgia, serif; font-size: 32px; font-weight: 500; line-height: 1.1; }
+.titleSmall { margin: 4px 0 0; font-family: 'Source Serif 4', Georgia, serif; font-size: 26px; font-weight: 500; line-height: 1.2; }
+.lead { margin: 0; color: var(--muted, #55635A); font-size: 16px; line-height: 1.5; }
+.question { margin: 4px 0 6px; font-family: 'Source Serif 4', Georgia, serif; font-size: 24px; font-weight: 500; line-height: 1.25; }
+.consentQuestion { margin: 4px 0 6px; font-family: 'Source Serif 4', Georgia, serif; font-size: 21px; font-weight: 500; line-height: 1.3; }
+.small { margin: 0; text-align: center; color: var(--muted, #55635A); font-size: 12px; }
+.draft { margin-left: 6px; padding: 1px 6px; border-radius: 6px; background: var(--beige, #E8DCC4); color: var(--forest, #1F3D2B); font-size: 11px; font-weight: 600; letter-spacing: 0; text-transform: none; }
+
+.sections { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; }
+.sections li { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 12px; background: #fff; border: 1px solid var(--beige, #E8DCC4); }
+.sections small { color: var(--muted, #55635A); font-size: 13px; }
+.doneTag { padding: 3px 8px; border-radius: 6px; background: #D7EFE1; color: #0C5D3C; font-size: 11px; font-weight: 700; }
+
+.progressHeader { padding: 14px 20px 12px; border-bottom: 1px solid var(--beige, #E8DCC4); display: flex; flex-direction: column; gap: 8px; }
+.progressHeader > div:first-child { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 13px; color: var(--muted, #55635A); }
+.progressHeader select { border: 1px solid #DCCDAF; border-radius: 8px; background: #fff; color: inherit; font: inherit; font-size: 13px; padding: 4px 6px; }
+.plainHeader { padding: 16px 20px 12px; border-bottom: 1px solid var(--beige, #E8DCC4); }
+.bars { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; }
+.bars span { height: 5px; border-radius: 3px; background: #DCCDAF; }
+.bars .barOn { background: var(--forest, #1F3D2B); }
+
+.card { margin: 0; padding: 14px; border-radius: 14px; background: #fff; border: 1px solid var(--beige, #E8DCC4); }
+.cardLabel { margin: 0 0 6px; padding: 0; color: var(--muted, #55635A); font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
+.said { margin: 0; font-size: 17px; line-height: 1.45; }
+
+.fields { display: flex; flex-direction: column; gap: 8px; }
+.field, .fieldUnsure { padding: 12px 14px; border-radius: 12px; background: #fff; border: 1px solid var(--beige, #E8DCC4); }
+.fieldUnsure { background: #FFF8E6; border: 2px solid #BD8B29; }
+.fieldTop { display: flex; justify-content: space-between; align-items: center; gap: 8px; color: var(--muted, #55635A); font-size: 13px; }
+.fieldTop strong { color: var(--forest, #1F3D2B); font-size: 14px; }
+.value { margin: 2px 0 0; font-size: 18px; font-weight: 600; }
+.empty { margin: 4px 0 0; color: var(--muted, #55635A); font-size: 15px; }
+.source { margin: 2px 0 0; color: var(--muted, #55635A); font-size: 12px; line-height: 1.4; }
+.unsureText { margin: 6px 0 0; color: #7A5600; font-size: 13px; font-weight: 600; }
+/* "Heard" is neutral beige, never green: green is kept for what a doctor has confirmed. */
+.tagHeard, .tagUnsure, .tagUnknown { padding: 2px 8px; border-radius: 6px; font-size: 11px; font-weight: 700; white-space: nowrap; }
+.tagHeard { background: var(--beige, #E8DCC4); color: var(--forest, #1F3D2B); }
+.tagUnsure { background: #FFF1CD; color: #7A5600; }
+.tagUnknown { background: #EFE7D6; color: #55635A; }
+.field input, .field select, .fieldUnsure input, .fieldUnsure select, .rep input, .rep select {
+  width: 100%; margin-top: 6px; min-height: 44px; border-radius: 10px; border: 1px solid #DCCDAF; padding: 0 10px; font: inherit; font-size: 16px; background: #fff; color: inherit; box-sizing: border-box; }
+
+.readback { margin: 6px 0 0; display: grid; gap: 4px; }
+.readback div { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; }
+.readback dt { color: var(--muted, #55635A); }
+.readback dd { margin: 0; font-weight: 600; text-align: right; }
+
+.choice { display: flex; align-items: center; gap: 8px; min-height: 40px; font-size: 16px; }
+.choice input { width: 20px; height: 20px; accent-color: var(--forest, #1F3D2B); }
+.rep { display: grid; gap: 8px; margin-top: 8px; font-size: 13px; color: var(--muted, #55635A); }
+.noteBox { margin: 0; padding: 10px 12px; border-radius: 10px; background: var(--beige, #E8DCC4); font-size: 13px; line-height: 1.45; }
+.helping { margin: 0; padding: 8px 12px; border-radius: 10px; background: #fff; border: 1px dashed #BFAE8C; font-size: 13px; }
+.warning { padding: 12px 14px; border-radius: 12px; background: #FCE2DF; color: #A32D2D; border: 2px solid #A32D2D; font-weight: 600; }
+.notice { margin: 0; padding: 8px 12px; border-radius: 10px; background: #FFF1CD; color: #7A5600; font-size: 14px; }
+
+.primary { min-height: 54px; border-radius: 14px; border: 0; font: inherit; font-size: 17px; font-weight: 600; cursor: pointer; }
+.secondary { min-height: 46px; border-radius: 12px; border: 1.5px solid var(--forest, #1F3D2B); background: transparent; color: var(--forest, #1F3D2B);
+  font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; padding: 0 12px; }
+.secondary:disabled, .primary:disabled { opacity: .55; cursor: not-allowed; }
+.linkButton { align-self: flex-start; margin-top: 4px; padding: 4px 0; border: 0; background: none; color: var(--forest, #1F3D2B); font: inherit; font-size: 13px; font-weight: 600; text-decoration: underline; cursor: pointer; }
+.readButton { display: flex; align-items: center; gap: 10px; min-height: 46px; padding: 0 14px; border-radius: 12px; border: 1px solid #DCCDAF; background: #fff; color: inherit; font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
+/* The microphone is the main action while Pakka is waiting for an answer. */
+.mic :global(.mic-button) { width: 100%; min-height: 54px; border-radius: 14px; border: 0; background: var(--accent, #7C3AED); color: #fff; font: inherit; font-size: 17px; font-weight: 600;
+  box-shadow: 0 8px 22px var(--accent-glow, rgba(124, 58, 237, .3)); cursor: pointer; }
+.mic :global(.mic-button.active) { background: var(--accent-hover, #6D28D9); }
+.mic :global(.mic-button:disabled) { opacity: .6; box-shadow: none; }
+.handsFree { display: flex; align-items: center; justify-content: center; gap: 8px; color: var(--muted, #55635A); font-size: 13px; }
+.handsFree input { width: 18px; height: 18px; margin: 0; accent-color: var(--forest, #1F3D2B); }

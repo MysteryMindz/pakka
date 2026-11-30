@@ -1,4 +1,6 @@
 import Link from 'next/link';
+import FormStatusPanel from '@/components/forms/FormStatusPanel';
+import { formTemplate } from '@/domain/forms';
 import ClaimPackUnavailable from '@/components/ClaimPackUnavailable';
 import Forbidden from '@/components/Forbidden';
 import StaffGate from '@/components/StaffGate';
@@ -23,6 +25,7 @@ export default async function DeskPage({ params }: { params: Promise<{ id: strin
     <p><Link className="home-action" href={`/tasks?visit=${encodeURIComponent(id)}`}>Send task to staff</Link> <span className="hint">A task is a handoff only; it never changes this checklist.</span></p>
     <StaffGate roles={['desk', 'admin']}>
       <CareTeamPanel visitId={id} />
+      <FormStatusPanel template={formTemplate('admission')!} visitId={id} />
       {available ? <MitraDesk encounterId={id} /> : <ClaimPackUnavailable />}
       {dataMode() === 'synthetic' && id.startsWith('SYN-') && <ClaimCaseTimeline encounterId={id} />}
     </StaffGate>
