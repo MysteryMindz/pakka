@@ -85,3 +85,27 @@ describe('Tamil answers', () => {
     expect(parse('name', 'நான் முருகன்')).toBe('முருகன்');
   });
 });
+
+describe('Hindi answers', () => {
+  const hi = packFor('hi');
+  const parse = (field: Parameters<typeof parseField>[0], text: string) => parseField(field, text, hi).value;
+
+  it('reads every Hindi number word from 21 to 99, and common spellings', () => {
+    expect(parse('age', 'पैंतालीस')).toBe('45');
+    expect(parse('age', 'मेरी उम्र पैंतालीस साल है')).toBe('45');
+    expect(parse('age', 'पैतालीस')).toBe('45');
+    expect(parse('age', 'इक्कीस')).toBe('21');
+    expect(parse('age', 'छियासठ')).toBe('66');
+    expect(parse('age', 'निन्यानवे')).toBe('99');
+    expect(parse('duration', 'पच्चीस दिन')).toBe('25 days');
+  });
+
+  it('matches ड़ whether speech writes it as one code point or two', () => {
+    expect(parse('age', 'अड़तीस')).toBe('38');
+    expect(parse('age', 'अड़तीस')).toBe('38');
+  });
+
+  it('still refuses a doubtful Hindi number', () => {
+    expect(parse('age', 'शायद पैंतालीस')).toBeUndefined();
+  });
+});

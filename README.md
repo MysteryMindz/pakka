@@ -261,13 +261,15 @@ flowchart LR
 | Answer | Example | Read as |
 | --- | --- | --- |
 | Numbers in words, digits in any script | *"forty five"* · *"45"* · *"௪௫"* | 45 |
+| **Hindi number words 0 to 99**, with common spellings | *"पैंतालीस"* · *"मेरी उम्र पैंतालीस साल है"* · *"छियासठ"* · *"पच्चीस दिन"* | 45 · 45 · 66 · 25 days |
 | **Tamil compound numbers** | *"நாற்பத்தைந்து"* · *"நாற்பத்தி ஐந்து வயது"* · *"முப்பத்திரண்டு"* | 45 · 45 · 32 |
 | **Everyday spoken Tamil** | *"மூணு நாளா"* · *"ரெண்டு வாரமா"* · *"ஆம்பள"* · *"பொம்பளை"* | 3 days · 2 weeks · male · female |
 | **Tamil suffixes on a duration** | *"மூன்று நாட்களாக"* · *"இரண்டு மாதமாக"* · *"2 மாசமா"* | 3 days · 2 months · 2 months |
 | A name after a lead-in | *"My name is Ramesh"* · *"मेरा नाम रमेश है"* · *"நான் முருகன்"* | Ramesh · रमेश · முருகன் |
 | Doubt | *"maybe 45"* · *"शायद 45"* · *"சுமார் 45"* | **Refused and asked again** |
 
-Tamil compound numbers come from a short list of tens stems in the language pack (`words.numberStems`, for example
+Every Hindi number from 0 to 99 is in the Hindi pack, and ड़ matches however the speech engine writes it. Tamil compound
+numbers come from a short list of tens stems in the language pack (`words.numberStems`, for example
 `"நாற்பத்த்": 40`), not from hard-coded words. Two answers are still refused on purpose, in every language: a mobile number
 spoken with other words ("my number is …"), and a duration with no number ("since yesterday").
 
@@ -656,7 +658,7 @@ Keep it in a secret manager. **If the key is lost, the encrypted data and backup
 
 | What | Command (from `product/`) | Covers |
 | --- | --- | --- |
-| **Unit, service and API tests** | `npm test` | Parsing (including Tamil compound numbers and suffixes), forms and doubt handling, dose guard, claim rules and digest, routing, AI fallback, auth, encryption, every API contract |
+| **Unit, service and API tests** | `npm test` | Parsing (including Hindi numbers 0 to 99, Tamil compound numbers and suffixes), forms and doubt handling, dose guard, claim rules and digest, routing, AI fallback, auth, encryption, every API contract |
 | **Type check** | `npm run typecheck` | The whole codebase |
 | **Production build** | `npm run build` | |
 | **Browser tests** | `npm run test:e2e` | Real Chrome: every role's journey, hands-free voice, the voice admission form, Hindi and Tamil, the safety rules, live updates, phone layouts |

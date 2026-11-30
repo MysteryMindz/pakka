@@ -153,7 +153,7 @@ function textRecord<K extends string>(code: string, path: string, value: unknown
 
 function wordList(code: string, path: string, value: unknown, allowEmpty = false): string[] {
   if (!Array.isArray(value) || (!allowEmpty && value.length === 0) || !value.every(isText)) fail(code, path);
-  return (value as string[]).map(word => word.trim().toLowerCase());
+  return (value as string[]).map(word => word.trim().toLowerCase().normalize('NFC'));
 }
 
 /** Tamil independent vowel → its vowel sign, used when a unit word joins a tens stem. */
@@ -237,7 +237,7 @@ export function validatePack(expected: LanguageCode, data: unknown): LanguagePac
         other: wordList(expected, 'words.sex.other', sex.other) },
       sexLabels: textRecord(expected, 'words.sexLabels', words.sexLabels, sexValues),
       numbers: withCompoundNumbers(
-        Object.fromEntries(Object.entries(numbers).map(([word, value]) => [word.trim().toLowerCase(), value as number])),
+        Object.fromEntries(Object.entries(numbers).map(([word, value]) => [word.trim().toLowerCase().normalize('NFC'), value as number])),
         numberStems(expected, words.numberStems)),
       durationUnits: { day: wordList(expected, 'words.durationUnits.day', units.day), week: wordList(expected, 'words.durationUnits.week', units.week),
         month: wordList(expected, 'words.durationUnits.month', units.month), year: wordList(expected, 'words.durationUnits.year', units.year) },
@@ -250,7 +250,7 @@ export function validatePack(expected: LanguageCode, data: unknown): LanguagePac
         const value = words.frequencyWords as Record<string, unknown> | undefined;
         if (!value || typeof value !== 'object') fail(expected, 'words.frequencyWords');
         for (const [word, count] of Object.entries(value)) if (!Number.isInteger(count) || (count as number) < 1 || (count as number) > 6) fail(expected, `words.frequencyWords.${word}`);
-        return Object.fromEntries(Object.entries(value).map(([word, count]) => [word.trim().toLowerCase(), count as number]));
+        return Object.fromEntries(Object.entries(value).map(([word, count]) => [word.trim().toLowerCase().normalize('NFC'), count as number]));
       })(),
       beforeFood: wordList(expected, 'words.beforeFood', words.beforeFood),
       afterFood: wordList(expected, 'words.afterFood', words.afterFood),
