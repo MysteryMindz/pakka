@@ -32,7 +32,7 @@ export interface ProposeFormInput { exactText: string; language: LanguageCode; f
 /** A proposed form answer. The domain checks it against the patient's words (form-extract `supported`). */
 export interface FormFieldProposal { fieldId: string; value: string; sourceWords: string }
 
-export type AiProviderName = 'claude' | 'groq';
+export type AiProviderName = 'claude' | 'groq' | 'sarvam';
 
 export interface AiProvider {
   readonly name: AiProviderName;

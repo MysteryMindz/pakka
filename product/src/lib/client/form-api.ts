@@ -19,7 +19,7 @@ export interface TurnResult {
   proposals?: FieldProposal[];
   consent?: 'agreed' | 'declined' | 'unsure';
   warning: { message: string; alertId: string | null } | null;
-  extractor: 'claude' | 'groq' | 'rules';
+  extractor: 'claude' | 'groq' | 'sarvam' | 'rules';
 }
 
 const base = (visitId: string, formId: string) => `/api/visits/${encodeURIComponent(visitId)}/forms/${encodeURIComponent(formId)}`;

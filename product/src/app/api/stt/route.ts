@@ -1,6 +1,6 @@
 import { isLanguageCode } from '@/domain/languages';
 import { isNamedError } from '@/server/errors';
-import { speechProvider } from '@/server/providers';
+import { activeSpeechProvider } from '@/server/providers';
 
 export const runtime = 'nodejs';
 
@@ -8,7 +8,7 @@ const AUDIO_TYPES = ['audio/webm', 'audio/ogg', 'audio/wav', 'audio/x-wav', 'aud
 const headers = { 'Cache-Control': 'no-store' };
 
 export async function POST(request: Request): Promise<Response> {
-  const speech = speechProvider();
+  const speech = activeSpeechProvider();
   if (!speech) return Response.json({ error: 'Server speech recognition is not configured', provider: 'none' }, { status: 501, headers });
   let form: FormData;
   try {

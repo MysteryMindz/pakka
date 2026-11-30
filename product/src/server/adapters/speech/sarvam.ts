@@ -18,12 +18,19 @@ export interface SpeechProvider {
   readonly name: 'sarvam';
   transcribe(audio: Blob, fileName: string, hint: LanguageCode | null): Promise<Transcript>;
   synthesize(text: string, language: LanguageCode): Promise<Uint8Array>;
+  /** True while the provider is out of credits, rejecting the key or rate-limited: use browser speech meanwhile. */
+  isResting?(): boolean;
 }
 
 export class SarvamSpeech implements SpeechProvider {
   readonly name = 'sarvam' as const;
 
-  constructor(private readonly apiKey: string, private readonly fetchImpl: typeof fetch = fetch, private readonly timeoutMs = 15_000) {}
+  private restingUntil = 0;
+
+  constructor(private readonly apiKey: string, private readonly fetchImpl: typeof fetch = fetch, private readonly timeoutMs = 15_000,
+    private readonly now: () => number = Date.now) {}
+
+  isResting(): boolean { return this.now() < this.restingUntil; }
 
   private async post(path: string, body: BodyInit, json: boolean): Promise<unknown> {
     let response: Response;
@@ -37,7 +44,15 @@ export class SarvamSpeech implements SpeechProvider {
     } catch {
       throw new SpeechProviderError('Speech provider unreachable or timed out');
     }
-    if (!response.ok) throw new SpeechProviderError(`Speech provider returned ${response.status}`, response.status);
+    if (!response.ok) {
+      // 401/402/403: key rejected or no credits (rest 10 minutes); 429: rate limited (30 seconds).
+      const rest = [401, 402, 403].includes(response.status) ? 10 * 60_000 : response.status === 429 ? 30_000 : 0;
+      if (rest) {
+        this.restingUntil = this.now() + rest;
+        console.warn(`Sarvam speech returned ${response.status}${response.status === 402 ? ' (no credits)' : ''}; browser speech for ${rest / 1000} s.`);
+      }
+      throw new SpeechProviderError(`Speech provider returned ${response.status}`, response.status);
+    }
     try {
       return await response.json();
     } catch {

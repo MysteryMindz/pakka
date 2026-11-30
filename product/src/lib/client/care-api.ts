@@ -32,7 +32,7 @@ export interface ProposedItem {
 export type GuardType = 'drug' | 'number' | 'frequency' | 'duration' | 'meal' | 'negation';
 export interface DoseGuardEntry { id: string; factId: string; type: GuardType; text: string; start: number; end: number; }
 export interface StructureResult {
-  extractor: 'claude' | 'groq' | 'rules';
+  extractor: 'claude' | 'groq' | 'sarvam' | 'rules';
   items: ProposedItem[];
   unparsed: { exactText: string; reason: string }[];
   doseGuard: DoseGuardEntry[];
