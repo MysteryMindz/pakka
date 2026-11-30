@@ -2,6 +2,16 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { randomUUID } from 'node:crypto';
+import { DatabaseSync } from 'node:sqlite';
+
+/** Existing registrations win even if their seed marker was lost or their date is yesterday. */
+export function hasRegistrations(path) {
+  const db = new DatabaseSync(path, { readOnly: true });
+  try {
+    const table = db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'registrations'").get();
+    return Boolean(table && db.prepare('SELECT 1 FROM registrations LIMIT 1').get());
+  } finally { db.close(); }
+}
 
 export function demoSettings(env = process.env) {
   if ((env.PAKKA_DATA_MODE || 'synthetic') !== 'synthetic') throw new Error('Demo seeding is allowed only in synthetic mode.');
@@ -40,11 +50,15 @@ export async function seedDemo(env = process.env) {
   }
   await api('/api/auth/login', { username: 'demo.desk', password: settings.password });
   const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
-  const marker = `${settings.db}.demo-${day}.json`;
+  const marker = `${settings.db}.demo.json`;
+  if (hasRegistrations(settings.db)) {
+    console.log('Synthetic registrations already exist; keeping existing visits without adding samples.');
+    return;
+  }
   try {
     const saved = JSON.parse(readFileSync(marker, 'utf8'));
-    if (saved.day === day) { console.log('Synthetic demo accounts and today\'s sample visits already exist.'); return; }
-  } catch { /* A fresh database/day needs sample visits. */ }
+    if (saved.complete === true) { console.log('Synthetic demo was already initialized; no new samples added.'); return; }
+  } catch { /* A fresh database needs sample visits. */ }
 
   const consent = await api('/api/consent?lang=en');
   const visits = [];
@@ -63,7 +77,7 @@ export async function seedDemo(env = process.env) {
     visits.push({ encounterId: receipt.encounterId, token: receipt.token });
   }
   mkdirSync(dirname(marker), { recursive: true });
-  writeFileSync(marker, JSON.stringify({ day, visits }, null, 2), { mode: 0o600 });
+  writeFileSync(marker, JSON.stringify({ complete: true, day, visits }, null, 2), { mode: 0o600 });
   console.log(`Prepared ${visits.length} synthetic visits for ${day}. Staff IDs: demo.doctor, demo.nurse, demo.desk, demo.admin. Password is the configured hosting secret.`);
 }
 

@@ -23,7 +23,15 @@ child.stderr.on('data', chunk => { output += chunk; });
     assert.equal(visits.visits.length, 2);
     const replay = execFileSync(process.execPath, ['--disable-warning=MODULE_TYPELESS_PACKAGE_JSON', 'scripts/seed-demo.mjs'], { env, encoding: 'utf8' });
     assert.match(replay, /already exist/);
-    const after = await (await fetch(origin + '/api/doctor/visits', { headers: { Cookie: cookie } })).json();
+    // Simulate a next-day restart with the marker lost. Persisted registrations still prevent reseeding.
+    require('node:fs').unlinkSync(`${env.PAKKA_DB_PATH}.demo.json`);
+    const { DatabaseSync } = require('node:sqlite');
+    const db = new DatabaseSync(env.PAKKA_DB_PATH);
+    db.prepare("UPDATE registrations SET day = '2000-01-01'").run();
+    db.close();
+    const nextDay = execFileSync(process.execPath, ['--disable-warning=MODULE_TYPELESS_PACKAGE_JSON', 'scripts/seed-demo.mjs'], { env, encoding: 'utf8' });
+    assert.match(nextDay, /already exist/);
+    const after = await (await fetch(origin + '/api/doctor/visits?day=2000-01-01', { headers: { Cookie: cookie } })).json();
     assert.equal(after.visits.length, 2);
     console.log('Hosted bootstrap verified: real server login, 2 synthetic worklist visits, idempotent rerun, unauthenticated patient access refused.');
   } finally {

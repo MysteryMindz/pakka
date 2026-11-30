@@ -42,8 +42,9 @@ $env:PAKKA_DEMO_SEED = '1'
 node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/start-hosted.mjs
 ```
 
-The same database seeds sample visits once per India calendar day. Re-running does not overwrite staff passwords or
-remove existing visits. Use a new dedicated database for a clean rehearsal. Existing reset buttons handle synthetic
+Sample visits are seeded only when there are no existing registrations and the database has not completed bootstrap.
+Existing registrations prevent seeding even after the calendar day changes or a marker file is lost. Re-running does not
+overwrite staff passwords or remove existing visits. Use a new dedicated database for a clean rehearsal. Existing reset buttons handle synthetic
 registration and inpatient scenarios through authenticated, audited APIs. No unauthenticated public reset was added.
 
 ## Better persistence options
