@@ -1,7 +1,9 @@
-import { parseTaskCommand } from '@/domain/task-routing';
+import { parseTaskCommand, visitIdIn } from '@/domain/task-routing';
 import { guard } from '@/server/auth';
 import { authStore } from '@/server/auth';
 import { demoService } from '@/server/demo';
+import { dataMode } from '@/server/config';
+import { visitIdForMode } from '@/server/visit-ids';
 import { TaskError, taskStore } from '@/server/task-store';
 
 export const runtime = 'nodejs';
@@ -28,7 +30,9 @@ export function GET(request: Request): Response {
 export async function POST(request: Request): Promise<Response> {
   let body: any;
   try { body = await request.json(); } catch { return Response.json({ error: 'Send a JSON task request.' }, { status: 422 }); }
-  const encounterId = typeof body?.encounterId === 'string' ? body.encounterId.trim() : '';
+  // The case as typed or spoken ("IPD 001" is the synthetic SYN-IPD-001).
+  const typed = typeof body?.encounterId === 'string' ? body.encounterId.trim() : '';
+  const encounterId = typed ? visitIdForMode(visitIdIn(typed) ?? typed, dataMode()) : '';
   const check = guard(request, { roles: staffRoles, action: 'tasks.create', visitId: encounterId || null, write: true });
   if ('response' in check) return check.response;
   if (body?.confirmed !== true) return Response.json({ error: 'Review the recipient and message, then confirm before sending.', reason: 'confirmation_required' }, { status: 409 });

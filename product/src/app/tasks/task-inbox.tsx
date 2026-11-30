@@ -41,10 +41,20 @@ export default function TaskInbox({ initialVisit }: { initialVisit?: string }) {
   useLive(['tasks'], load, { enabled: Boolean(user) });
 
   const parsed = useMemo(() => parseTaskCommand(command, recipients), [command, recipients]);
-  const chosen = parsed.status === 'ready' ? parsed.recipient : recipients.find(item => item.id === selectedRecipient);
-  const previewMessage = parsed.status === 'ready' ? parsed.message : command.trim();
-  const previewTitle = parsed.status === 'ready' ? parsed.title : 'Staff task';
-  const previewCase = (parsed.status === 'ready' && parsed.encounterId) || caseId.trim();
+  // The fields below are the source of truth: the words fill them, and the sender can still change any of them.
+  const chosen = recipients.find(item => item.id === selectedRecipient);
+  const previewMessage = command.trim() ? parsed.message : '';
+  const previewTitle = parsed.title;
+  const previewCase = caseId.trim();
+
+  /** Typed or spoken words fill the case, the recipient and the priority where they name them. */
+  function fillFromWords(text: string) {
+    setCommand(text);
+    const words = parseTaskCommand(text, recipients);
+    if (words.encounterId) setCaseId(words.encounterId);
+    if (words.status === 'ready') setSelectedRecipient(words.recipient.id);
+    if (words.priority === 'urgent') setPriority('urgent');
+  }
 
   async function sendTask() {
     setSendError('');
@@ -58,7 +68,7 @@ export default function TaskInbox({ initialVisit }: { initialVisit?: string }) {
       }) });
       const body = await response.json() as { task?: Task; error?: string };
       if (!response.ok) throw new Error(body.error ?? 'Could not send the task.');
-      setCommand(''); setCaseId(initialVisit ?? ''); setSelectedRecipient(''); setSpeechMessage('Task sent and added to the recipient’s inbox.'); await load();
+      setCommand(''); setCaseId(initialVisit ?? ''); setSelectedRecipient(''); setPriority('normal'); setSpeechMessage('Task sent and added to the recipient’s inbox.'); await load();
     } catch (error) { setSendError(error instanceof Error ? error.message : 'Could not send the task.'); }
     finally { setSending(false); }
   }
@@ -76,7 +86,7 @@ export default function TaskInbox({ initialVisit }: { initialVisit?: string }) {
       <h2 id="task-compose-heading">Tell Pakka who should handle it</h2>
       <p className={styles.hint}>Example: “Send the missing stent detail question to Nurse Ravi.” Pakka shows the exact recipient and message before sending.</p>
       <label className={styles.label}>Voice command or typed request
-        <textarea className={styles.textarea} value={command} onChange={event => setCommand(event.target.value)} placeholder="Send the missing stent detail to Nurse Ravi" />
+        <textarea className={styles.textarea} value={command} onChange={event => fillFromWords(event.target.value)} placeholder="Send the missing stent detail to Nurse Ravi" />
       </label>
       <div className={styles.row}>
         <label className={styles.label}>Case / visit ID
@@ -94,11 +104,11 @@ export default function TaskInbox({ initialVisit }: { initialVisit?: string }) {
       <div className={styles.actions}>
         <MicButton language={english} disabled={sending}
           labels={{ speak: 'Speak request', stop: 'Stop', listening: 'Listening…', micUnavailable: 'Voice input is not available in this browser. Type the request instead.', notHeard: 'Not heard. Try again or type the request.' }}
-          onTranscript={text => { setCommand(text); setSpeechMessage('Transcript captured. Review it before sending.'); }}
+          onTranscript={text => { fillFromWords(text); setSpeechMessage('Transcript captured. Check the filled fields before sending.'); }}
           onUnavailable={setSpeechMessage} onNotice={setSpeechMessage} />
       </div>
       {speechMessage && <p className={styles.small} role="status">{speechMessage}</p>}
-      {(parsed.status !== 'ready' || !chosen) && command.trim() && <p className={styles.error} role="alert">{parsed.message}</p>}
+      {parsed.status !== 'ready' && !chosen && command.trim() && <p className={styles.error} role="alert">{parsed.problem}</p>}
       {chosen && <div className={styles.preview} aria-live="polite"><strong>Review before sending</strong><p><b>To:</b> {chosen.name} · {chosen.role}</p><p><b>Case:</b> {previewCase || 'Add a visit ID above'}</p><p><b>Message:</b> {previewMessage}</p><div className={styles.actions}><button className={`${styles.button} accent-button`} type="button" onClick={() => void sendTask()} disabled={sending}>{sending ? 'Sending…' : 'Confirm and send task'}</button></div></div>}
       {sendError && <p className={styles.error} role="alert">{sendError}</p>}
     </section>

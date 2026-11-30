@@ -15,6 +15,11 @@ export function isVisitIdForMode(id: string, mode: DataMode): boolean {
   return mode === 'synthetic' ? id.startsWith('SYN-') : !id.startsWith('SYN-') && /^(OPD|IPD)-/.test(id);
 }
 
+/** A case id read from words, in this mode's form: with synthetic data "IPD-001" is the demo case SYN-IPD-001. */
+export function visitIdForMode(id: string, mode: DataMode): string {
+  return mode === 'synthetic' && !/^SYN-/i.test(id) ? `SYN-${id}` : id;
+}
+
 export function isOpdVisitId(id: string): boolean {
   return SHAPE.test(id) && /^(SYN-)?OPD-/.test(id);
 }

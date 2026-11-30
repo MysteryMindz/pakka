@@ -7,7 +7,8 @@
 import * as z from 'zod/v4';
 import { evaluateClaim } from '../domain/claims';
 import { formStatus, formTemplate } from '../domain/forms';
-import { parseTaskCommand, type TaskRecipient } from '../domain/task-routing';
+import { parseTaskCommand, visitIdIn, type TaskRecipient } from '../domain/task-routing';
+import { visitIdForMode } from './visit-ids';
 import type { SessionUser } from './auth-store';
 import { authStore } from './auth';
 import { assignmentAllowed, careTeamStore, type CareTeamRole } from './care-team-store';
@@ -44,10 +45,8 @@ const PAGES: { key: string; path: string; label: string; roles: readonly Role[];
 
 /** "SYN-IPD-002", "IPD-002", "IPD 2" or "case 2" (synthetic demo cases), else the case on the current page. */
 export function visitFrom(text: string, currentPath: string | null): string | null {
-  const full = text.match(/\b(?:SYN-)?(?:OPD|IPD)-[A-Za-z0-9-]+\b/i)?.[0];
-  if (full) return dataMode() === 'synthetic' && !/^SYN-/i.test(full) ? `SYN-${full.toUpperCase()}` : full.toUpperCase();
-  const short = text.match(/\b(?:IPD|case)\s*-?\s*0*(\d{1,3})\b/i)?.[1];
-  if (short && dataMode() === 'synthetic') return `SYN-IPD-${short.padStart(3, '0')}`;
+  const said = visitIdIn(text);
+  if (said) return visitIdForMode(said, dataMode());
   return currentPath?.match(/\/((?:SYN-)?(?:OPD|IPD)-[A-Za-z0-9-]+)/)?.[1] ?? null;
 }
 
@@ -125,8 +124,8 @@ function byRules(text: string, user: SessionUser, visitId: string | null, staff:
   if (/\b(send|forward|ask|tell|remind)\b/i.test(text) && /\bto\b/i.test(text)) {
     const parsed = parseTaskCommand(text, staff.filter(item => item.id !== user.id));
     if (parsed.status === 'ready') return { reply: 'Here is the task. Check it, then tap to send.', actions: [{ kind: 'task', visitId: visitId ?? parsed.encounterId, recipientId: parsed.recipient.id,
-      message: parsed.message, priority: /\burgent\b/i.test(text) ? 'urgent' : 'normal' }] };
-    return { reply: parsed.message, actions: [] };
+      message: parsed.message, priority: parsed.priority }] };
+    return { reply: parsed.problem, actions: [] };
   }
   if (/\b(assign|take)\b.*\b(me|myself|this case)\b|\bi(?:'m| am) the (treating )?doctor\b/i.test(text)) {
     const role: CareTeamRole | null = user.role === 'doctor' ? 'doctor' : user.role === 'desk' ? 'desk' : null;
