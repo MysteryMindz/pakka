@@ -53,19 +53,37 @@ export default function NurseQueue() {
     finally { await refresh().catch(() => {}); setBusy(false); }
   }
 
-  return <section className="panel" aria-label="Registration queue">
-    <label htmlFor="queue-department">Department</label>
-    <select id="queue-department" value={department} onChange={event => setDepartment(event.target.value)}>
-      {departments.map(code => <option key={code} value={code}>{code}</option>)}
-    </select>
-    <p>Waiting: {queue?.waiting.length ?? '…'} · Queue revision: {queue?.revision ?? '…'}</p>
-    <button type="button" onClick={callNext} disabled={busy || !queue?.waiting.length}>Call next token</button>
-    <p role="status">{message}</p>
-    <h2>Waiting tokens</h2>
-    {queue?.waiting.length ? <ol>{queue.waiting.map(item => <li key={item.encounterId ?? item.token}>{item.token} · {item.room}{item.encounterId && <> · <Link href={`/nurse/visit/${encodeURIComponent(item.encounterId)}`}>Vitals</Link></>}</li>)}</ol>
-      : <p>No waiting tokens in this synthetic department.</p>}
-    <h2>Called tokens</h2>
-    {queue?.called.length ? <ul>{queue.called.map(item => <li key={item.encounterId ?? item.token}>{item.token} · {item.room}{item.encounterId && <> · <Link href={`/nurse/visit/${encodeURIComponent(item.encounterId)}`}>Vitals</Link></>}</li>)}</ul>
-      : <p>No token has been called here.</p>}
+  const row = (item: QueueSnapshot['waiting'][number]) => <li key={item.encounterId ?? item.token}>
+    <span className="queue-label"><strong className="queue-token">{item.token}</strong> · {item.room}</span>
+    {item.encounterId && <Link className="ui-button small secondary" href={`/nurse/visit/${encodeURIComponent(item.encounterId)}`}>Record vitals</Link>}
+  </li>;
+
+  return <section className="panel queue-panel" aria-label="Registration queue">
+    <div className="queue-head">
+      <div className="queue-department">
+        <label htmlFor="queue-department">Department</label>
+        <select id="queue-department" value={department} onChange={event => setDepartment(event.target.value)}>
+          {departments.map(code => <option key={code} value={code}>{code}</option>)}
+        </select>
+      </div>
+      <dl className="queue-stats">
+        <div><dt>Waiting</dt><dd>{queue?.waiting.length ?? '…'}</dd></div>
+        <div><dt>Called</dt><dd>{queue?.called.length ?? '…'}</dd></div>
+      </dl>
+      <button type="button" className="accent-button queue-call" onClick={callNext} disabled={busy || !queue?.waiting.length}>Call next token</button>
+    </div>
+    <p role="status" className="queue-message">{message}</p>
+    <div className="queue-columns">
+      <div>
+        <h2>Waiting tokens</h2>
+        {queue?.waiting.length ? <ol className="queue-list">{queue.waiting.map(row)}</ol>
+          : <p className="hint">No waiting tokens in this synthetic department.</p>}
+      </div>
+      <div>
+        <h2>Called tokens</h2>
+        {queue?.called.length ? <ul className="queue-list called">{queue.called.map(row)}</ul>
+          : <p className="hint">No token has been called here.</p>}
+      </div>
+    </div>
   </section>;
 }
