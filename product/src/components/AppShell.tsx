@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import Icon, { type IconName } from '@/components/Icon';
+import AssistantPanel from '@/components/assistant/AssistantPanel';
 import { logout, roleLabel, type Role } from '@/lib/client/auth-api';
 import { usePatientText } from '@/lib/client/patient-text';
 
@@ -68,6 +69,7 @@ export default function AppShell({ user, synthetic, children }: { user: ShellUse
   return <div className={frameClass}>
     <AppBar user={user} synthetic={synthetic} pathname={pathname} />
     <div id="content" tabIndex={-1} className="app-content">{children}</div>
+    {user.role !== 'patient' && <AssistantPanel />}
   </div>;
 }
 

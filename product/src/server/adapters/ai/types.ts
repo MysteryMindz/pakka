@@ -45,4 +45,6 @@ export interface AiProvider {
   translate(input: TranslateInput): Promise<string | null>;
   /** Form answers proposed from one spoken answer, or null on failure (the caller uses the rules alone). */
   proposeFormFields?(input: ProposeFormInput): Promise<FormFieldProposal[] | null>;
+  /** One JSON-mode reply for the staff assistant (instructions + data), or null on failure. The caller checks it. */
+  assistJson?(system: string, data: unknown): Promise<unknown | null>;
 }

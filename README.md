@@ -105,6 +105,7 @@ No feature needs a key to start. Every AI answer is only a proposal checked agai
 - [🗣️ Voice: hands-free, in three languages](#️-voice-hands-free-in-three-languages)
 - [📝 Hospital forms filled by voice](#-hospital-forms-filled-by-voice)
 - [🏥 Ayushman claim desk](#-ayushman-claim-desk)
+- [✦ Pakka assistant: a voice agent for staff](#-pakka-assistant-a-voice-agent-for-staff)
 - [🤝 Staff tasks and the care team](#-staff-tasks-and-the-care-team)
 - [🛡️ Safety rules built into every screen](#️-safety-rules-built-into-every-screen)
 - [👥 Who uses it and where](#-who-uses-it-and-where)
@@ -135,6 +136,7 @@ No feature needs a key to start. Every AI answer is only a proposal checked agai
 | 3 | Sign in as **`nurse`** and open `/forms/admission/SYN-IPD-002`. Tap **Start speaking**. | The **voice admission form**: next of kin, medicines, allergies and spoken consent. Say *"I think I'm allergic to penicillin"* and the field stays **empty and amber** until Pakka asks again. |
 | 4 | Sign in as **`desk`** and open `/desk/SYN-IPD-001`. | The **claim checklist** for an illustrative angioplasty package: each item **red** (missing), **amber** (needs review) or **green** (doctor-confirmed). |
 | 5 | Sign in as **`doctor`** and open `/tasks`. Say *"Send the missing stent detail for SYN-IPD-001 to the nurse"*. | A **task** with the exact recipient and message, shown **before** it is sent. |
+| 6 | Click **✦ Pakka assistant** on any staff screen and say *"What is missing on IPD-001?"*, then *"Send the stent question to the nurse"*. | An answer from the record, and a task card ready to send with one tap. |
 
 ---
 
@@ -155,6 +157,7 @@ stickers and discharge papers across wards. Mistakes in a dose, an allergy or a 
 | 🔁 | **Teach-back** | The patient repeats the plan. The doctor sees *"Difference for doctor review: frequency"*, never "understood". |
 | 🧭 | **Your steps today** | Lab, then pharmacy, then the next visit, with **rooms, floors and directions** in the patient's language. |
 | 🏥 | **Ayushman claim desk** | **Package-specific checklists** (illustrative angioplasty, cataract and delivery rules): what the doctor confirmed, which documents are uploaded and reviewed, and what is still missing. Includes a **signed claim pack** whose record digest is checked again before export. |
+| ✦ | **Pakka assistant (voice agent for staff)** | Say *"What is missing on IPD-001?"*, *"Open the admission form for IPD-002"*, *"Send the stent question to Nurse Ravi, urgent"* or *"Assign this case to me"*. It answers from the case record and opens pages by itself; **anything that changes a record is a prepared card you tap once**. Works in Hindi and Hinglish too. |
 | 🤝 | **Staff tasks and automation** | *"Send this to Nurse Ravi"* becomes a task with the **exact recipient shown first**. The claim workflow **routes its next step automatically** to the assigned doctor or Mitra. |
 | 🩺 | **Vitals by voice** | *"BP 150 by 95, pulse 112, SpO2 89"*: readings are checked and labelled against usual adult ranges (**never a diagnosis**), and an **urgent reading alerts the nurse**. |
 | 💰 | **Help with treatment costs** | Three questions show which schemes **might apply**, with sources. **The desk checks the official portal; Pakka never decides eligibility.** |
@@ -300,6 +303,26 @@ package's rule (`product/seed/rules/`: angioplasty, cataract surgery, normal del
   government submission: the hospital still files through its own portal.
 
 ---
+
+## ✦ Pakka assistant: a voice agent for staff
+
+A **✦ Pakka assistant** button sits on every staff screen. Speak (🎤) or type what you want:
+
+| You say | The assistant |
+| --- | --- |
+| *"What is missing on IPD-001?"* | Answers from the record: open checklist items, admission form status, care team |
+| *"Open the admission form for IPD-002"* · *"admission form kholo IPD-002 ka"* | **Opens the page straight away** |
+| *"Send the missing stent detail for IPD-001 to Nurse Ravi, urgent"* | Prepares the task (recipient, message, priority): **tap "Send task"** |
+| *"Assign this case to me"* | Prepares the care-team change: **tap "Assign"** |
+
+- **It prepares; you decide.** Opening a page happens by itself, while sending a task or assigning a case takes one tap. Both go
+  through the same APIs and permission checks as the buttons.
+- **It can never** confirm a clinical fact, sign off a claim, witness consent, fill a patient's answers, give medical advice or
+  predict approval. It offers to open the page where you do that yourself.
+- **Every proposed action is checked** on the server: a real case, a real active staff member, and a page and change your
+  role may make. Anything else is dropped, and the assistant says so.
+- **AI: Sarvam, then Groq, then rules.** Without any AI key, rules still handle "what is missing", "open …", "send … to …" and
+  "assign to me". With real patient data, nothing about a case is sent to an AI: only the rules run.
 
 ## 🤝 Staff tasks and the care team
 
@@ -698,9 +721,9 @@ original instructions are in [LEGACY.md](LEGACY.md).
 | --- | --- | --- |
 | Voice registration in 3 languages, hands-free, consent, patient accounts | The hospital, rooms and departments (**fictional seed content**) | A real phone line and SMS gateway |
 | Voice admission form, doubt handling, witnessed spoken consent | Claim packages and rules (**illustrative**, labelled) | Connection to the PM-JAY portal and ABHA |
-| Doctor dictation, dose check, publish, stale on correction | Schemes (**fictional sample**, labelled) | A personal assistant that prepares actions for staff |
+| Doctor dictation, dose check, publish, stale on correction | Schemes (**fictional sample**, labelled) | A patient assistant that answers questions while filling forms |
 | Claim checklist, document review, sign-off digest, claim pack | The phone call (**browser simulator**, no SMS) | Vitals from devices |
-| Tasks, automatic handoffs, care team | Hindi and Tamil text (**drafts** until reviewed) | Data-key rotation |
+| Tasks, automatic handoffs, care team, **Pakka assistant** | Hindi and Tamil text (**drafts** until reviewed) | Data-key rotation |
 | Vitals, urgent alerts, summary, live updates, AI fallback | | |
 | Logins, roles, audit, encryption, backups, erasure | | |
 
