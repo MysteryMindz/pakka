@@ -68,6 +68,15 @@ Sign in at **[pakka-demo.onrender.com/login](https://pakka-demo.onrender.com/log
 
 Patients need no login: scan the 🎤 QR code above. Everything is fictional, and the demo resets itself after each restart.
 
+**The demo starts with work on every screen**, so nothing is empty on a first visit:
+
+| Where | What is waiting |
+| --- | --- |
+| Doctor worklist, nurse queue, token board | **Four of today's patients**, registered in their own words: सुनीता शर्मा (Hindi, *"बावन"* → 52), முருகன் (Tamil, *"நாற்பத்தைந்து"* → 45), Ravi Kumar and Anita Rao (English) |
+| Nurse and doctor alerts | **One urgent vitals alert**: Ravi Kumar, *"BP 150 by 95, pulse 112, SpO2 89"* |
+| Claim desk `/desk/SYN-IPD-001` | The doctor's spoken stent size (*"3.0 by 28 mm"*) **saved but not confirmed** (amber), the stent label **missing** (red), and a task in the doctor's inbox to confirm |
+| Admission form `/forms/admission/SYN-IPD-002` | *About you* and *Contact* answered in Hindi (कमला देवी, 66, son अर्जुन); **health and scheme are left for you to speak** |
+
 ---
 
 ## 🏁 Hackathon submission
@@ -579,7 +588,9 @@ PAKKA_NEW_PASSWORD='...' npm run create-user -- --username admin --name "Asha Ad
   admin; the password is never logged. **Without a persistent disk, the database resets on every restart**, and the admin is
   created again.
 - **Demo logins for judges** (synthetic mode only): also set `PAKKA_BOOTSTRAP_DEMO_STAFF=1`, and the `doctor`, `nurse` and
-  `desk` logins are created at every start with the same password. Existing accounts are never changed.
+  `desk` logins are created at every start with the same password. Existing accounts are never changed. The same switch
+  adds the demo data above at startup (today's patients, one alert, the claim answer and the half-filled form). Each part
+  is added only while it is missing, through the same parsers and checks as a live patient's words.
 - **Forgotten password?** The desk resets a patient's (shown once; their old sessions end), and an admin resets a staff member's.
 
 ---
@@ -599,7 +610,7 @@ Copy `product/.env.example` to **`product/.env.local`** and fill in only what yo
 | `PAKKA_LIVE_INTERVAL_MS` | `2000` | How often live screens check for changes (20 to 60000 ms) |
 | `PORT` | `3000` | The port the server listens on |
 | `PAKKA_BOOTSTRAP_ADMIN_USERNAME` · `_PASSWORD` · `_NAME` | *(empty)* | First admin on a host without a shell |
-| `PAKKA_BOOTSTRAP_DEMO_STAFF` | *(empty)* | `1`: also create `doctor`, `nurse` and `desk` demo logins (synthetic mode only) |
+| `PAKKA_BOOTSTRAP_DEMO_STAFF` | *(empty)* | `1`: also create `doctor`, `nurse` and `desk` demo logins and the demo patients and cases (synthetic mode only) |
 | `PAKKA_AI_PROVIDER` | *(empty)* | `claude`, `sarvam` or `groq`: which configured provider to try first |
 | `ANTHROPIC_API_KEY` · `PAKKA_AI_MODEL` | *(empty)* · `claude-sonnet-5-5` | Claude |
 | `SARVAM_API_KEY` · `PAKKA_SARVAM_MODEL` | *(empty)* · `sarvam-105b` | Sarvam speech and AI |

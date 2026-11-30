@@ -6,6 +6,15 @@ export async function register(): Promise<void> {
     const { bootstrapAdmin, bootstrapDemoStaff } = await import('./server/bootstrap-admin');
     bootstrapAdmin();
     bootstrapDemoStaff();
+    // With the demo logins on: today's patients, one urgent alert and the claim and form cases, so no screen starts empty.
+    try {
+      const { seedDemoData } = await import('./server/demo-seed');
+      const added = seedDemoData();
+      if (added) console.info(`Pakka demo: added ${added.patients} patients, ${added.alerts} alert, ${added.implant ? 1 : 0} claim answer, ${added.formSections} form sections.`);
+    } catch (error) {
+      // Demo data must never stop the server.
+      console.error(`Pakka demo: could not add demo data: ${error instanceof Error ? error.message : String(error)}`);
+    }
     const { startHousekeeping } = await import('./server/housekeeping');
     await startHousekeeping();
   }

@@ -7,7 +7,7 @@ import { dataMode } from './config';
 import { demoService } from './demo';
 import { isVisitIdForMode } from './visit-ids';
 import { isNamedError } from './errors';
-import { VitalsService, type VitalsRefusal } from './vitals-service';
+import { VitalsService, type VitalsRecord, type VitalsRefusal } from './vitals-service';
 
 const noStore = { 'Cache-Control': 'no-store' };
 const VITAL_NAMES: Record<VitalKind, string> = {
@@ -48,6 +48,16 @@ async function jsonBody(request: Request): Promise<Record<string, unknown> | nul
 }
 
 const recorder = (user: SessionUser) => ({ name: user.name, role: user.role });
+
+/**
+ * Automation (B10): urgent readings reach the nurse and doctor alert list at once. One alert per record; a replayed
+ * save finds the same alert by its action ID. The alert text is written here from the saved readings.
+ */
+export function raiseUrgentVitalsAlert(id: string, record: VitalsRecord) {
+  const urgent = record.readings.filter(reading => reading.flag === 'urgent');
+  return urgent.length ? registrationService().createVitalsAlert({ encounterId: id, actionId: `vitals-${record.id}`,
+    text: `Urgent vitals, tell the doctor now: ${urgent.map(reading => `${VITAL_NAMES[reading.kind]} ${reading.value} ${reading.unit}`).join(', ')}. Recorded by ${record.recordedBy.name}.` }) : null;
+}
 const exactTextOf = (body: Record<string, unknown>) =>
   typeof body.exactText === 'string' && body.exactText.trim() && body.exactText.length <= 500 ? body.exactText.trim() : null;
 
@@ -82,11 +92,7 @@ export async function saveResponse(request: Request, id: string): Promise<Respon
       authStore().audit({ user: check.user, visitId: id, action: 'vitals.saved', result: 'allowed',
         detail: JSON.stringify({ kinds: record.readings.map(reading => reading.kind) }) });
     }
-    // Automation (B10): urgent readings reach the nurse and doctor alert list at once. One alert per record; a
-    // replayed save finds the same alert by its action ID.
-    const urgent = record.readings.filter(reading => reading.flag === 'urgent');
-    const alert = urgent.length ? registrationService().createVitalsAlert({ encounterId: id, actionId: `vitals-${record.id}`,
-      text: `Urgent vitals, tell the doctor now: ${urgent.map(reading => `${VITAL_NAMES[reading.kind]} ${reading.value} ${reading.unit}`).join(', ')}. Recorded by ${record.recordedBy.name}.` }) : null;
+    const alert = raiseUrgentVitalsAlert(id, record);
     return Response.json({ record, latest: vitalsService().view(id, rangesApply(age)), alertId: alert?.id ?? null }, { status: 201, headers: noStore });
   } catch (caught) {
     return failure(caught);
