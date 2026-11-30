@@ -186,14 +186,26 @@ test('the conversation bridge: patient words reach the doctor; clinical doctor w
   const doctorBridge = page.getByRole('region', { name: 'Talking with the patient' });
   await expect(doctorBridge).toContainText('मुझे रात में ज़्यादा बुखार आता है', { timeout: 15_000 });
 
-  await page.locator('#bridge-doctor').fill('Please wait outside, the nurse will call you');
+  const nonClinicalWords = 'Please wait outside, the nurse will call you';
+  await page.locator('#bridge-doctor').fill(nonClinicalWords);
   await doctorBridge.getByRole('button', { name: 'Send' }).click();
-  await expect(doctorBridge).toContainText('the patient sees your own words');
+  const doctorTurn = doctorBridge.locator('li.bridge-turn').filter({ hasText: nonClinicalWords });
+  const fallback = doctorTurn.getByText('the patient sees your own words');
+  const approve = doctorTurn.getByRole('button', { name: 'Approve and show to patient' });
+  await expect(fallback.or(approve)).toBeVisible();
+  let patientWords = nonClinicalWords;
+  if (await approve.isVisible()) {
+    await expect(doctorTurn).toContainText('Proposed hi translation:');
+    patientWords = (await doctorTurn.locator('.bridge-translation span[lang]').textContent())?.trim() ?? '';
+    expect(patientWords).not.toBe('');
+    await approve.click();
+    await expect(doctorTurn).toContainText('Shown to patient');
+  }
   await page.locator('#bridge-doctor').fill('Take two tablets of Paracetamol at night');
   await doctorBridge.getByRole('button', { name: 'Send' }).click();
   await expect(doctorBridge).toContainText('Add this to the care plan instead');
 
-  await expect(patientBridge).toContainText('Please wait outside, the nurse will call you', { timeout: 15_000 });
+  await expect(patientBridge).toContainText(patientWords, { timeout: 15_000 });
   await expect(patientBridge).not.toContainText('Paracetamol');
 });
 
