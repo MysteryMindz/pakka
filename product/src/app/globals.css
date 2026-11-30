@@ -401,6 +401,7 @@ input.poster-address { display: block; width: 100%; margin: 10px 0 8px; padding:
 .scheme-card p { margin: 6px 0 0; }
 .scheme-why { color: #315d52; }
 .desk-check { padding: 10px 14px; border-radius: 10px; background: #e3eef6; color: #1d4e6e; }
+.vital-value small { font-size: .78rem; font-weight: 600; color: #486059; }
 
 /* Claim-first public landing page */
 .landing-page { min-height: 100vh; overflow: hidden; background: #f5f7f3; color: #163b34; }
