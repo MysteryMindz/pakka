@@ -84,10 +84,10 @@ Patients need no login: scan the 🎤 QR code above. Everything is fictional, an
 | Requirement | How Pakka meets it |
 | --- | --- |
 | 📂 **Public code on GitHub** | This repository |
-| 🐳 **One-command start** | `docker compose up --build` from the repository root ([`docker-compose.yml`](docker-compose.yml)) |
+| 🐳 **One-command start** | `docker compose up --build` from the repository root ([`docker-compose.yml`](docker-compose.yml)), then sign in as `admin`, `doctor`, `nurse` or `desk` with password `pakka-demo-2026` ([details](#-run-it-yourself)) |
 | 🔌 **App on a port** | **<http://localhost:3000>** (`ports: - "3000:3000"`) shows Pakka's home page, not a default server page |
 | 🔑 **Starts without secret keys** | Yes. Without keys, Pakka uses its built-in rules and the browser's speech; `GET /api/config` shows which optional providers are on |
-| 📄 **`.env.example`, no `.env` needed** | [`product/.env.example`](product/.env.example) with empty placeholders; the app starts without any `.env` file |
+| 📄 **`.env.example`, no `.env` needed** | [`.env.example`](.env.example) in the repository root (and [`product/.env.example`](product/.env.example) for running without Docker), with empty placeholders; the app starts without any `.env` file |
 | ✍️ **Our own code** | Built during the hackathon: voice registration, voice forms, claim desk, tasks, care team, the Pakka assistant, AI fallback (see [project structure](#-project-structure)) |
 | 🎬 **Demo video (≤ 3 min)** | _Link coming soon_ |
 | 🌐 **Live link (optional)** | **[pakka-demo.onrender.com](https://pakka-demo.onrender.com/)** |
@@ -137,6 +137,9 @@ No feature needs a key to start. Every AI answer is only a proposal checked agai
 ---
 
 ## ⚡ Try it in two minutes
+
+On your own `docker compose up --build` (<http://localhost:3000>), the staff logins are `admin`, `doctor`, `nurse` or
+`desk`, all with password **`pakka-demo-2026`**.
 
 | # | Do this | You will see |
 | :---: | --- | --- |
