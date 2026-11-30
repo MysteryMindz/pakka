@@ -158,7 +158,7 @@ export default function DoctorWorkbench({ encounterId }: { encounterId: string }
           <input id="doctorName" type="text" value={doctorName} onChange={event => setDoctorName(event.target.value)} />
           <label htmlFor="registration"><strong>Demo registration number</strong></label>
           <input id="registration" type="text" value={registration} onChange={event => setRegistration(event.target.value)} />
-          <button type="button" disabled={busy || !doctorName.trim() || !registration.trim() || snapshot?.outputs.claim_pack.status === 'current'} onClick={() => void acknowledgeClaim()}>Acknowledge prepared claim</button>
+          <button type="button" disabled={busy || !doctorName.trim() || !registration.trim() || snapshot?.outputs.claim_pack.status === 'current'} className="accent-button" onClick={() => void acknowledgeClaim()}>Acknowledge prepared claim</button>
         </> : <p>Checklist is incomplete or conflicted. Return to the Ayushman desk for the missing evidence.</p>}
       </div>
       {message && <p role="status">{message}</p>}

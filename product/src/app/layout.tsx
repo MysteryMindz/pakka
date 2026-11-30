@@ -9,7 +9,7 @@ export const metadata: Metadata = {
 };
 
 // Zoom stays allowed (no maximum scale): patients with low vision must be able to enlarge text.
-export const viewport: Viewport = { width: 'device-width', initialScale: 1, themeColor: '#144f40' };
+export const viewport: Viewport = { width: 'device-width', initialScale: 1, themeColor: '#1F3D2B' };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (

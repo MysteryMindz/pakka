@@ -104,7 +104,7 @@ export default function TaskInbox({ initialVisit }: { initialVisit?: string }) {
       </div>
       {speechMessage && <p className={styles.small} role="status">{speechMessage}</p>}
       {(parsed.status !== 'ready' || !chosen) && command.trim() && <p className={styles.error} role="alert">{parsed.message}</p>}
-      {chosen && <div className={styles.preview} aria-live="polite"><strong>Review before sending</strong><p><b>To:</b> {chosen.name} · {chosen.role}</p><p><b>Case:</b> {previewCase || 'Add a visit ID above'}</p><p><b>Message:</b> {previewMessage}</p><div className={styles.actions}><button className={styles.button} type="button" onClick={() => void sendTask()} disabled={sending}>{sending ? 'Sending…' : 'Confirm and send task'}</button></div></div>}
+      {chosen && <div className={styles.preview} aria-live="polite"><strong>Review before sending</strong><p><b>To:</b> {chosen.name} · {chosen.role}</p><p><b>Case:</b> {previewCase || 'Add a visit ID above'}</p><p><b>Message:</b> {previewMessage}</p><div className={styles.actions}><button className={`${styles.button} accent-button`} type="button" onClick={() => void sendTask()} disabled={sending}>{sending ? 'Sending…' : 'Confirm and send task'}</button></div></div>}
       {sendError && <p className={styles.error} role="alert">{sendError}</p>}
     </section>
 
