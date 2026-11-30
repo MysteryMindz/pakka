@@ -53,7 +53,20 @@ The same QR code the hospital prints at its entrance.
 > [!IMPORTANT]
 > **Everything is fictional.** Pakka runs in _synthetic mode_ by default: fictional patients, hospital, schemes and claim
 > rules. **Do not enter real patient details.** The free demo server sleeps when idle (the first visit can take about a
-> minute) and starts empty after each restart. Staff demo logins are shared with judges separately.
+> minute) and starts fresh after each restart.
+
+### 🔐 Demo logins (live demo)
+
+Sign in at **[pakka-demo.onrender.com/login](https://pakka-demo.onrender.com/login)**. Every login uses the password **`SHORT_LIST_US`**.
+
+| Username | Role | Try this |
+| --- | --- | --- |
+| `doctor` | 👩‍⚕️ Doctor | `/doctor/SYN-IPD-001`: confirm the claim details and sign off; dictate a care plan |
+| `nurse` | 👩‍🔬 Nurse | `/forms/admission/SYN-IPD-002`: the voice admission form; witness consent |
+| `desk` | 🗂️ Ayushman desk | `/desk/SYN-IPD-001`: the claim checklist, documents and care team |
+| `admin` | 🛠️ Admin | `/admin`: accounts, hospital content, audit, the entrance QR poster |
+
+Patients need no login: scan the 🎤 QR code above. Everything is fictional, and the demo resets itself after each restart.
 
 ---
 
@@ -119,9 +132,9 @@ No feature needs a key to start. Every AI answer is only a proposal checked agai
 | :---: | --- | --- |
 | 1 | Scan the **🎤 QR code** above, or open [voice registration](https://pakka-demo.onrender.com/h/demo-ggh/register?device=own). Pick **हिन्दी** or **தமிழ்**, accept the consent, tap 🎤 **once** and answer. | Pakka reads each question aloud, **listens by itself**, shows your words with *"Sending in 3…"* and fills the form live. A read-back comes before anything is saved. |
 | 2 | Say *"I have chest pain"* at any point. | The form stops, shows the **emergency message** and raises a **nurse alert**. |
-| 3 | Sign in as a **nurse** and open `/forms/admission/SYN-IPD-002`. Tap **Start speaking**. | The **voice admission form**: next of kin, medicines, allergies and spoken consent. Say *"I think I'm allergic to penicillin"* and the field stays **empty and amber** until Pakka asks again. |
-| 4 | Sign in as the **Ayushman desk** and open `/desk/SYN-IPD-001`. | The **claim checklist** for an illustrative angioplasty package: each item **red** (missing), **amber** (needs review) or **green** (doctor-confirmed). |
-| 5 | Sign in as a **doctor** and open `/tasks`. Say *"Send the missing stent detail for SYN-IPD-001 to the nurse"*. | A **task** with the exact recipient and message, shown **before** it is sent. |
+| 3 | Sign in as **`nurse`** and open `/forms/admission/SYN-IPD-002`. Tap **Start speaking**. | The **voice admission form**: next of kin, medicines, allergies and spoken consent. Say *"I think I'm allergic to penicillin"* and the field stays **empty and amber** until Pakka asks again. |
+| 4 | Sign in as **`desk`** and open `/desk/SYN-IPD-001`. | The **claim checklist** for an illustrative angioplasty package: each item **red** (missing), **amber** (needs review) or **green** (doctor-confirmed). |
+| 5 | Sign in as **`doctor`** and open `/tasks`. Say *"Send the missing stent detail for SYN-IPD-001 to the nurse"*. | A **task** with the exact recipient and message, shown **before** it is sent. |
 
 ---
 
@@ -523,6 +536,8 @@ PAKKA_NEW_PASSWORD='...' npm run create-user -- --username admin --name "Asha Ad
   (10+ characters) and optionally `PAKKA_BOOTSTRAP_ADMIN_NAME`. At startup, only while no admin exists, Pakka creates that
   admin; the password is never logged. **Without a persistent disk, the database resets on every restart**, and the admin is
   created again.
+- **Demo logins for judges** (synthetic mode only): also set `PAKKA_BOOTSTRAP_DEMO_STAFF=1`, and the `doctor`, `nurse` and
+  `desk` logins are created at every start with the same password. Existing accounts are never changed.
 - **Forgotten password?** The desk resets a patient's (shown once; their old sessions end), and an admin resets a staff member's.
 
 ---
@@ -540,6 +555,7 @@ Copy `product/.env.example` to **`product/.env.local`** and fill in only what yo
 | `PAKKA_PUBLIC_URL` | *(empty)* | The https address printed as the QR code on the entrance poster (`/admin/poster`) |
 | `PAKKA_DB_PATH` · `PAKKA_BACKUP_DIR` | `product/data/pakka.db` · `product/data/backups` | Database file and backup folder |
 | `PAKKA_BOOTSTRAP_ADMIN_USERNAME` · `_PASSWORD` · `_NAME` | *(empty)* | First admin on a host without a shell |
+| `PAKKA_BOOTSTRAP_DEMO_STAFF` | *(empty)* | `1`: also create `doctor`, `nurse` and `desk` demo logins (synthetic mode only) |
 | `PAKKA_AI_PROVIDER` | *(empty)* | `claude`, `sarvam` or `groq`: which configured provider to try first |
 | `ANTHROPIC_API_KEY` · `PAKKA_AI_MODEL` | *(empty)* · `claude-sonnet-5-5` | Claude |
 | `SARVAM_API_KEY` · `PAKKA_SARVAM_MODEL` | *(empty)* · `sarvam-105b` | Sarvam speech and AI |

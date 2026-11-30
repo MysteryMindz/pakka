@@ -41,3 +41,24 @@ describe('first admin from environment variables', () => {
     expect(logs.join('\n')).not.toContain('short"');
   });
 });
+
+describe('demo staff logins for a hosted synthetic demo', () => {
+  const demo = { ...env, PAKKA_BOOTSTRAP_DEMO_STAFF: '1' };
+
+  it('creates doctor, nurse and desk with the bootstrap password, once, and never logs it', async () => {
+    const { bootstrapDemoStaff } = await import('../../src/server/bootstrap-admin');
+    expect(bootstrapDemoStaff(demo, store)).toEqual(['doctor', 'nurse', 'desk']);
+    expect(store.login('desk', env.PAKKA_BOOTSTRAP_ADMIN_PASSWORD, 'test').user).toMatchObject({ role: 'desk', mustChangePassword: false });
+    expect(bootstrapDemoStaff(demo, store)).toEqual([]);
+    expect(store.listUsers().map(user => user.role).sort()).toEqual(['desk', 'doctor', 'nurse']);
+    expect(logs.join('\n')).not.toContain(env.PAKKA_BOOTSTRAP_ADMIN_PASSWORD);
+  });
+
+  it('does nothing unless switched on, without a password, or outside synthetic mode', async () => {
+    const { bootstrapDemoStaff } = await import('../../src/server/bootstrap-admin');
+    expect(bootstrapDemoStaff(env, store)).toEqual([]);
+    expect(bootstrapDemoStaff({ PAKKA_BOOTSTRAP_DEMO_STAFF: '1' }, store)).toEqual([]);
+    expect(bootstrapDemoStaff({ ...demo, PAKKA_DATA_MODE: 'real' }, store)).toEqual([]);
+    expect(store.listUsers()).toHaveLength(0);
+  });
+});

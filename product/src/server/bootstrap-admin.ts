@@ -31,3 +31,44 @@ export function bootstrapAdmin(env: Record<string, string | undefined> = process
     if (!store) auth.close();
   }
 }
+
+const DEMO_STAFF = [
+  { username: 'doctor', name: 'Demo doctor', role: 'doctor' },
+  { username: 'nurse', name: 'Demo nurse', role: 'nurse' },
+  { username: 'desk', name: 'Demo Ayushman desk', role: 'desk' },
+] as const;
+
+/**
+ * Demo logins for judges on a hosted synthetic demo whose database resets on every restart (free hosting has no disk).
+ * With PAKKA_BOOTSTRAP_DEMO_STAFF=1 and the bootstrap admin password set, it creates the `doctor`, `nurse` and `desk`
+ * accounts with that password when they are missing. Synthetic mode only; existing accounts are never changed; the
+ * password is never logged. Returns the usernames it created.
+ */
+export function bootstrapDemoStaff(env: Record<string, string | undefined> = process.env, store?: AuthStore): string[] {
+  if (env.PAKKA_BOOTSTRAP_DEMO_STAFF?.trim() !== '1') return [];
+  const password = env.PAKKA_BOOTSTRAP_ADMIN_PASSWORD;
+  if (!password) return [];
+  if ((env.PAKKA_DATA_MODE?.trim() || 'synthetic') !== 'synthetic') {
+    console.error('Pakka: PAKKA_BOOTSTRAP_DEMO_STAFF is ignored outside synthetic mode.');
+    return [];
+  }
+  const auth = store ?? new AuthStore();
+  const created: string[] = [];
+  try {
+    const existing = new Set(auth.listUsers().map(user => user.username));
+    for (const staff of DEMO_STAFF) {
+      if (existing.has(staff.username)) continue;
+      try {
+        const user = auth.createUser({ ...staff, password, mustChangePassword: false });
+        auth.audit({ user: null, visitId: null, action: 'account.bootstrap_demo_staff', result: 'allowed', detail: `user:${user.id}` });
+        created.push(staff.username);
+      } catch (error) {
+        console.error(`Pakka: could not create the demo ${staff.role} login: ${error instanceof AuthError ? error.message : 'unexpected error'}`);
+      }
+    }
+    if (created.length) console.info(`Pakka: created synthetic demo logins: ${created.join(', ')} (password: the bootstrap admin's).`);
+    return created;
+  } finally {
+    if (!store) auth.close();
+  }
+}
