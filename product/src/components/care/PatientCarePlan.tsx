@@ -7,6 +7,7 @@ import { useCallback, useEffect, useState } from 'react';
 import BridgePanel from '@/components/care/BridgePanel';
 import PatientGuide from '@/components/care/PatientGuide';
 import PatientQuestions from '@/components/care/PatientQuestions';
+import SchemeHelp from '@/components/care/SchemeHelp';
 import LanguagePicker from '@/components/LanguagePicker';
 import MicButton from '@/components/MicButton';
 import { fill, type LanguageInfo } from '@/lib/client/api';
@@ -147,6 +148,7 @@ export default function PatientCarePlan({ visitId }: { visitId: string }) {
   <PatientQuestions visitId={visitId} language={info} playbackLanguage={playbackInfo}
     playbackRevision={playback?.status === 'current' ? playback.sourceRevision : null} ui={pack.ui} typeHere={pack.ui.typeHere}
     micLabels={{ speak: pack.ui.speak, stop: pack.ui.stop, listening: pack.ui.listening, micUnavailable: pack.ui.micUnavailable, notHeard: pack.ui.notHeard }} />
+  <SchemeHelp visitId={visitId} language={info} ui={pack.ui} draftLabel={pack.ui.draftBadge} infoFor={infoFor} />
   <BridgePanel visitId={visitId} role="patient" language={info} title={ui('talkingWithDoctor')} infoFor={infoFor}
     labels={{ speak: pack.ui.speak, stop: pack.ui.stop, listening: pack.ui.listening, micUnavailable: pack.ui.micUnavailable,
       notHeard: pack.ui.notHeard, typeHere: pack.ui.typeHere, send: pack.ui.send, draftBadge: pack.ui.draftBadge,

@@ -9,7 +9,7 @@ import {
   ContentError, contentKinds, contentOverview, discardDraft, getKind, kindTitle, publishDraft, saveDraft, startDraft,
   type ContentData, type ContentKind, type ContentOverview, type KindState, type LocalText, type RoomData,
 } from '@/lib/client/content-api';
-import { AnswersEditor, DepartmentsEditor, HospitalEditor, RoomsEditor } from './editors';
+import { AnswersEditor, DepartmentsEditor, HospitalEditor, RoomsEditor, SchemesEditor } from './editors';
 
 const when = (iso?: string | null) => iso ? new Date(iso).toLocaleString() : '';
 const errorText = (error: unknown) => error instanceof Error ? error.message : 'Something went wrong.';
@@ -37,6 +37,8 @@ function Preview<K extends ContentKind>({ kind, data, language, rooms }: { kind:
     <li key={index}><strong><Text value={room.name} /></strong> · {room.floor}<br /><Text value={room.directions} /></li>)}</ul>;
   if (kind === 'departments') return <ul className="preview-list">{(data as ContentData['departments']).map((department, index) =>
     <li key={index}><strong>{department.code}</strong> · <Text value={department.name} /> · <Text value={rooms.find(room => room.id === department.roomId)?.name} /></li>)}</ul>;
+  if (kind === 'schemes') return <ul className="preview-list">{(data as ContentData['schemes']).map((scheme, index) =>
+    <li key={index}><strong><Text value={scheme.name} /></strong><br /><Text value={scheme.summary} /><br /><em>Bring:</em> <Text value={scheme.documents} /></li>)}</ul>;
   return <ul className="preview-list">{(data as ContentData['answers']).map((answer, index) =>
     <li key={index}><em>“{(answer.questions[language.code]?.[0] ?? answer.questions.en?.[0]) || '…'}”</em><br /><Text value={answer.answer} /></li>)}</ul>;
 }
@@ -123,6 +125,7 @@ function KindWorkspace({ kind, languages, realMode, onChanged }: { kind: Content
       {data && kind === 'rooms' && <RoomsEditor data={data as ContentData['rooms']} onChange={edit} publishedIds={publishedIds} {...common} />}
       {data && kind === 'departments' && <DepartmentsEditor data={data as ContentData['departments']} onChange={edit} rooms={rooms} {...common} />}
       {data && kind === 'answers' && <AnswersEditor data={data as ContentData['answers']} onChange={edit} rooms={rooms} {...common} />}
+      {data && kind === 'schemes' && <SchemesEditor data={data as ContentData['schemes']} onChange={edit} {...common} />}
 
       <div className="sticky-actions">
         <button type="button" disabled={busy || !dirty || !data} onClick={() => void run(() => saveDraft(kind, data!, draft.updatedAt), 'Draft saved.')}>Save draft</button>

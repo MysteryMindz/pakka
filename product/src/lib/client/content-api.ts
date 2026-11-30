@@ -1,9 +1,9 @@
 // Typed browser client for docs/api-contract-content.md (hospital content, B13).
 import { ApiError, type LanguageCode } from './api';
 
-export type ContentKind = 'hospital' | 'rooms' | 'departments' | 'answers';
-export const contentKinds: ContentKind[] = ['hospital', 'rooms', 'departments', 'answers'];
-export const kindTitle: Record<ContentKind, string> = { hospital: 'Hospital details', rooms: 'Rooms and directions', departments: 'Departments', answers: 'Ask answers' };
+export type ContentKind = 'hospital' | 'rooms' | 'departments' | 'answers' | 'schemes';
+export const contentKinds: ContentKind[] = ['hospital', 'rooms', 'departments', 'answers', 'schemes'];
+export const kindTitle: Record<ContentKind, string> = { hospital: 'Hospital details', rooms: 'Rooms and directions', departments: 'Departments', answers: 'Ask answers', schemes: 'Schemes (help with costs)' };
 
 export interface TextEntry { text: string; status: 'draft' | 'reviewed'; reviewedBy: string | null; }
 /** One entry per offered language; null = not written yet. English is required. */
@@ -24,7 +24,15 @@ export interface DepartmentData {
   keywords: Record<LanguageCode, string[]>; ageRule: { maxAge?: number; minAge?: number } | null; fallback: boolean;
 }
 export interface AnswerData { id: string; questions: Record<LanguageCode, string[]>; answer: LocalText; roomId?: string | null; }
-export interface ContentData { hospital: HospitalData; rooms: RoomData[]; departments: DepartmentData[]; answers: AnswerData[]; }
+/** A scheme the hospital helps patients with (scheme contract S1). Facts come with an official source and a last-checked date. */
+export interface SchemeData {
+  id: string; name: LocalText; summary: LocalText; documents: LocalText;
+  appliesTo: ('opd' | 'admission')[];
+  match: { anyOf: { question: 'ayushmanCard' | 'rationCard' | 'age70'; is: 'yes' | 'no' }[] };
+  states: string[];
+  source: { title: string; url: string }; lastCheckedOn: string;
+}
+export interface ContentData { hospital: HospitalData; rooms: RoomData[]; departments: DepartmentData[]; answers: AnswerData[]; schemes: SchemeData[]; }
 
 export interface Person { id: string; name: string; }
 export interface Issue { path: string; message: string; }
