@@ -8,8 +8,9 @@ jobs:
   app:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      # v7: the current majors, which run on Node 24 (v4 targeted the deprecated Node 20).
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: '24.15.0'
           cache: npm
@@ -38,7 +39,7 @@ jobs:
   container:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Build one-command container
         run: docker compose build pakka
       - name: Start keyless main screen
