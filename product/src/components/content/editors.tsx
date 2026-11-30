@@ -1,7 +1,7 @@
 'use client';
 
 import type { LanguageInfo } from '@/lib/client/api';
-import { emptyText, type AnswerData, type DepartmentData, type HospitalData, type Issue, type LocalText, type RoomData } from '@/lib/client/content-api';
+import { emptyText, roomServices, type AnswerData, type DepartmentData, type HospitalData, type Issue, type LocalText, type RoomData } from '@/lib/client/content-api';
 import { Issues, issuesAt, LocalTextField, NumberField, PhraseListField } from './fields';
 
 interface Common { languages: LanguageInfo[]; errors: Issue[]; warnings: Issue[]; }
@@ -53,8 +53,14 @@ export function RoomsEditor({ data, onChange, publishedIds, ...common }: Common 
       <LocalTextField label="Room name" value={room.name} path={`${index}.name`} {...common} onChange={name => update(index, { ...room, name })} />
       <label className="field-label">Floor <input type="text" value={room.floor} onChange={event => update(index, { ...room, floor: event.target.value })} /></label>
       <LocalTextField label="Directions from the main entrance" value={room.directions} path={`${index}.directions`} multiline {...common} onChange={directions => update(index, { ...room, directions })} />
+      <fieldset className="services-pick">
+        <legend>Services in this room (the patient guide sends patients here)</legend>
+        {roomServices.map(service => <label key={service.value}><input type="checkbox" checked={(room.services ?? []).includes(service.value)}
+          onChange={event => update(index, { ...room, services: event.target.checked ? [...(room.services ?? []), service.value] : (room.services ?? []).filter(item => item !== service.value) })} /> {service.label}</label>)}
+        <Issues errors={issuesAt(common.errors, `${index}.services`)} warnings={issuesAt(common.warnings, `${index}.services`)} />
+      </fieldset>
     </section>)}
-    <button type="button" className="secondary-button" onClick={() => onChange([...data, { id: '', name: emptyText(codes(common.languages)), floor: '', directions: emptyText(codes(common.languages)) }])}>Add a room</button>
+    <button type="button" className="secondary-button" onClick={() => onChange([...data, { id: '', name: emptyText(codes(common.languages)), floor: '', directions: emptyText(codes(common.languages)), services: [] }])}>Add a room</button>
   </div>;
 }
 

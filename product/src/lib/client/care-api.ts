@@ -95,8 +95,9 @@ async function json<T>(response: Response): Promise<T> {
 const visit = (id: string) => `/api/visits/${encodeURIComponent(id)}`;
 const post = (url: string, body: unknown) => fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
 
-export async function structureNotes(visitId: string, notesText: string): Promise<StructureResult> {
-  return json<StructureResult>(await post(`${visit(visitId)}/care-plan/structure`, { actorRole: 'doctor', notesText, language: 'en' }));
+/** `language` is the dictation language (en, hi, ta): Hindi and Tamil notes keep the doctor's words as said (P2). */
+export async function structureNotes(visitId: string, notesText: string, language: LanguageCode = 'en'): Promise<StructureResult> {
+  return json<StructureResult>(await post(`${visit(visitId)}/care-plan/structure`, { actorRole: 'doctor', notesText, language }));
 }
 
 export async function getCarePlan(visitId: string, lang: LanguageCode, view: 'doctor' | 'patient'): Promise<CarePlanView> {
@@ -139,3 +140,49 @@ export const careUiDefaults: Record<string, string> = {
   planChanged: 'The doctor changed the plan. Please wait for the new version.',
   awaitingReview: 'This language is awaiting review. Showing {language}.',
 };
+
+// Hospital guide (docs/api-contract-guide.md, B4): the next steps of today's visit from the published plan.
+export interface Localized { text: string; language: LanguageCode; draft: boolean; }
+export interface GuideRoom { roomId: string; name: Localized; floor: string; directions: Localized; }
+export interface GuideStep {
+  id: string;
+  kind: 'test' | 'pharmacy' | 'followup';
+  service: 'lab' | 'xray' | 'scan' | 'ecg' | 'pharmacy' | null;
+  instruction: Localized;
+  tests?: { name: string; when: string | null }[];
+  doctorWords?: string[];
+  room: GuideRoom | null;
+  done: boolean;
+  doneAt: string | null;
+}
+export interface Guide {
+  status: 'ready' | 'not_published' | 'stale';
+  planRevision: number | null;
+  fictional: boolean;
+  language: LanguageCode;
+  steps: GuideStep[];
+  current: string | null;
+  complete: boolean;
+  message: Localized | null;
+}
+export interface GuideReply { intent: 'where_now' | 'done' | 'danger' | 'unknown'; reply: Localized; doneStep: string | null; alertId: string | null; guide: Guide; }
+
+/** A 409 "plan_changed" carries the new guide: show it instead of the old one. */
+export class GuideChanged extends ApiError { constructor(public guide: Guide) { super(409, 'The plan changed.'); } }
+
+async function guideCall<T>(response: Response): Promise<T> {
+  const body = await response.json().catch(() => ({})) as T & { error?: string; reason?: string; guide?: Guide };
+  if (response.status === 409 && body.reason === 'plan_changed' && body.guide) throw new GuideChanged(body.guide);
+  if (!response.ok) throw new ApiError(response.status, body.error ?? `Request failed (${response.status})`);
+  return body;
+}
+
+export async function getGuide(visitId: string, lang: LanguageCode): Promise<Guide> {
+  return guideCall<Guide>(await fetch(`${visit(visitId)}/guide?lang=${encodeURIComponent(lang)}`, { cache: 'no-store' }));
+}
+export async function markStepDone(visitId: string, stepId: string, planRevision: number): Promise<Guide> {
+  return guideCall<Guide>(await post(`${visit(visitId)}/guide/steps/${encodeURIComponent(stepId)}/done`, { planRevision, actionId: crypto.randomUUID() }));
+}
+export async function sayToGuide(visitId: string, exactText: string, language: LanguageCode, planRevision: number | null): Promise<GuideReply> {
+  return guideCall<GuideReply>(await post(`${visit(visitId)}/guide/say`, { exactText, language, planRevision, actionId: crypto.randomUUID() }));
+}

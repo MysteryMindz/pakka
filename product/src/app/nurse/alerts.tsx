@@ -1,37 +1,43 @@
 'use client';
 
+import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import type { SafetyAlert } from '@/server/registration-service';
+import { useLive } from '@/lib/client/use-live';
+
+// Alerts raised inside a visit (for example from the hospital guide) name it; registration alerts come before a visit.
+type Alert = SafetyAlert & { encounterId?: string | null; source?: 'danger_phrase' | 'vitals' };
 
 export default function NurseAlerts() {
-  const [alerts, setAlerts] = useState<SafetyAlert[]>([]);
-  const [reviewer, setReviewer] = useState('');
+  const [alerts, setAlerts] = useState<Alert[]>([]);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
 
   const refresh = useCallback(async () => {
     const response = await fetch('/api/safety-alerts', { cache: 'no-store' });
     if (!response.ok) throw new Error('Alerts could not load');
-    setAlerts(await response.json() as SafetyAlert[]);
+    setAlerts(await response.json() as Alert[]);
   }, []);
 
   useEffect(() => {
     refresh().catch(() => setMessage('Alerts could not load. Refresh this page.'));
-    const timer = window.setInterval(() => refresh().catch(() => {}), 4000);
+    const timer = window.setInterval(() => refresh().catch(() => {}), 30_000); // safety net
     return () => window.clearInterval(timer);
   }, [refresh]);
+  useLive(['alerts'], () => { refresh().catch(() => undefined); });
 
-  async function acknowledge(alert: SafetyAlert) {
-    if (!reviewer.trim() || busy) return;
+  async function acknowledge(alert: Alert) {
+    if (busy) return;
     setBusy(true); setMessage('');
     try {
       const response = await fetch(`/api/safety-alerts/${encodeURIComponent(alert.id)}/acknowledge`, {
         method: 'POST', headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ expectedRevision: alert.revision, actionId: crypto.randomUUID(), reviewer }),
+        // The reviewer is the signed-in nurse or doctor (the server records it).
+        body: JSON.stringify({ expectedRevision: alert.revision, actionId: crypto.randomUUID() }),
       });
       const result = await response.json() as { error?: string };
       if (!response.ok) throw new Error(result.error ?? 'Acknowledgment failed');
-      setMessage('Alert acknowledgment recorded in this synthetic demo.');
+      setMessage('Acknowledged. Your name is recorded on the alert.');
       await refresh();
     } catch (error) { setMessage(error instanceof Error ? error.message : 'Acknowledgment failed'); }
     finally { setBusy(false); }
@@ -41,16 +47,14 @@ export default function NurseAlerts() {
   const acknowledged = alerts.filter(alert => alert.status === 'acknowledged');
   return <section className="panel" aria-labelledby="nurse-alerts-heading">
     <h2 id="nurse-alerts-heading">Nurse alert inbox</h2>
-    <p className="hint">Synthetic keyword alerts only. No diagnosis, automatic dispatch, or authenticated nurse identity. A patient must seek staff directly even when an alert appears here.</p>
-    <label htmlFor="demo-nurse-name">Demo nurse name</label>
-    <input id="demo-nurse-name" type="text" value={reviewer} onChange={event => setReviewer(event.target.value)} placeholder="Fictional name for acknowledgment" />
+    <p className="hint">Raised when a patient says a danger phrase (a limited phrase check, not a diagnosis, and no automatic dispatch). A patient must still go to staff directly. Go to the patient first, then acknowledge.</p>
     <p role="status">{message}</p>
     {pending.length ? <ul className="alert-list">{pending.map(alert => <li key={alert.id}>
-      <strong>Needs human review</strong>
+      <strong>{alert.source === 'vitals' ? 'Urgent vitals: tell the doctor now' : 'Danger phrase: needs human review'}</strong>
       <p>Heard: “{alert.exactText}”</p>
-      <small>Received {new Date(alert.createdAt).toLocaleString()}</small>
-      <button type="button" disabled={busy || !reviewer.trim()} onClick={() => acknowledge(alert)}>Acknowledge alert</button>
-    </li>)}</ul> : <p>No pending synthetic alerts.</p>}
+      <small>Received {new Date(alert.createdAt).toLocaleString()}{alert.encounterId ? <> · <Link href={`/patient/${encodeURIComponent(alert.encounterId)}`}>Open this patient&apos;s visit</Link></> : ' · at registration (no visit yet)'}</small>
+      <button type="button" disabled={busy} onClick={() => acknowledge(alert)}>Acknowledge alert</button>
+    </li>)}</ul> : <p>No pending alerts.</p>}
     {acknowledged.length > 0 && <div className="fact-box"><h3>Recently acknowledged</h3><ul>{acknowledged.slice(0, 3).map(alert => <li key={alert.id}>
       “{alert.exactText}” · Acknowledged by {alert.reviewedBy}
     </li>)}</ul></div>}

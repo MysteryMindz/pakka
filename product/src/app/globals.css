@@ -254,6 +254,118 @@ select { display: block; margin: 10px 0 18px; padding: 12px; border: 1px solid #
 .preview-list dd { margin: 0 0 8px; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
+.services-pick { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 10px 0 0; padding: 10px 12px; border: 1px solid #d0d9d4; border-radius: 10px; }
+.services-pick legend { padding: 0 6px; font-weight: 700; }
+.audit-detail { font-size: .8rem; word-break: break-all; }
+/* Patient guide and token */
+.guide-steps { display: grid; gap: 12px; margin: 12px 0 0; padding: 0; list-style: none; }
+.panel .guide-steps li { margin: 0; }
+.guide-step { padding: 14px 16px; border: 1px solid #c4d2c9; border-left: 6px solid #c4d2c9; border-radius: 12px; background: #fff; }
+.guide-step.current { border-left-color: #144f40; background: #f1f8f3; }
+.guide-step.done { opacity: .7; }
+.guide-step-head { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.guide-number { display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: #144f40; color: #fff; font-weight: 800; }
+.guide-step.done .guide-number { background: #168654; }
+.guide-instruction { flex: 1; margin: 0; font-size: 1.15rem; font-weight: 700; }
+.guide-tests, .guide-room { margin: 8px 0 0 44px; }
+.guide-talk { display: grid; gap: 6px; margin-top: 14px; }
+.guide-talk input { margin: 0; }
+.guide-reply { padding: 12px 14px; border-radius: 10px; background: #e3eef6; color: #1d4e6e; font-weight: 700; }
+.guide-finished { padding: 14px; border-radius: 10px; background: #d7efe1; color: #0c5d3c; font-weight: 700; }
+.emergency-message.emergency { padding: 14px; border: 3px solid #9d2727; border-radius: 10px; background: #fff0ee; color: #772020; }
+.estimate { padding: 12px 14px; border-radius: 10px; background: #f1f8f3; }
+
+/* ---------- Site header, home page ---------- */
+.skip-link { position: absolute; left: -9999px; top: 8px; z-index: 10; padding: 10px 14px; border-radius: 8px; background: #144f40; color: #fff; font-weight: 700; }
+.skip-link:focus { left: 8px; }
+#content:focus { outline: none; }
+.site-header { display: flex; align-items: center; justify-content: space-between; width: min(1120px, calc(100% - 28px)); margin: 0 auto; padding: 12px 0 0; }
+.site-home { color: #144f40; font-size: 1.2rem; font-weight: 800; letter-spacing: -.02em; text-decoration: none; }
+.home .lead { margin-bottom: 16px; }
+.home-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px; margin-top: 22px; }
+.home-card { display: grid; gap: 6px; align-content: start; min-height: 150px; padding: 20px; border: 2px solid #c4d2c9; border-radius: 16px; background: #fff; color: #183a32; text-decoration: none; line-height: 1.45; transition: border-color .15s, transform .15s; }
+.home-card:hover { border-color: #144f40; transform: translateY(-2px); }
+.home-card strong { font-size: 1.3rem; }
+.home-card span:last-child { color: #486059; }
+.home-icon { font-size: 2rem; }
+.home-action { display: inline-block; margin-top: 8px; padding: 12px 18px; border: 2px solid #144f40; border-radius: 10px; color: #144f40; font-weight: 700; text-decoration: none; }
+.home-action.primary { background: #144f40; color: #fff; }
+.home-continue { margin-top: 18px; }
+.home-continue p { margin: 0; }
+
+/* ---------- Accessibility and touch (all screens) ---------- */
+:focus-visible { outline: 3px solid #bd8b29; outline-offset: 2px; }
+button, .download-link, .home-action, .lang-tab, .language-option { min-height: 44px; }
+.secondary-button, .lang-tab { min-height: 40px; }
+input, select, textarea { font-size: max(16px, 1rem); }
+input[type="checkbox"], input[type="radio"] { width: 20px; height: 20px; accent-color: #144f40; }
+a { color: #144f40; }
+table.worklist { display: block; overflow-x: auto; }
+img, svg { max-width: 100%; }
+.care-text, .medicine-line, .form-row-value, .from-words, .bridge-turn p { overflow-wrap: anywhere; }
+
+/* ---------- Narrow screens (phones) ---------- */
+@media (max-width: 640px) {
+  .shell, .shell.wide, .shell.narrow { width: calc(100% - 20px); margin: 2vh auto; }
+  h1 { font-size: clamp(2.2rem, 11vw, 3rem); }
+  .page-title { font-size: clamp(2rem, 10vw, 2.6rem); }
+  .lead { font-size: 1.15rem; }
+  .panel { margin-top: 18px; padding: 16px; border-radius: 14px; }
+  .emergency { margin: -16px; padding: 18px; }
+  .register-grid .panel { margin-top: 14px; }
+  .language-picker { gap: 8px; }
+  .language-option { flex: 1 1 calc(50% - 8px); min-width: 0; padding: 10px 12px; }
+  .mic-button { width: 100%; justify-content: center; }
+  .button-row { flex-direction: column; align-items: stretch; }
+  .button-row button { width: 100%; }
+  .staff-header { padding: 10px; }
+  .staff-header nav { gap: 10px; }
+  .staff-who { width: 100%; justify-content: space-between; }
+  .home-card { min-height: 0; padding: 16px; }
+  .question-text { font-size: 1.35rem; }
+  .token-number { font-size: 3.4rem; }
+  .content-item-head input[type="text"] { width: 100%; }
+  .row-tools { margin-left: 0; }
+  .number-field input, .number-field select { width: 100%; }
+  .phrase-row { grid-template-columns: 1fr; gap: 2px; }
+  .admin-form { grid-template-columns: 1fr; }
+  .inline-form { flex-wrap: wrap; }
+  .guide-tests, .guide-room { margin-left: 0; }
+  .bridge-turn { max-width: 100%; }
+  .sticky-actions { gap: 6px; }
+  .toolbar label { flex: 1 1 100%; }
+  .toolbar input { width: 100%; }
+}
+
+/* Vitals, summary, assisted intake */
+.vital-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin: 10px 0 0; padding: 0; list-style: none; }
+.panel .vital-list li { margin: 0; }
+.vital { display: grid; gap: 2px; padding: 12px; border: 1px solid #d0d9d4; border-left: 5px solid #c4d2c9; border-radius: 10px; background: #fff; }
+.vital.normal { border-left-color: #168654; }
+.vital.high, .vital.low { border-left-color: #bd8b29; }
+.vital.urgent { border-left-color: #9d2727; background: #fff3f1; }
+.vital-name { color: #315d52; font-size: .85rem; font-weight: 700; }
+.vital-value { font-size: 1.4rem; font-weight: 800; }
+.vital-flag { justify-self: start; padding: 2px 8px; border-radius: 6px; font-size: .78rem; font-weight: 700; text-transform: uppercase; }
+.vital-flag.normal { background: #d7efe1; color: #0c5d3c; }
+.vital-flag.high, .vital-flag.low, .vital-flag.outside_range { background: #fff1cd; color: #805b00; }
+.vital-flag.urgent { background: #9d2727; color: #fff; }
+.vital-flag.not_checked { background: #eef1ef; color: #486059; }
+.vitals-check { margin-top: 12px; }
+.vital-records { padding-left: 18px; }
+.vital-records li.withdrawn > span { text-decoration: line-through; color: #8a9893; }
+.summary-lines { display: grid; gap: 8px; margin: 10px 0 0; padding: 0; list-style: none; }
+.panel .summary-lines li { margin: 0; }
+.summary-line { display: grid; grid-template-columns: 120px 1fr; gap: 4px 12px; padding: 10px 12px; border-radius: 10px; background: #f6f8f7; }
+.summary-line.urgent { background: #fff3f1; border-left: 5px solid #9d2727; }
+.summary-line.attention { background: #fffaf0; border-left: 5px solid #bd8b29; }
+.summary-source { color: #315d52; font-size: .8rem; font-weight: 700; text-transform: uppercase; }
+.summary-words { grid-column: 2; font-size: .9rem; }
+.choice-row { display: flex; flex-wrap: wrap; gap: 10px; }
+.choice { display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 10px 14px; border: 2px solid #c4d2c9; border-radius: 10px; cursor: pointer; }
+.choice.on { border-color: #144f40; background: #e3f1e8; }
+.inline-select select { display: inline-block; width: auto; margin: 0 0 0 8px; }
+@media (max-width: 640px) { .summary-line { grid-template-columns: 1fr; } .summary-words { grid-column: 1; } }
 /* Entrance QR poster (/admin/poster): previewed on screen, printed alone on one A4 sheet. */
 input.poster-address { display: block; width: 100%; margin: 10px 0 8px; padding: 12px; border: 1px solid #a8bdb2; border-radius: 10px; font: inherit; }
 .poster-url { overflow-wrap: anywhere; }

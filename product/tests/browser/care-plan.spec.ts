@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { authFile, signInAsPatient } from './auth';
+import { authFile, pageAs, signInAsPatient } from './auth';
 import { registerByApi as registerVisit } from './registration-helpers';
 
 // Phase 2 care plan on the real API (docs/api-contract-phase2.md), on a freshly registered OPD visit.
@@ -195,4 +195,47 @@ test('the conversation bridge: patient words reach the doctor; clinical doctor w
 
   await expect(patientBridge).toContainText('Please wait outside, the nurse will call you', { timeout: 15_000 });
   await expect(patientBridge).not.toContainText('Paracetamol');
+});
+
+test('after publishing, the patient gets today steps in order and moves through them by button and by voice words', async ({ page, browser, baseURL }) => {
+  test.setTimeout(150_000);
+  const visit = await registerVisit(browser, baseURL!);
+  await page.goto(`/doctor/${visit.id}`);
+  await dictateAndConfirm(page, 'CBC today. Tab Paracetamol 500 mg one tablet three times a day after food for 5 days. Review after 5 days.', 3);
+  await page.getByRole('button', { name: 'Publish for patient playback' }).click();
+  await expect(page.getByRole('region', { name: 'Saved care plan' })).toContainText('Patient playback: current');
+
+  const patient = await signInAsPatient(browser, baseURL!, visit.username, visit.password);
+  const guide = patient.locator('section.guide');
+  const steps = guide.locator('li.guide-step');
+  await expect(steps).toHaveCount(3);
+  await expect(steps.nth(0)).toContainText('CBC');
+  await expect(steps.nth(0)).toHaveAttribute('aria-current', 'step');
+  await expect(steps.nth(1)).not.toContainText('Paracetamol'); // the pharmacy step never lists medicines
+  await expect(steps.nth(2)).toContainText('Review after 5 days');
+
+  await steps.nth(0).getByRole('button', { name: /I.m done/ }).click();
+  await expect(steps.nth(0)).toHaveClass(/done/);
+  await expect(steps.nth(1)).toHaveAttribute('aria-current', 'step');
+
+  await guide.locator('#guide-words').fill('where now');
+  await guide.getByRole('button', { name: 'Send' }).click();
+  await expect(guide.locator('.guide-reply')).toBeVisible();
+  await guide.locator('#guide-words').fill('I am done');
+  await guide.getByRole('button', { name: 'Send' }).click();
+  await expect(steps.nth(1)).toHaveClass(/done/);
+
+  // A danger phrase stops the guide and reaches a nurse, linked to this visit.
+  await guide.locator('#guide-words').fill('I have chest pain');
+  await guide.getByRole('button', { name: 'Send' }).click();
+  await expect(guide.getByRole('alert')).toBeVisible();
+  const nurse = await pageAs(browser, 'nurse', baseURL!);
+  await nurse.goto('/nurse');
+  const alert = nurse.locator('.alert-list li').filter({ hasText: 'I have chest pain' }).first();
+  await expect(alert.getByRole('link', { name: /Open this patient.s visit/ })).toHaveAttribute('href', `/patient/${visit.id}`);
+
+  // The token page shows where to go from the published content.
+  await patient.goto(`/token/${visit.id}`);
+  await expect(patient.getByRole('region', { name: 'Live token status' })).toBeVisible();
+  await expect(patient.getByLabel('Where to go')).toBeVisible();
 });

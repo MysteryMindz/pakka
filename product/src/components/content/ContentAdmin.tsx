@@ -174,7 +174,8 @@ export default function ContentAdmin() {
 
   return <div className="content-admin">
     {error && <p role="alert" className="turn-error">{error}</p>}
-    {overview?.fictionalBlocker && <p className="review-notice" role="note">Some content is still the fictional sample. Real mode stays off until every kind below has the hospital&apos;s own published content.</p>}
+    {overview?.fictionalBlocker && <p className="review-notice" role="note">Some content is still the fictional sample. Real mode stays off until every kind below has the hospital&apos;s own published content, each approved by a second admin (not its author).</p>}
+    <p className="hint">New or changed text is saved as a draft translation first. Mark it reviewed (with who checked it) in a later save, once the words are final.</p>
     <div className="content-kinds" role="tablist" aria-label="Content">
       {contentKinds.map(item => {
         const row = overview?.kinds.find(entry => entry.kind === item);

@@ -1,0 +1,25 @@
+.timeline { margin-top: 26px; }
+.intro { max-width: 72ch; line-height: 1.5; }
+.notice { padding: 14px 16px; border-left: 4px solid #bd8b29; background: #fff8e6; line-height: 1.5; }
+.summary { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 20px 0; }
+.summary strong { padding: 8px 12px; border-radius: 999px; background: #e3f1e8; }
+.summary button { margin: 0; }
+.countdown { padding: 16px; border-radius: 12px; background: #e3eef6; line-height: 1.5; }
+.countdownLate { background: #fff1cd; }
+.countdown p { margin: 6px 0; }
+.events { list-style: none; padding: 0; margin: 20px 0 0; border-left: 3px solid #c4d2c9; }
+.event { position: relative; margin: 0 0 20px 18px; padding: 0 0 4px 18px; line-height: 1.5; }
+.event::before { content: ''; position: absolute; left: -26px; top: 4px; width: 12px; height: 12px; border: 3px solid #144f40; background: #fff; border-radius: 50%; }
+.withdrawn { opacity: .66; }
+.withdrawn::before { border-color: #8a9893; }
+.event h3 { margin: 0 0 4px; font-size: 1rem; }
+.event p { margin: 4px 0; overflow-wrap: anywhere; }
+.event small { color: #486059; }
+.event button { margin: 8px 0 0; }
+.form { display: grid; gap: 14px; margin-top: 20px; padding: 20px; border: 1px solid #c4d2c9; border-radius: 12px; background: #f4f8f5; }
+.form label { display: grid; gap: 6px; font-weight: 700; }
+.form input, .form select, .form textarea { margin: 0; width: 100%; background: #fff; }
+.form input { padding: 12px; border: 1px solid #a8bdb2; border-radius: 10px; font: inherit; }
+.form button { justify-self: start; margin-top: 0; }
+.error { padding: 12px; border-left: 4px solid #b93939; background: #fce2df; color: #8c2020; }
+.muted { color: #486059; }

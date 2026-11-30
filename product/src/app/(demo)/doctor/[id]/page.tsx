@@ -6,6 +6,8 @@ import { dataMode } from '@/server/config';
 import StaffGate from '@/components/StaffGate';
 import { guardPage } from '@/lib/page-guard';
 import DoctorVisit from '@/components/care/DoctorVisit';
+import VisitSummary from '@/components/care/VisitSummary';
+import VitalsPanel from '@/components/care/VitalsPanel';
 import DoctorWorkbench from './workbench';
 import DoctorCareQuestions from './care-questions';
 
@@ -21,6 +23,8 @@ export default async function DoctorPage({ params }: { params: Promise<{ id: str
       <h1 className="page-title">Doctor review</h1>
       <p className="lead">Dictate the care plan, check every medicine name and number against your words, confirm, then publish to the patient.</p>
       <StaffGate roles={['doctor', 'admin']}>
+        {!inpatient && <VisitSummary visitId={id} />}
+        {!inpatient && <VitalsPanel visitId={id} canRecord />}
         <DoctorVisit visitId={id} />
         <DoctorCareQuestions encounterId={id} />
         {/* The implant and claim sign-off runs on an illustrative demo rule: synthetic data only. */}

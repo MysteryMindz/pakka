@@ -190,5 +190,5 @@ test('hospital question speech is reviewable before an answer is returned', asyn
   await expect(page.getByLabel('Ask in your own words')).toHaveValue('Where is the lab?');
   await expect(page.getByText(/Demo Room 104/)).toHaveCount(0);
   await page.getByRole('button', { name: 'Get answer' }).click();
-  await expect(page.getByText(/Demo Room 104/)).toBeVisible();
+  await expect(page.getByText(/Demo Room 104/).first()).toBeVisible();
 });

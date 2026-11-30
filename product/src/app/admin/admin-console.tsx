@@ -107,10 +107,10 @@ function Audit() {
     </form>
     {error && <p role="alert" className="turn-error">{error}</p>}
     <table className="worklist audit">
-      <thead><tr><th>When</th><th>Who</th><th>Role</th><th>Visit</th><th>Action</th><th>Result</th></tr></thead>
+      <thead><tr><th>When</th><th>Who</th><th>Role</th><th>Visit</th><th>Action</th><th>Detail</th><th>Result</th></tr></thead>
       <tbody>{events.map((event, index) => <tr key={`${event.at}-${index}`} className={event.result === 'denied' ? 'denied-row' : ''}>
         <td>{when(event.at)}</td><td>{event.userName ?? (event.role === 'patient' ? 'Patient link' : '—')}</td><td>{event.role}</td>
-        <td>{event.visitId ?? '—'}</td><td><code>{event.action}</code></td>
+        <td>{event.visitId ?? '—'}</td><td><code>{event.action}</code></td><td>{event.detail ? <code className="audit-detail">{event.detail}</code> : ''}</td>
         <td>{event.result === 'denied' ? <span className="status missing">Denied</span> : 'Allowed'}</td>
       </tr>)}</tbody>
     </table>

@@ -14,7 +14,7 @@ export interface SessionUser {
   visits?: { encounterId: string; token: string; day: string }[];
 }
 export interface StaffAccount { id: string; username: string; name: string; role: StaffRole; disabled: boolean; lastLoginAt: string | null; }
-export interface AuditEvent { at: string; userId: string | null; userName: string | null; role: string; visitId: string | null; action: string; result: 'allowed' | 'denied'; }
+export interface AuditEvent { at: string; userId: string | null; userName: string | null; role: string; visitId: string | null; action: string; result: 'allowed' | 'denied'; detail?: string | null; }
 export interface ConsentText {
   version: string;
   language: LanguageCode;
@@ -32,6 +32,8 @@ export interface WorklistVisit {
   encounterId: string; token: string; department: string; room: string; name: string; age: string; sex: string; problem: string;
   status: 'waiting' | 'called' | 'seen';
   carePlan: 'none' | 'draft' | 'published' | 'stale';
+  vitals?: { recordedAt: string; flag: 'urgent' | 'outside_range' | 'normal' | 'not_checked' } | null;
+  intake?: { assistedBy: { name: string; role: string } | null; answeredBy: 'patient' | 'representative'; representative?: { name: string; relation: string } | null } | null;
 }
 
 const staffHome: Record<StaffRole, string> = { doctor: '/doctor', nurse: '/nurse', desk: '/nurse', admin: '/admin' };
@@ -95,7 +97,8 @@ export const resetPatientPassword = (username: string) => send<PatientAccount>(`
 /** Desk: attach this visit to a returning patient's existing account. */
 export const linkPatientAccount = (visitId: string, username: string) => send<PatientAccount>(`/api/visits/${encodeURIComponent(visitId)}/patient-account`, 'POST', { username, actionId: crypto.randomUUID() });
 export const getConsent = (lang: LanguageCode) => call<ConsentText>(`/api/consent?lang=${encodeURIComponent(lang)}`);
-export const doctorVisits = (day?: string) => call<{ visits: WorklistVisit[] }>(`/api/doctor/visits${day ? `?day=${encodeURIComponent(day)}` : ''}`);
+/** Without `day`, the server's hospital "today" (India time); the response says which day it is. */
+export const doctorVisits = (day?: string) => call<{ day: string; visits: WorklistVisit[] }>(`/api/doctor/visits${day ? `?day=${encodeURIComponent(day)}` : ''}`);
 
 /** Admin: permanently erase a visit and everything about it (auth contract A10). Only an audit tombstone remains. */
 export const eraseVisit = (visitId: string, reason: string) =>
