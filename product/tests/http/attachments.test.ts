@@ -4,7 +4,7 @@ import { downloadAttachmentResponse, removeAttachmentResponse, reviewAttachmentR
 import { VisitService } from '../../src/server/visit-service';
 
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/uXcAAAAASUVORK5CYII=', 'base64');
-function setup() { const service = new VisitService(':memory:'); service.create(createEncounter('SYN-IPD', 'inpatient')); return service; }
+function setup() { const service = new VisitService(':memory:'); service.create(createEncounter('SYN-IPD', 'inpatient'), { claimPackageId: 'angioplasty-one-stent-demo' }); return service; }
 function uploadRequest(bytes = png, mime = 'image/png', name = 'synthetic-label.png', revision = 0) {
   const body = new FormData();
   body.set('expectedRevision', String(revision)); body.set('actionId', `upload-${revision}`); body.set('actorRole', 'mitra');

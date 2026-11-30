@@ -4,7 +4,10 @@ import { applyFactCommand, type ActorRole, type FactCommand } from '../domain/co
 import { currentFact } from '../domain/commands';
 import { readInstruction } from '../domain/instructions';
 import { answerCareQuestion } from '../domain/care-questions';
-import { canonicalImplantSize, demoAngioplastyRule, evaluateClaim } from '../domain/claims';
+import { evaluateClaim } from '../domain/claims';
+import { canonicalClaimValue } from '../domain/claim-extractors';
+import { claimPackage } from '../domain/claim-packages';
+import type { ClaimDocumentRule, ClaimRule } from '../domain/claim-rules';
 import { buildClaimPackPdf } from './exports';
 import { defaultDatabasePath } from './auth-store';
 import { currentCarePlan, isCareKind, planBlockers } from '../domain/care-plan';
@@ -34,7 +37,14 @@ export interface CommandResult {
 
 interface AttachmentAction { encounterId: string; expectedRevision: number; actionId: string; actorRole: ActorRole; id: string; }
 export interface UploadAttachmentInput extends AttachmentAction { name: string; mime: string; bytes: Uint8Array; }
-export interface ReviewAttachmentInput extends AttachmentAction { reviewedValue: string; reviewer: string; }
+/** `values` maps each review field of the document to what the Mitra read on it. */
+export interface ReviewAttachmentInput extends AttachmentAction {
+  values?: Record<string, string>;
+  /** Older single-value form, accepted only for a document with exactly one review field. */
+  reviewedValue?: string;
+  reviewer: string;
+}
+export interface SelectPackageInput { encounterId: string; expectedRevision: number; actionId: string; ruleId: string; by: { name: string; role: string }; }
 export interface AcknowledgeInput { encounterId: string; expectedRevision: number; actionId: string; actorRole: ActorRole; typedName: string; registration: string; }
 /**
  * `language` is the language of `answer`. Clinical answers stay in English until the asked language's pack is reviewed;
@@ -62,8 +72,12 @@ function requireSyntheticClaimCase(encounterId: string): void {
 function requireSyntheticMitra(input: AttachmentAction): void {
   requireSyntheticClaimCase(input.encounterId);
   if (input.actorRole !== 'mitra') throw new Error('A Mitra must manage claim documents');
-  if (input.id !== 'stent-label') throw new Error('Unsupported document type');
   if (!input.actionId.trim()) throw new Error('Action ID required');
+}
+
+/** The package chosen for this case. Nothing is assumed: with no package there is no checklist. */
+export function ruleForCase(snapshot: VisitSnapshot | null): ClaimRule | null {
+  return claimPackage(snapshot?.claimPackage?.ruleId);
 }
 
 function checkedFile(name: string, mime: string, bytes: Uint8Array): void {
@@ -84,7 +98,17 @@ export class VisitService {
   }
 
   close(): void { this.store.close(); }
-  create(encounter: Encounter): void { this.store.create(encounter); }
+  /** `claimPackageId` is demo seed data for a synthetic case (for example the illustrative angioplasty case). */
+  create(encounter: Encounter, seed: { claimPackageId?: string } = {}): void {
+    const rule = seed.claimPackageId ? claimPackage(seed.claimPackageId) : null;
+    if (seed.claimPackageId && !rule) throw new Error('Unknown claim package');
+    this.store.create(encounter, rule ? { claimPackage: rule } : {});
+  }
+  seedClaimPackage(id: string, claimPackageId: string): void {
+    const rule = claimPackage(claimPackageId);
+    if (!rule) throw new Error('Unknown claim package');
+    this.store.seedClaimPackage(id, rule);
+  }
   get(id: string): VisitSnapshot | null { return this.store.get(id); }
   getAttachment(id: string, attachmentId: string) { return this.store.getAttachment(id, attachmentId); }
   listCareQuestions(id: string): CareQuestion[] { return this.store.listCareQuestions(id); }
@@ -125,8 +149,29 @@ export class VisitService {
       saved: true, question, language: 'en', draft: false };
   }
 
+  /** The document must belong to this case's package. */
+  private documentFor(encounterId: string, documentId: string): ClaimDocumentRule {
+    const rule = ruleForCase(this.store.get(encounterId));
+    if (!rule) throw new Error('Choose the claim package for this case first');
+    const document = rule.documents.find(item => item.id === documentId);
+    if (!document) throw new Error('Unsupported document type');
+    return document;
+  }
+
+  selectClaimPackage(input: SelectPackageInput): CommandResult {
+    requireSyntheticClaimCase(input.encounterId);
+    if (!input.actionId.trim()) throw new Error('Action ID required');
+    const rule = claimPackage(input.ruleId);
+    if (!rule) throw new Error('Unknown claim package');
+    if (!input.by.name.trim() || input.by.name.length > 80) throw new Error('Who chose the package is required');
+    return this.store.selectClaimPackage(input.encounterId, input.expectedRevision, input.actionId,
+      JSON.stringify({ ...input, by: undefined }), input.by.role, { rule, by: input.by });
+  }
+
   uploadAttachment(input: UploadAttachmentInput): CommandResult {
     requireSyntheticMitra(input);
+    const document = this.documentFor(input.encounterId, input.id);
+    if (!document.acceptedMimeTypes.includes(input.mime)) throw new Error(`This document accepts ${document.acceptedMimeTypes.join(', ')}`);
     checkedFile(input.name, input.mime, input.bytes);
     const hash = createHash('sha256').update(input.bytes).digest('hex');
     return this.store.uploadAttachment(input.encounterId, input.expectedRevision, input.actionId,
@@ -136,15 +181,25 @@ export class VisitService {
 
   reviewAttachment(input: ReviewAttachmentInput): CommandResult {
     requireSyntheticMitra(input);
-    const size = canonicalImplantSize(input.reviewedValue);
-    if (!size) throw new Error('Enter the size printed on the label, such as 3 × 18 mm');
+    const document = this.documentFor(input.encounterId, input.id);
     if (!input.reviewer.trim() || input.reviewer.length > 80) throw new Error('A demo reviewer name is required');
+    // Each field must read as an explicit value in the field's own format; nothing is guessed or converted.
+    const given = input.values ?? (document.reviewFields.length === 1 && input.reviewedValue !== undefined
+      ? { [document.reviewFields[0].id]: input.reviewedValue } : {});
+    const values: Record<string, string> = {};
+    for (const field of document.reviewFields) {
+      const raw = given[field.id];
+      const value = typeof raw === 'string' && raw.length <= 120 ? canonicalClaimValue(field.validator, raw) : null;
+      if (!value) throw new Error(`Enter ${field.label.toLowerCase()} exactly as printed${field.placeholder ? `, such as ${field.placeholder}` : ''}`);
+      values[field.id] = value;
+    }
     return this.store.reviewAttachment(input.encounterId, input.expectedRevision, input.actionId,
-      JSON.stringify({ ...input, reviewedValue: size }), { attachmentId: input.id, value: size, reviewer: input.reviewer.trim() });
+      JSON.stringify({ ...input, reviewedValue: undefined, values }), { document, values, reviewer: input.reviewer.trim() });
   }
 
   removeAttachment(input: AttachmentAction): CommandResult {
     requireSyntheticMitra(input);
+    this.documentFor(input.encounterId, input.id);
     return this.store.removeAttachment(input.encounterId, input.expectedRevision, input.actionId, JSON.stringify(input), input.id);
   }
 
@@ -154,22 +209,25 @@ export class VisitService {
     if (!input.typedName.trim() || input.typedName.length > 80) throw new Error('Demo doctor name required');
     if (!input.registration.trim() || input.registration.length > 80) throw new Error('Demo registration number required');
     if (!input.actionId.trim()) throw new Error('Action ID required');
+    const rule = ruleForCase(this.store.get(input.encounterId));
+    if (!rule) throw new Error('Choose the claim package for this case first');
     return this.store.acknowledgePreparedRecord(input.encounterId, input.expectedRevision, input.actionId,
-      JSON.stringify(input), input.typedName.trim(), input.registration.trim());
+      JSON.stringify(input), input.typedName.trim(), input.registration.trim(), rule);
   }
 
   exportPreparedPack(id: string): Promise<{ bytes: Uint8Array; fileName: string }> {
     const snapshot = this.store.get(id);
     requireSyntheticClaimCase(id);
     if (!snapshot) throw new Error('Synthetic visit not found');
-    const evidence = snapshot.attachments.find(item => item.id === demoAngioplastyRule.documentId);
-    if (snapshot.outputs.claim_pack.status !== 'current' || !snapshot.acknowledgment ||
-        snapshot.acknowledgment.ruleVersion !== demoAngioplastyRule.version ||
+    const rule = ruleForCase(snapshot);
+    const evidence = rule ? snapshot.attachments.find(item => item.id === rule.documents[0].id) : undefined;
+    if (!rule || snapshot.outputs.claim_pack.status !== 'current' || !snapshot.acknowledgment ||
+        snapshot.acknowledgment.ruleVersion !== rule.version ||
         snapshot.acknowledgment.evidenceSha256 !== evidence?.sha256 ||
-        !evaluateClaim(snapshot.encounter, snapshot.attachments, demoAngioplastyRule).ready) {
+        !evaluateClaim(snapshot.encounter, snapshot.attachments, rule).ready) {
       throw new Error('Current doctor acknowledgment required before export');
     }
-    return buildClaimPackPdf(snapshot).then(bytes => ({ bytes, fileName: `pakka-${id}-revision-${snapshot.acknowledgment!.revision}.pdf` }));
+    return buildClaimPackPdf(snapshot, rule).then(bytes => ({ bytes, fileName: `pakka-${id}-revision-${snapshot.acknowledgment!.revision}.pdf` }));
   }
 
   execute(envelope: CommandEnvelope): CommandResult {

@@ -4,7 +4,7 @@ import { acknowledgeResponse, exportResponse } from '../../src/server/exports-ht
 import { VisitService } from '../../src/server/visit-service';
 
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC0lEQVR42mP8/x8AAwMCAO+/uXcAAAAASUVORK5CYII=', 'base64');
-function setup() { const service = new VisitService(':memory:'); service.create(createEncounter('SYN-IPD', 'inpatient')); return service; }
+function setup() { const service = new VisitService(':memory:'); service.create(createEncounter('SYN-IPD', 'inpatient'), { claimPackageId: 'angioplasty-one-stent-demo' }); return service; }
 function request(revision: number, actorRole = 'doctor') { return new Request('http://localhost/api/visits/SYN-IPD/acknowledge', { method: 'POST', body: JSON.stringify({ expectedRevision: revision, actionId: `ack-${revision}-${actorRole}`, actorRole, typedName: 'Demo Doctor', registration: 'DEMO-123' }) }); }
 
 describe('claim pack HTTP boundary', () => {

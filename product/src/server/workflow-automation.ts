@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { demoAngioplastyRule, evaluateClaim } from '../domain/claims';
+import { evaluateClaim } from '../domain/claims';
+import { claimPackage } from '../domain/claim-packages';
 import type { VisitSnapshot } from './store';
 import { authStore } from './auth';
 import type { AuthStore, SessionUser, StaffRole } from './auth-store';
@@ -36,14 +37,28 @@ function recipientFor(auth: AuthStore, team: CareTeam, role: StaffRole, sender: 
 
 function stageFor(snapshot: VisitSnapshot): { stage: Stage; title: string; message: string } | null {
   if (snapshot.encounter.kind !== 'inpatient' || !snapshot.encounter.id.startsWith('SYN-')) return null;
-  const checklist = evaluateClaim(snapshot.encounter, snapshot.attachments, demoAngioplastyRule);
-  const clinical = checklist.items.find(item => item.id === demoAngioplastyRule.implantFactId)!;
-  const document = checklist.items.find(item => item.id === demoAngioplastyRule.documentId)!;
-  if (clinical.status === 'missing') return { stage: 'doctor_answer', title: 'Answer the missing clinical detail', message: `Please answer the focused question: ${demoAngioplastyRule.question}` };
-  if (clinical.status === 'proposed') return { stage: 'doctor_confirm', title: 'Confirm the doctor transcript', message: 'Review and confirm the saved doctor words for the missing stent detail.' };
-  if (document.status === 'missing') return { stage: 'desk_document', title: 'Attach the required stent document', message: 'The doctor confirmed the clinical detail. Attach the actual synthetic stent carton or sticker.' };
-  if (document.status === 'present_unreviewed') return { stage: 'desk_review', title: 'Review the uploaded stent document', message: 'Open the attached document and record the size printed on it. A spoken mention cannot replace the file.' };
-  if (document.status === 'conflict') return { stage: 'doctor_conflict', title: 'Resolve the stent detail conflict', message: document.detail };
+  // No package chosen: there is no checklist, so there is nothing to hand off.
+  const rule = claimPackage(snapshot.claimPackage?.ruleId);
+  if (!rule) return null;
+  const checklist = evaluateClaim(snapshot.encounter, snapshot.attachments, rule);
+  const statusOf = (id: string) => checklist.items.find(item => item.id === id)!;
+  const facts = rule.clinicalFacts.map(fact => ({ fact, item: statusOf(fact.id) }));
+  const documents = rule.documents.map(document => ({ document, item: statusOf(document.id) }));
+  const missingFacts = facts.filter(entry => entry.item.status === 'missing');
+  const proposedFacts = facts.filter(entry => entry.item.status === 'proposed');
+  const conflicts = documents.filter(entry => entry.item.status === 'conflict');
+  const missingDocuments = documents.filter(entry => entry.item.status === 'missing');
+  const unreviewed = documents.filter(entry => entry.item.status === 'present_unreviewed');
+  const names = (list: { label: string }[]) => list.map(entry => entry.label.toLowerCase()).join(', ');
+  if (conflicts.length) return { stage: 'doctor_conflict', title: 'Resolve a claim detail conflict', message: conflicts.map(entry => entry.item.detail).join(' ') };
+  if (missingFacts.length) return { stage: 'doctor_answer', title: 'Answer the missing clinical detail',
+    message: `${rule.label}. Please answer: ${missingFacts.map(entry => entry.fact.question).join(' ')}` };
+  if (proposedFacts.length) return { stage: 'doctor_confirm', title: 'Confirm the doctor transcript',
+    message: `Review and confirm the saved words for: ${names(proposedFacts.map(entry => entry.fact))}.` };
+  if (missingDocuments.length) return { stage: 'desk_document', title: 'Attach the required document',
+    message: `The doctor confirmed the clinical details. Attach the actual ${names(missingDocuments.map(entry => entry.document))}. A spoken mention cannot replace the file.` };
+  if (unreviewed.length) return { stage: 'desk_review', title: 'Review the uploaded document',
+    message: `Open the attached ${names(unreviewed.map(entry => entry.document))} and record what it actually says.` };
   if (checklist.ready && snapshot.outputs.claim_pack.status !== 'current') return { stage: 'doctor_signoff', title: 'Sign off the prepared claim record', message: 'The checklist is complete. A doctor must acknowledge this exact version before the PDF can be prepared.' };
   if (checklist.ready && snapshot.outputs.claim_pack.status === 'current') return { stage: 'desk_download', title: 'Download the prepared claim pack', message: 'The doctor signed off. Download the prepared PDF for the hospital’s existing filing process.' };
   return null;

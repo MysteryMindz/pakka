@@ -106,7 +106,7 @@ describe('role checks on staff endpoints', () => {
     const reset = await import('../../src/app/api/demo/reset/route');
     const users = await import('../../src/app/api/admin/users/route');
     const doctor = await login('dr.meera');
-    expect(reset.POST(request('/api/demo/reset', { method: 'POST', cookie: doctor })).status).toBe(403);
+    expect((await reset.POST(request('/api/demo/reset', { method: 'POST', cookie: doctor }))).status).toBe(403);
     expect(users.GET(request('/api/admin/users', { cookie: doctor })).status).toBe(403);
     const admin = await login('admin');
     const created = await users.POST(request('/api/admin/users', { method: 'POST', cookie: admin,

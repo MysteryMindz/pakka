@@ -29,7 +29,7 @@ test('Mitra reviews an actual sticker, sees a conflict, and clears it after doct
   await expect(page.getByTestId('claim-implant-size')).toContainText('Ready');
   await expect(page.getByTestId('claim-stent-label')).toContainText('Missing');
   await page.getByLabel('Attach synthetic stent label').setInputFiles({ name: 'label.png', mimeType: 'image/png', buffer: png });
-  await page.getByRole('button', { name: 'Upload label' }).click();
+  await page.getByRole('button', { name: 'Upload stent label' }).click();
   await expect(page.getByTestId('claim-stent-label')).toContainText('Needs review');
   const downloaded = await desk.request.get('/api/visits/SYN-IPD-001/attachments/stent-label');
   expect(downloaded.ok()).toBe(true);
@@ -37,7 +37,7 @@ test('Mitra reviews an actual sticker, sees a conflict, and clears it after doct
 
   await page.getByLabel('Size printed on label').fill('3 by 28 mm');
   await page.getByLabel('Demo reviewer name').fill('Demo Mitra');
-  await page.getByRole('button', { name: 'Review label' }).click();
+  await page.getByRole('button', { name: 'Review stent label' }).click();
   await expect(page.getByTestId('claim-stent-label')).toContainText('Conflict');
 
   page = doctor;
@@ -68,7 +68,7 @@ test('Mitra reviews an actual sticker, sees a conflict, and clears it after doct
   expect(pdfBytes.subarray(0, 5).toString()).toBe('%PDF-');
   expect((await PDFDocument.load(pdfBytes)).getPageCount()).toBeGreaterThan(0);
 
-  await page.getByRole('button', { name: 'Remove label' }).click();
+  await page.getByRole('button', { name: 'Remove stent label' }).click();
   await expect(page.getByTestId('claim-stent-label')).toContainText('Missing');
   await expect(page.getByText('Locally ready for clinician acknowledgment')).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Download prepared PDF' })).toHaveCount(0);

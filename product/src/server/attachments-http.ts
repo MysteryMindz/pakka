@@ -1,5 +1,5 @@
 import { isNamedError } from './errors';
-import type { RevisionConflict, VisitService } from './visit-service';
+import { ruleForCase, type RevisionConflict, type VisitService } from './visit-service';
 
 function failure(error: unknown): Response {
   if (isNamedError<RevisionConflict>(error, 'RevisionConflict')) return Response.json({ error: 'Visit changed; refresh and review', currentRevision: error.currentRevision }, { status: 409 });
@@ -18,6 +18,14 @@ function shortString(value: unknown, label: string, max = 100): string {
   return value;
 }
 
+/** The named document, or the package's only document when an older client does not name one. Never a guess between several. */
+function documentIdFor(service: VisitService, encounterId: string, given: unknown): string {
+  if (typeof given === 'string' && given.trim()) return shortString(given, 'Document', 100);
+  const documents = ruleForCase(service.get(encounterId))?.documents ?? [];
+  if (documents.length === 1) return documents[0].id;
+  throw new Error('Name the document being attached');
+}
+
 export async function uploadAttachmentResponse(service: VisitService, id: string, request: Request): Promise<Response> {
   try {
     const length = Number(request.headers.get('content-length') || 0);
@@ -27,7 +35,7 @@ export async function uploadAttachmentResponse(service: VisitService, id: string
     if (!(file instanceof File) || file.size > 2 * 1024 * 1024) throw new Error('A document up to 2 MB is required');
     const result = service.uploadAttachment({
       encounterId: id, expectedRevision: parseRevision(form.get('expectedRevision')), actionId: shortString(form.get('actionId'), 'Action ID'),
-      actorRole: shortString(form.get('actorRole'), 'Mitra role') as 'mitra', id: 'stent-label',
+      actorRole: shortString(form.get('actorRole'), 'Mitra role') as 'mitra', id: documentIdFor(service, id, form.get('documentId')),
       name: file.name, mime: file.type, bytes: new Uint8Array(await file.arrayBuffer())
     });
     return Response.json(result, { headers: { 'Cache-Control': 'no-store' } });
@@ -42,15 +50,19 @@ function parseAction(text: string) {
   return {
     expectedRevision: parseRevision(body.expectedRevision), actionId: shortString(body.actionId, 'Action ID'),
     actorRole: shortString(body.actorRole, 'Mitra role') as 'mitra',
-    reviewedValue: body.reviewedValue, reviewer: body.reviewer
+    reviewedValue: body.reviewedValue, values: body.values, reviewer: body.reviewer
   };
 }
 
 export async function reviewAttachmentResponse(service: VisitService, id: string, attachmentId: string, request: Request): Promise<Response> {
   try {
     const body = parseAction(await request.text());
-    const result = service.reviewAttachment({ encounterId: id, id: attachmentId, ...body,
-      reviewedValue: shortString(body.reviewedValue, 'Reviewed size', 80), reviewer: shortString(body.reviewer, 'Reviewer', 80) });
+    const values = body.values && typeof body.values === 'object' && !Array.isArray(body.values)
+      ? Object.fromEntries(Object.entries(body.values as Record<string, unknown>).map(([key, value]) => [key, shortString(value, 'Reviewed value', 120)]))
+      : undefined;
+    const result = service.reviewAttachment({ encounterId: id, id: attachmentId, expectedRevision: body.expectedRevision, actionId: body.actionId,
+      actorRole: body.actorRole, values, reviewedValue: values ? undefined : shortString(body.reviewedValue, 'Reviewed value', 120),
+      reviewer: shortString(body.reviewer, 'Reviewer', 80) });
     return Response.json(result, { headers: { 'Cache-Control': 'no-store' } });
   } catch (error) { return failure(error); }
 }
@@ -64,12 +76,13 @@ export async function removeAttachmentResponse(service: VisitService, id: string
 }
 
 export function downloadAttachmentResponse(service: VisitService, id: string, attachmentId: string): Response {
-  if (!/^SYN-[A-Za-z0-9-]+$/.test(id) || attachmentId !== 'stent-label') return Response.json({ error: 'Attachment not found' }, { status: 404 });
+  const documents = ruleForCase(service.get(id))?.documents ?? [];
+  if (!/^SYN-[A-Za-z0-9-]+$/.test(id) || !documents.some(document => document.id === attachmentId)) return Response.json({ error: 'Attachment not found' }, { status: 404 });
   const file = service.getAttachment(id, attachmentId);
   if (!file) return Response.json({ error: 'Attachment not found' }, { status: 404 });
   return new Response(new Uint8Array(file.bytes), { headers: {
     'Content-Type': file.meta.mime,
-    'Content-Disposition': 'inline; filename="synthetic-stent-label"',
+    'Content-Disposition': `inline; filename="synthetic-${attachmentId}"`,
     'Cache-Control': 'no-store',
     'X-Content-Type-Options': 'nosniff'
   } });

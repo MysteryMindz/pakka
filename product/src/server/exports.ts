@@ -1,28 +1,42 @@
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from 'pdf-lib';
 import { currentFact } from '../domain/commands';
-import { demoAngioplastyRule } from '../domain/claims';
+import type { ClaimRule } from '../domain/claim-rules';
 import type { VisitSnapshot } from './store';
 
-export function buildClaimPackLines(snapshot: VisitSnapshot): string[] {
+/** One line per fact and per reviewed document field, for whichever package the case uses. */
+export function buildClaimPackLines(snapshot: VisitSnapshot, rule: ClaimRule): string[] {
   const acknowledgment = snapshot.acknowledgment;
-  const fact = currentFact(snapshot.encounter, demoAngioplastyRule.implantFactId);
-  const label = snapshot.attachments.find(item => item.id === demoAngioplastyRule.documentId);
-  if (!acknowledgment || !fact || !label?.reviewedValue) throw new Error('Incomplete prepared record');
+  if (!acknowledgment) throw new Error('Incomplete prepared record');
+  const factLines = rule.clinicalFacts.flatMap(definition => {
+    const fact = currentFact(snapshot.encounter, definition.id);
+    if (!fact || fact.status !== 'confirmed') throw new Error('Incomplete prepared record');
+    return [`Demo ${definition.label.charAt(0).toLowerCase()}${definition.label.slice(1)}: ${fact.value}`,
+      `Doctor's source words: ${fact.source.exactText ?? 'Source words unavailable'}`];
+  });
+  const documentLines = rule.documents.flatMap(definition => {
+    const file = snapshot.attachments.find(item => item.id === definition.id);
+    if (!file) throw new Error('Incomplete prepared record');
+    const reviews = definition.reviewFields.map(field => {
+      const review = file.reviewFields?.[field.id]
+        ?? (definition.reviewFields.length === 1 && file.reviewedValue ? { value: file.reviewedValue } : null);
+      if (!review) throw new Error('Incomplete prepared record');
+      return `${field.label} (manually reviewed): ${review.value}`;
+    });
+    const name = definition.name.charAt(0).toUpperCase() + definition.name.slice(1);
+    return [`${name} file: ${file.name}`, `${name} SHA-256: ${file.sha256}`, ...reviews,
+      `Document reviewer: ${file.reviewedBy ?? 'Unrecorded'} (synthetic demo name)`];
+  });
   return [
     'SYNTHETIC DEMONSTRATION - NOT FOR GOVERNMENT SUBMISSION',
     `Case: ${snapshot.encounter.id}`,
     `Episode: ${snapshot.encounter.kind}`,
-    `Package: ${demoAngioplastyRule.label}`,
+    `Package: ${rule.label}`,
     `Record revision at generation: ${snapshot.encounter.revision}`,
     `Doctor acknowledgment revision: ${acknowledgment.revision}`,
     `Checklist version: ${acknowledgment.ruleVersion}`,
-    `Checklist source: ${demoAngioplastyRule.source}`,
-    `Demo doctor-confirmed stent size: ${fact.value}`,
-    `Doctor's source words: ${fact.source.exactText ?? 'Source words unavailable'}`,
-    `Stent label file: ${label.name}`,
-    `Stent label SHA-256: ${label.sha256}`,
-    `Size manually reviewed from label: ${label.reviewedValue}`,
-    `Document reviewer: ${label.reviewedBy ?? 'Unrecorded'} (synthetic demo name)`,
+    `Checklist source: ${rule.source}`,
+    ...factLines,
+    ...documentLines,
     `Clinician acknowledgment: ${acknowledgment.typedName} / ${acknowledgment.registration} (synthetic, identity unverified)`,
     `Acknowledged at: ${acknowledgment.at}`,
     'This pack records local preparation checks. It does not submit a claim or promise approval.',
@@ -58,7 +72,7 @@ function footer(page: PDFPage, font: PDFFont, pageNumber: number) {
   page.drawText(`Page ${pageNumber}`, { x: 510, y: 40, size: 8, font });
 }
 
-export async function buildClaimPackPdf(snapshot: VisitSnapshot): Promise<Uint8Array> {
+export async function buildClaimPackPdf(snapshot: VisitSnapshot, rule: ClaimRule): Promise<Uint8Array> {
   const acknowledgment = snapshot.acknowledgment;
   if (!acknowledgment) throw new Error('Doctor acknowledgment required');
   const pdf = await PDFDocument.create();
@@ -76,7 +90,7 @@ export async function buildClaimPackPdf(snapshot: VisitSnapshot): Promise<Uint8A
   page.drawText('Prepared claim record', { x: 48, y, size: 14, font: bold });
   y -= 28;
 
-  for (const [index, line] of buildClaimPackLines(snapshot).entries()) {
+  for (const [index, line] of buildClaimPackLines(snapshot, rule).entries()) {
     const font = index === 0 || index === 17 ? bold : regular;
     const size = 10;
     for (const segment of wrappedWords(line, font, size, 490)) {
