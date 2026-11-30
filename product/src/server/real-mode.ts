@@ -41,7 +41,7 @@ export function realModeProblems(env: Record<string, string | undefined> = proce
     const content = new ContentStore(env.PAKKA_DB_PATH?.trim() || defaultDatabasePath());
     try {
       if (!content.hospitalContentComplete()) {
-        problems.push("The hospital information, departments, rooms or Ask answers are still the fictional demo content; publish the hospital's own in Admin → Hospital content.");
+        problems.push("The hospital information, departments, rooms, Ask answers or scheme list are still the fictional demo content; publish the hospital's own in Admin → Hospital content.");
       }
       for (const kind of content.selfApprovedKinds()) {
         problems.push(`The published ${kind} content was approved by the admin who wrote it; a second admin must review and publish it.`);
