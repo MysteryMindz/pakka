@@ -1,10 +1,11 @@
 // Process-wide provider instances, built from environment keys. With no keys every getter returns
 // null and Pakka runs on rules and browser speech.
 import { ClaudeProvider } from './adapters/ai/claude';
+import { GroqProvider } from './adapters/ai/groq';
 import type { AiProvider } from './adapters/ai/types';
 import { SarvamSpeech, type SpeechProvider } from './adapters/speech/sarvam';
 import { BridgeService } from './bridge-service';
-import { providerConfig } from './config';
+import { aiProviderName, providerConfig } from './config';
 import { registrationService } from './registration-demo';
 import { RegistrationTurns } from './registration-turns';
 
@@ -23,8 +24,9 @@ export function bridgeService(): BridgeService {
 export function aiProvider(): AiProvider | null {
   if (globalProviders.pakkaAi === undefined) {
     const config = providerConfig();
-    globalProviders.pakkaAi = config.anthropicApiKey
-      ? new ClaudeProvider({ apiKey: config.anthropicApiKey, model: config.aiModel })
+    const name = aiProviderName(config);
+    globalProviders.pakkaAi = name === 'claude' ? new ClaudeProvider({ apiKey: config.anthropicApiKey!, model: config.aiModel })
+      : name === 'groq' ? new GroqProvider({ apiKey: config.groqApiKey!, model: config.groqModel })
       : null;
   }
   return globalProviders.pakkaAi;
