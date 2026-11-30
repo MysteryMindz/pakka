@@ -36,3 +36,20 @@ test('hands-free: Stop keeps the words for editing and sends nothing', async ({ 
   await page.getByRole('button', { name: 'Send', exact: true }).click();
   await expect(page.locator('[data-field="name"]')).toContainText('Ramesh Naik');
 });
+
+test('hands-free: speaking again while the words wait adds to them and holds the countdown', async ({ page }) => {
+  await fakeSpeech(page);
+  await openRegister(page);
+  // The answer is cut off part-way: the first words wait with a countdown.
+  await queueSpeech(page, 'My name is');
+  await page.getByRole('button', { name: 'Speak', exact: true }).click();
+  await expect(page.getByTestId('auto-send')).toBeVisible();
+  await expect(page.locator('#registration-words')).toHaveValue('My name is');
+  // Tapping Speak again stops the countdown, so nothing half-said is sent...
+  await page.getByRole('button', { name: 'Speak', exact: true }).click();
+  await expect(page.getByTestId('auto-send')).toHaveCount(0);
+  // ...and the rest of the answer joins the words already heard instead of replacing them.
+  await queueSpeech(page, 'Ramesh Nayak');
+  await expect(page.locator('#registration-words')).toHaveValue('My name is Ramesh Nayak');
+  await expect(page.locator('[data-field="name"]')).toContainText('Ramesh Nayak', { timeout: 20_000 });
+});

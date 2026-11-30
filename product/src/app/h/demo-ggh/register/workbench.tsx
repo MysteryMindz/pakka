@@ -29,6 +29,15 @@ const registerDefaults: Record<string, string> = {
 };
 
 type ConsentState = 'loading' | 'show' | 'accepted' | 'declined' | 'not-required';
+
+/** The answer box holds at most this much (the server takes 300 characters). */
+const MAX_ANSWER = 300;
+
+/** Adds newly heard words to words still waiting in the box, within the box's limit. */
+function joinAnswer(current: string, heard: string): string {
+  const before = current.trim();
+  return (before ? `${before} ${heard.trim()}` : heard.trim()).slice(0, MAX_ANSWER);
+}
 const HANDS_FREE_KEY = 'pakka.handsFree';
 
 type Phase = 'loading' | 'form' | 'readback' | 'choose-field' | 'emergency';
@@ -291,9 +300,13 @@ export default function RegistrationWorkbench() {
           {turn.error && <p className="turn-error" role="alert">{turn.error}</p>}
           <MicButton language={info} disabled={busy} listenToken={correcting ? undefined : listenToken}
             labels={{ speak: ui.speak, stop: ui.stop, listening: ui.listening, micUnavailable: ui.micUnavailable, notHeard: ui.notHeard }}
+            // Speaking again while words wait to be sent: hold them, so the rest of the answer joins them.
+            onListening={() => setArmed(null)}
             onTranscript={(text, heardLanguage) => {
               answeringByVoice.current = true;
-              setWords(text); setSttLanguage(heardLanguage); setReviewing(true); setNotice(null);
+              // Words not yet sent (cut off, or not understood) are kept: the new words add to them, never replace them.
+              setWords(current => joinAnswer(current, text));
+              setSttLanguage(heardLanguage); setReviewing(true); setNotice(null);
               if (handsFreeRef.current) setArmed(Date.now()); else input.current?.focus();
             }}
             onUnavailable={message => { setNotice(message); input.current?.focus(); }}
@@ -307,7 +320,7 @@ export default function RegistrationWorkbench() {
             }} /> {t('handsFree')}
           </label>
           <label htmlFor="registration-words" className="field-label">{ui.typeHere}</label>
-          <textarea id="registration-words" ref={input} value={words} rows={3} maxLength={300}
+          <textarea id="registration-words" ref={input} value={words} rows={3} maxLength={MAX_ANSWER}
             onChange={event => { answeringByVoice.current = false; setWords(event.target.value); setSttLanguage(null); setArmed(null); }}
             onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); void submit(); } }} />
           {reviewing && <p className="hint">{ui.reviewWords}</p>}

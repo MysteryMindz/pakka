@@ -38,12 +38,33 @@ interface Props {
   disabled?: boolean;
   /** Hands-free: each new value starts listening without a tap (the screen waits until Pakka has finished speaking). */
   listenToken?: number;
+  /** Listening has started (a tap or hands-free): the screen cancels anything about to be sent by itself. */
+  onListening?: () => void;
 }
 
 type Mode = 'idle' | 'recording' | 'listening' | 'sending';
-const maxRecordMs = 30_000;
-/** Quiet after the last recognised word before browser listening ends by itself. */
-const pauseMs = 1_500;
+const maxRecordMs = 45_000;
+/**
+ * Quiet after the last word before listening ends by itself. People answering a form stop to think, remember a
+ * number or take a breath: 1.5 s cut them off mid-answer, so it waits longer.
+ */
+const pauseMs = 3_000;
+/** Server recording with no sound at all: give up after this long. */
+const silentStartMs = 10_000;
+
+/**
+ * Joins recogniser segments into one answer. Some browsers (Chrome on Android) repeat everything heard so far in each
+ * new segment; a segment that starts with the words already joined replaces them instead of repeating them.
+ */
+export function joinSegments(segments: string[]): string {
+  let words = '';
+  for (const segment of segments) {
+    const text = segment.replace(/\s+/g, ' ').trim();
+    if (!text) continue;
+    words = !words || text.toLowerCase().startsWith(words.toLowerCase()) ? text : `${words} ${text}`;
+  }
+  return words;
+}
 
 function browserRecognizer(): (new () => Recognition) | null {
   if (typeof window === 'undefined') return null;
@@ -51,7 +72,7 @@ function browserRecognizer(): (new () => Recognition) | null {
   return voiceWindow.SpeechRecognition ?? voiceWindow.webkitSpeechRecognition ?? null;
 }
 
-export default function MicButton({ language, labels, onTranscript, onUnavailable, onNotice, disabled, listenToken }: Props) {
+export default function MicButton({ language, labels, onTranscript, onUnavailable, onNotice, disabled, listenToken, onListening }: Props) {
   const [mode, setMode] = useState<Mode>('idle');
   const [serverFailed, setServerFailed] = useState(false);
   const recorder = useRef<MediaRecorder | null>(null);
@@ -75,9 +96,10 @@ export default function MicButton({ language, labels, onTranscript, onUnavailabl
     && 'MediaRecorder' in window && Boolean(navigator.mediaDevices?.getUserMedia);
 
   /**
-   * Browser recognition. Chrome on desktop often never marks a result final while it still hears room noise, so it
-   * stayed on "Listening…" until something else on the page ended the session. Interim words are kept, and a pause
-   * after speaking (or a tap on Stop) ends listening here and hands over what was heard.
+   * Browser recognition. Continuous, so the browser does not end the answer at the first short pause (it used to stop
+   * after the first few words). Chrome on desktop often never marks a result final while it still hears room noise, so
+   * interim words are kept too, and only a longer pause after speaking (or a tap on Stop) ends listening here and hands
+   * over everything heard.
    */
   function listenInBrowser(): boolean {
     const Constructor = browserRecognizer();
@@ -87,7 +109,7 @@ export default function MicButton({ language, labels, onTranscript, onUnavailabl
     const instance = new Constructor();
     instance.lang = language.bcp47;
     instance.interimResults = true;
-    instance.continuous = false;
+    instance.continuous = true;
     instance.maxAlternatives = 1;
     let words = '';
     let done = false;
@@ -109,10 +131,9 @@ export default function MicButton({ language, labels, onTranscript, onUnavailabl
     };
     instance.onresult = event => {
       const results = Array.from(event.results);
-      words = results.map(result => result[0]?.transcript ?? '').join(' ').replace(/\s+/g, ' ').trim();
+      words = joinSegments(results.map(result => result[0]?.transcript ?? ''));
       setHeard(words);
-      // Fakes and some browsers leave isFinal unset: treat that as final.
-      if (results.length && results.every(result => result.isFinal !== false)) { finish('words'); return; }
+      // A final segment is only the end of a phrase, not of the answer: keep listening until the patient pauses.
       if (quiet) clearTimeout(quiet);
       quiet = setTimeout(() => finish('words'), pauseMs);
     };
@@ -190,8 +211,8 @@ export default function MicButton({ language, labels, onTranscript, onUnavailabl
       const loud = Math.sqrt(sum / samples.length) > 0.04;
       const now = Date.now();
       if (loud) heardAt = now;
-      // 1.5 s quiet after speaking, or nothing at all for 8 s.
-      if ((heardAt && now - heardAt > 1500) || (!heardAt && now - started > 8000)) media.stop();
+      // A pause after speaking, or nothing at all for a while.
+      if ((heardAt && now - heardAt > pauseMs) || (!heardAt && now - started > silentStartMs)) media.stop();
     }, 100);
   }
 
@@ -210,6 +231,7 @@ export default function MicButton({ language, labels, onTranscript, onUnavailabl
     if (mode === 'recording') { recorder.current?.stop(); return; }
     if (mode === 'listening') { if (endListening.current) endListening.current(); else setMode('idle'); return; }
     if (mode === 'sending') return;
+    onListening?.();
     if (useServer && await recordForServer()) return;
     if (listenInBrowser()) return;
     onUnavailable(labels.micUnavailable);
