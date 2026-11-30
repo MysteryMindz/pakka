@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 import { pageAs } from './auth';
 
 test('desk records an observed scheme step without claiming portal integration', async ({ browser, baseURL }) => {

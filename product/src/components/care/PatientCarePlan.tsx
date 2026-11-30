@@ -3,6 +3,7 @@
 // Patient: the published care plan in the reviewed playback language, read aloud on request, plus teach-back
 // in the patient's own language. Shows nothing old: a stale or unpublished plan shows a waiting message.
 import { useLive } from '@/lib/client/use-live';
+import { useStaffUser } from '@/components/StaffGate';
 import { useCallback, useEffect, useState } from 'react';
 import BridgePanel from '@/components/care/BridgePanel';
 import PatientGuide from '@/components/care/PatientGuide';
@@ -29,6 +30,7 @@ function Verbatim({ text, verbatim }: { text: string; verbatim: string[] }) {
 }
 
 export default function PatientCarePlan({ visitId }: { visitId: string }) {
+  const canRepeatBack = useStaffUser()?.role === 'patient';
   const language = useLanguage();
   const { code, info, pack, infoFor } = language;
   const [view, setView] = useState<CarePlanView | null>(null);
@@ -46,7 +48,7 @@ export default function PatientCarePlan({ visitId }: { visitId: string }) {
   const refresh = useCallback(async () => {
     if (!code) return;
     try { setView(await getCarePlan(visitId, code, 'patient')); setLoadError(null); }
-    catch (error) { setLoadError(error instanceof Error ? error.message : 'Could not load your care plan.'); }
+    catch (error) { setView(null); setLoadError(error instanceof Error ? error.message : 'Could not load your care plan.'); }
   }, [code, visitId]);
   useEffect(() => {
     void refresh();
@@ -108,7 +110,7 @@ export default function PatientCarePlan({ visitId }: { visitId: string }) {
     <LanguagePicker languages={language.languages} value={code} onChange={next => language.setCode(next)} label={pack.ui.chooseLanguage} draftLabel={pack.ui.draftBadge} />
     <h2>{ui('carePlanTitle')}</h2>
     {loadError && <p role="alert">{loadError}</p>}
-    {!playback ? <p aria-busy="true">…</p>
+    {!playback ? loadError ? <button type="button" onClick={() => void refresh()}>Retry care plan</button> : <p aria-busy="true">…</p>
       : playback.status === 'not_created' ? <p className="waiting">{ui('waitingForDoctor')}</p>
       : playback.status === 'stale' ? <p className="waiting" role="status">{ui('planChanged')}</p>
       : <div lang={playbackInfo?.bcp47}>
@@ -130,7 +132,7 @@ export default function PatientCarePlan({ visitId }: { visitId: string }) {
           </div>;
         })}
 
-        {byKind('care_medicine').length > 0 && <div className="fact-box teach-back">
+        {byKind('care_medicine').length > 0 && canRepeatBack && <div className="fact-box teach-back">
           <h3>{ui('repeatBack')}</h3>
           <MicButton language={info} disabled={busy}
             labels={{ speak: pack.ui.speak, stop: pack.ui.stop, listening: pack.ui.listening, micUnavailable: pack.ui.micUnavailable, notHeard: pack.ui.notHeard }}
@@ -150,6 +152,7 @@ export default function PatientCarePlan({ visitId }: { visitId: string }) {
     micLabels={{ speak: pack.ui.speak, stop: pack.ui.stop, listening: pack.ui.listening, micUnavailable: pack.ui.micUnavailable, notHeard: pack.ui.notHeard }} />
   <SchemeHelp visitId={visitId} language={info} ui={pack.ui} draftLabel={pack.ui.draftBadge} infoFor={infoFor} />
   <BridgePanel visitId={visitId} role="patient" language={info} title={ui('talkingWithDoctor')} infoFor={infoFor}
+    readOnly={!canRepeatBack}
     labels={{ speak: pack.ui.speak, stop: pack.ui.stop, listening: pack.ui.listening, micUnavailable: pack.ui.micUnavailable,
       notHeard: pack.ui.notHeard, typeHere: pack.ui.typeHere, send: pack.ui.send, draftBadge: pack.ui.draftBadge,
       doctorOwnWords: pack.ui.doctorOwnWords ?? 'the doctor’s own words, not translated' }} />

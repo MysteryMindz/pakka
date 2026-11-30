@@ -37,7 +37,7 @@ function Users() {
     <form className="admin-form" aria-label="Add a staff account" onSubmit={event => {
       event.preventDefault();
       if (formProblem) return;
-      void run(() => createUser({ ...form, username: form.username.trim(), name: form.name.trim() }), `Account created for ${form.name.trim()}. Give them the temporary password in person; they must change it at first sign-in.`)
+      void run(() => createUser({ ...form, username: form.username.trim(), name: form.name.trim() }), `Account created for ${form.name.trim()}. Give them the temporary password in person and ask them to change it after signing in.`)
         .then(ok => { if (ok) setForm({ username: '', name: '', role: 'doctor', initialPassword: '' }); });
     }}>
       <label>Full name <input type="text" value={form.name} onChange={event => setForm({ ...form, name: event.target.value })} required maxLength={80} /></label>
@@ -66,7 +66,7 @@ function Users() {
           {resetFor?.id === user.id ? <span className="inline-form">
             <input type="password" aria-label={`New temporary password for ${user.name}`} autoComplete="new-password" minLength={10} value={resetFor.password} onChange={event => setResetFor({ id: user.id, password: event.target.value })} />
             <button type="button" className="secondary-button" disabled={busy || resetFor.password.length < 10}
-              onClick={() => void run(() => resetUserPassword(user.id, resetFor.password), `Temporary password set for ${user.name}. They are signed out and must choose a new one.`).then(ok => { if (ok) setResetFor(null); })}>Set</button>
+              onClick={() => void run(() => resetUserPassword(user.id, resetFor.password), `Temporary password set for ${user.name}. Their previous sessions have ended; ask them to change it after signing in.`).then(ok => { if (ok) setResetFor(null); })}>Set</button>
             <button type="button" className="ghost-button" onClick={() => setResetFor(null)}>Cancel</button>
           </span> : <button type="button" className="secondary-button" disabled={busy} onClick={() => setResetFor({ id: user.id, password: '' })}>Reset password</button>}
         </td>
@@ -86,7 +86,11 @@ function Audit() {
   const load = useCallback(async (cursor: string | null) => {
     setBusy(true); setError(null);
     try {
-      const result = await listAudit({ ...filter, cursor });
+      if (filter.from && filter.to && filter.from > filter.to) throw new Error('Choose an end date on or after the start date.');
+      // Date inputs describe the admin's local calendar day; the audit stores UTC instants.
+      const from = filter.from ? new Date(`${filter.from}T00:00:00`).toISOString() : '';
+      const to = filter.to ? new Date(`${filter.to}T23:59:59.999`).toISOString() : '';
+      const result = await listAudit({ ...filter, from, to, cursor });
       setEvents(current => cursor ? [...current, ...result.events] : result.events);
       setNext(result.next);
     } catch (caught) { const target = authRedirect(caught); if (target) window.location.assign(target); else setError(errorText(caught)); }

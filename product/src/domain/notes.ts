@@ -42,7 +42,7 @@ export interface GuardSpan { kind: GuardKind; text: string; start: number; end: 
 
 const GUARD_PATTERNS: [GuardKind, RegExp][] = [
   ['negation', /\b(don'?t|do not|does not|stop|avoid|never|no more|not|no)\b/gi],
-  ['frequency', /\b(once|twice|thrice|(?:one|two|three|four) times)\s+(?:a|per|every)\s+day\b|\b(?:once|twice|thrice) daily\b|\b(od|bd|bid|tds|tid|qid|qds|daily|sos)\b|\b\d\s*-\s*\d\s*-\s*\d\b/gi],
+  ['frequency', /\b(?:once|twice|thrice|(?:one|two|three|four|[1-4]) times?)\s+(?:(?:a|per|every)\s+day|daily)\b|\b(od|bd|bid|tds|tid|qid|qds|daily|sos)\b|\b\d\s*-\s*\d\s*-\s*\d\b/gi],
   ['duration', /\b(?:for|x)?\s*(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|fourteen|thirty)\s+(?:days?|weeks?|months?)\b/gi],
   ['meal', /\b(before|after|with)\s+(food|meals?|eating|breakfast|dinner)\b|\bempty stomach\b/gi],
   ['number', /\b\d+(?:\.\d+)?\s*(?:mg|mcg|g|ml|iu|units?)?\b|\b(half|one|two|three|four|five|six|seven|eight|nine|ten)\b/gi],

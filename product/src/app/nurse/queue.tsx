@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import type { QueueSnapshot } from '@/server/registration-service';
 import { useLive } from '@/lib/client/use-live';
+import { useStaffUser } from '@/components/StaffGate';
 
 
 /** Department codes from the hospital's published content (content contract C6); a fallback while it loads. */
@@ -21,6 +22,8 @@ function usePublishedDepartments(): string[] {
 }
 
 export default function NurseQueue() {
+  const user = useStaffUser();
+  const canViewVitals = Boolean(user && ['nurse', 'doctor', 'admin'].includes(user.role));
   const [department, setDepartment] = useState('GM');
   const [queue, setQueue] = useState<QueueSnapshot | null>(null);
   const [busy, setBusy] = useState(false);
@@ -55,7 +58,7 @@ export default function NurseQueue() {
 
   const row = (item: QueueSnapshot['waiting'][number]) => <li key={item.encounterId ?? item.token}>
     <span className="queue-label"><strong className="queue-token">{item.token}</strong> · {item.room}</span>
-    {item.encounterId && <Link className="ui-button small secondary" href={`/nurse/visit/${encodeURIComponent(item.encounterId)}`}>Record vitals</Link>}
+    {item.encounterId && canViewVitals && <Link className="ui-button small secondary" href={`/nurse/visit/${encodeURIComponent(item.encounterId)}`}>{user?.role === 'admin' ? 'View vitals' : 'Record vitals'}</Link>}
   </li>;
 
   return <section className="panel queue-panel" aria-label="Registration queue">

@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 import { authFile, pageAs } from './auth';
 import { expectTokenIssued, openRegister } from './registration-helpers';
 

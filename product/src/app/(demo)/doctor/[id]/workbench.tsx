@@ -9,9 +9,11 @@ import type { VisitSnapshot } from '@/server/store';
 import { claimProgress } from '@/domain/claim-progress';
 import ClaimProgressStrip from '@/components/claim/ClaimProgressStrip';
 import ClaimChecklist from '@/components/claim/ClaimChecklist';
+import { useStaffUser } from '@/components/StaffGate';
 
 /** The doctor's side of the claim loop for any illustrative package: answer, review, confirm, sign off. */
 export default function DoctorWorkbench({ encounterId }: { encounterId: string }) {
+  const canEdit = useStaffUser()?.role === 'doctor';
   const [snapshot, setSnapshot] = useState<VisitSnapshot | null>(null);
   const [words, setWords] = useState('');
   const [doctorName, setDoctorName] = useState('');
@@ -116,6 +118,7 @@ export default function DoctorWorkbench({ encounterId }: { encounterId: string }
   return (
     <section className="panel" id="claim-record" aria-label="Inpatient claim record">
       <h2>Claim details and sign-off</h2>
+      {!canEdit && <p role="note" className="hint">Read-only: a doctor must confirm clinical details and acknowledge the claim record.</p>}
       {rule && <p className="hint"><strong>{rule.label}</strong> · {ILLUSTRATIVE_NOTE}</p>}
       {progress && <ClaimProgressStrip progress={progress} viewer="doctor" />}
       {checklist && <ClaimChecklist items={checklist.items} testIdPrefix="doctor-claim" />}
@@ -129,12 +132,12 @@ export default function DoctorWorkbench({ encounterId }: { encounterId: string }
       <h3 className="doctor-step">1 · Dictate the answer</h3>
       <label htmlFor="doctorWords"><strong>Doctor&apos;s exact words</strong></label>
       <p className="hint">Dictate with Wispr Flow or type. Say each detail explicitly{examples.length ? `, for example “${examples.join(' ')}”` : ''}. Nothing is inferred: a detail that is not said clearly is not added.</p>
-      <textarea id="doctorWords" value={words} onChange={event => setWords(event.target.value)} rows={4} placeholder="Dictate the missing details" />
+      <textarea id="doctorWords" disabled={!canEdit || busy} value={words} onChange={event => setWords(event.target.value)} rows={4} placeholder="Dictate the missing details" />
       <h3 className="doctor-step">2 · Review the transcript</h3>
       {proposals.length
         ? <ul className="proposal-list">{proposals.map(({ fact, proposal }) => <li key={fact.id}>Proposed {fact.label.charAt(0).toLowerCase() + fact.label.slice(1)} from these words: <strong>{proposal.value}</strong></li>)}</ul>
         : <p className="hint">No explicit, certain detail found. Nothing will be added.</p>}
-      <button type="button" disabled={!proposals.length || !snapshot || busy} onClick={saveProposals}>{proposals.length > 1 ? `Save ${proposals.length} proposed facts` : 'Save proposed fact'}</button>
+      <button type="button" disabled={!canEdit || !proposals.length || !snapshot || busy} onClick={saveProposals}>{proposals.length > 1 ? `Save ${proposals.length} proposed facts` : 'Save proposed fact'}</button>
       <div className="fact-box" aria-live="polite">
         <h3 className="doctor-step">3 · Confirm: current details</h3>
         {rule && snapshot && rule.clinicalFacts.map(definition => {
@@ -144,7 +147,7 @@ export default function DoctorWorkbench({ encounterId }: { encounterId: string }
             {current && current.status !== 'withdrawn' ? <>
               <p><strong>{current.value}</strong> · <span className={`status ${current.status}`}>{current.status === 'confirmed' ? 'Confirmed' : 'Proposed'}</span></p>
               <p className="hint">Source: “{current.source.exactText || current.source.id}” · revision {current.revision}</p>
-              {current.status === 'proposed' && <button type="button" disabled={busy} onClick={() => void sendAll([{ type: 'confirm', factId: current.id }], 'Saved to the shared synthetic record.')}>Confirm {definition.name}</button>}
+              {current.status === 'proposed' && <button type="button" disabled={!canEdit || busy} onClick={() => void sendAll([{ type: 'confirm', factId: current.id }], 'Saved to the shared synthetic record.')}>Confirm {definition.name}</button>}
             </> : <p>Not on record yet.</p>}
           </div>;
         })}
@@ -153,13 +156,13 @@ export default function DoctorWorkbench({ encounterId }: { encounterId: string }
         <h3 className="doctor-step">4 · Claim record sign-off</h3>
         <p className="hint">Review every confirmed detail and the Mitra-reviewed documents before acknowledging. This is a synthetic demo acknowledgment; the typed identity is not authenticated.</p>
         <p>Claim acknowledgment: {snapshot?.outputs.claim_pack.status ?? 'not_created'}</p>
-        {claimReady ? <>
+        {claimReady && canEdit ? <>
           <label htmlFor="doctorName"><strong>Demo doctor name</strong></label>
           <input id="doctorName" type="text" value={doctorName} onChange={event => setDoctorName(event.target.value)} />
           <label htmlFor="registration"><strong>Demo registration number</strong></label>
           <input id="registration" type="text" value={registration} onChange={event => setRegistration(event.target.value)} />
           <button type="button" disabled={busy || !doctorName.trim() || !registration.trim() || snapshot?.outputs.claim_pack.status === 'current'} className="accent-button" onClick={() => void acknowledgeClaim()}>Acknowledge prepared claim</button>
-        </> : <p>Checklist is incomplete or conflicted. Return to the Ayushman desk for the missing evidence.</p>}
+        </> : <p>{claimReady ? 'The checklist is ready. Sign in as a doctor to acknowledge this record.' : 'Checklist is incomplete or conflicted. Return to the Ayushman desk for the missing evidence.'}</p>}
       </div>
       {message && <p role="status">{message}</p>}
     </section>

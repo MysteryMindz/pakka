@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './fixtures';
 import { authFile, pageAs, signInAsPatient } from './auth';
 import { openRegister, registerByApi } from './registration-helpers';
 

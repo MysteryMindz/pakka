@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { parseTaskCommand, type TaskRecipient } from '@/domain/task-routing';
 import { useLive } from '@/lib/client/use-live';
 import { useStaffUser } from '@/components/StaffGate';
@@ -27,6 +27,8 @@ export default function TaskInbox({ initialVisit }: { initialVisit?: string }) {
   const [sendError, setSendError] = useState('');
   const [sending, setSending] = useState(false);
   const [speechMessage, setSpeechMessage] = useState('');
+  const sendingRef = useRef(false);
+  const pendingAction = useRef<{ signature: string; id: string } | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -42,7 +44,9 @@ export default function TaskInbox({ initialVisit }: { initialVisit?: string }) {
 
   const parsed = useMemo(() => parseTaskCommand(command, recipients), [command, recipients]);
   // The fields below are the source of truth: the words fill them, and the sender can still change any of them.
-  const chosen = recipients.find(item => item.id === selectedRecipient);
+  // Re-evaluate after the staff list arrives too: a person can start typing while that request is pending.
+  const chosen = recipients.find(item => item.id === selectedRecipient)
+    ?? (parsed.status === 'ready' ? parsed.recipient : undefined);
   const previewMessage = command.trim() ? parsed.message : '';
   const previewTitle = parsed.title;
   const previewCase = caseId.trim();
@@ -52,33 +56,40 @@ export default function TaskInbox({ initialVisit }: { initialVisit?: string }) {
     setCommand(text);
     const words = parseTaskCommand(text, recipients);
     if (words.encounterId) setCaseId(words.encounterId);
-    if (words.status === 'ready') setSelectedRecipient(words.recipient.id);
-    if (words.priority === 'urgent') setPriority('urgent');
+    setSelectedRecipient(''); // a changed request must never retain a previous addressee silently
+    setPriority(words.priority);
+    setSendError('');
   }
 
   async function sendTask() {
+    if (sendingRef.current) return;
     setSendError('');
     if (!chosen) { setSendError('Choose an exact staff recipient. Pakka will not guess one.'); return; }
     if (!previewCase) { setSendError('Link the task to an existing visit, for example SYN-IPD-001.'); return; }
     if (!previewMessage) { setSendError('Add a message for the recipient.'); return; }
-    setSending(true);
+    sendingRef.current = true; setSending(true);
+    const signature = JSON.stringify([command, previewCase, chosen.id, previewMessage, priority]);
+    if (pendingAction.current?.signature !== signature) pendingAction.current = { signature, id: crypto.randomUUID() };
     try {
       const response = await fetch('/api/tasks', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({
-        actionId: crypto.randomUUID(), confirmed: true, encounterId: previewCase, recipientId: chosen.id, title: previewTitle, message: previewMessage, transcript: command, priority,
+        actionId: pendingAction.current.id, confirmed: true, encounterId: previewCase, recipientId: chosen.id, title: previewTitle, message: previewMessage, transcript: command, priority,
       }) });
       const body = await response.json() as { task?: Task; error?: string };
       if (!response.ok) throw new Error(body.error ?? 'Could not send the task.');
+      pendingAction.current = null;
       setCommand(''); setCaseId(initialVisit ?? ''); setSelectedRecipient(''); setPriority('normal'); setSpeechMessage('Task sent and added to the recipient’s inbox.'); await load();
     } catch (error) { setSendError(error instanceof Error ? error.message : 'Could not send the task.'); }
-    finally { setSending(false); }
+    finally { sendingRef.current = false; setSending(false); }
   }
 
   async function updateTask(id: string, status: 'acknowledged' | 'completed' | 'cancelled') {
     const reason = status === 'cancelled' ? window.prompt('Why is this task being cancelled?') ?? '' : undefined;
     if (status === 'cancelled' && (!reason || !reason.trim())) return;
-    const response = await fetch(`/api/tasks/${encodeURIComponent(id)}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ status, reason }) });
-    if (!response.ok) { const body = await response.json().catch(() => ({})) as { error?: string }; setListError(body.error ?? 'Could not update the task.'); return; }
-    await load();
+    try {
+      const response = await fetch(`/api/tasks/${encodeURIComponent(id)}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ status, reason }) });
+      if (!response.ok) { const body = await response.json().catch(() => ({})) as { error?: string }; throw new Error(body.error ?? 'Could not update the task.'); }
+      await load();
+    } catch (error) { setListError(error instanceof Error ? error.message : 'Could not update the task. Try again.'); }
   }
 
   return <div className={styles.workspace}>
@@ -93,7 +104,7 @@ export default function TaskInbox({ initialVisit }: { initialVisit?: string }) {
           <input className={styles.input} value={caseId} onChange={event => setCaseId(event.target.value)} placeholder="SYN-IPD-001" />
         </label>
         <label className={styles.label}>Exact recipient
-          <select className={styles.select} value={selectedRecipient} onChange={event => setSelectedRecipient(event.target.value)}>
+          <select className={styles.select} value={chosen?.id ?? ''} onChange={event => setSelectedRecipient(event.target.value)}>
             <option value="">Choose if needed</option>{recipients.map(person => <option key={person.id} value={person.id}>{person.name} · {person.role}</option>)}
           </select>
         </label>

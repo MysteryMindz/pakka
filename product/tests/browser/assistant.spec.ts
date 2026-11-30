@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 import { pageAs } from './auth';
 
 test('the Pakka assistant answers from the record, opens pages and prepares a task that takes one tap', async ({ browser, baseURL }) => {

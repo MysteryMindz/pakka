@@ -33,6 +33,10 @@ export default function AssistantPanel() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const input = useRef<HTMLTextAreaElement>(null);
+  const asking = useRef(false);
+  const running = useRef(new Set<number>());
+  const actionIds = useRef<Record<number, string>>({});
+  const actionBusy = Object.values(cards).some(card => card.state === 'busy');
 
   useEffect(() => { if (open) input.current?.focus(); }, [open]);
   useEffect(() => {
@@ -43,9 +47,11 @@ export default function AssistantPanel() {
 
   async function ask(words: string) {
     const request = words.trim();
-    if (!request || busy) return;
+    if (!request || asking.current || actionBusy) return;
+    asking.current = true;
     unlockAudio();
-    setBusy(true); setError(''); setCards({}); setAsked(request); setText('');
+    setBusy(true); setError(''); setReply(null); setCards({}); setAsked(request); setText('');
+    actionIds.current = {};
     try {
       const response = await fetch('/api/assistant', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text: request, path: pathname }) });
       const body = await response.json() as Reply & { error?: string };
@@ -56,21 +62,25 @@ export default function AssistantPanel() {
       if (body.actions.length === 1 && body.actions[0].kind === 'open') router.push(body.actions[0].path);
     } catch (problem) {
       setError(problem instanceof Error ? problem.message : 'The assistant could not answer.');
-    } finally { setBusy(false); }
+      setText(current => current || request);
+    } finally { asking.current = false; setBusy(false); }
   }
 
   async function run(action: Action, index: number) {
+    if (running.current.has(index) || cards[index]?.state === 'done') return;
+    running.current.add(index);
+    const actionId = actionIds.current[index] ??= newId();
     setCards(previous => ({ ...previous, [index]: { state: 'busy', note: '' } }));
     try {
       if (action.kind === 'open') { router.push(action.path); setCards(previous => ({ ...previous, [index]: { state: 'done', note: 'Opened.' } })); return; }
       // Vitals go through the same save as the nurse's screen: the readings must still match the words.
       const response = action.kind === 'vitals'
         ? await fetch(`/api/visits/${encodeURIComponent(action.visitId)}/vitals`, { method: 'POST', headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ exactText: action.exactText, readings: action.readings, actionId: newId() }) })
+          body: JSON.stringify({ exactText: action.exactText, readings: action.readings, actionId }) })
         : action.kind === 'task'
         ? await fetch('/api/tasks', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({
           encounterId: action.visitId, recipientId: action.recipient.id, title: action.title, message: action.message, transcript: asked,
-          priority: action.priority, confirmed: true, actionId: newId() }) })
+          priority: action.priority, confirmed: true, actionId }) })
         : await fetch(`/api/visits/${encodeURIComponent(action.visitId)}/care-team`, { method: 'POST', headers: { 'content-type': 'application/json' },
           body: JSON.stringify({ role: action.role, userId: action.user.id }) });
       const body = await response.json().catch(() => ({})) as { error?: string };
@@ -80,7 +90,7 @@ export default function AssistantPanel() {
       router.refresh();
     } catch (problem) {
       setCards(previous => ({ ...previous, [index]: { state: 'failed', note: problem instanceof Error ? problem.message : 'That could not be done.' } }));
-    }
+    } finally { running.current.delete(index); }
   }
 
   return <>
@@ -96,7 +106,7 @@ export default function AssistantPanel() {
       <div className={styles.body}>
         {!reply && !busy && <div className={styles.examples}>
           <p>Try:</p>
-          {examples.map(example => <button key={example} type="button" onClick={() => void ask(example)}>“{example}”</button>)}
+          {examples.map(example => <button key={example} type="button" disabled={actionBusy} onClick={() => void ask(example)}>“{example}”</button>)}
         </div>}
         {asked && <p className={styles.you}><span>You</span>“{asked}”</p>}
         {busy && <p className={styles.thinking} role="status">Working on it…</p>}
@@ -124,9 +134,9 @@ export default function AssistantPanel() {
         <textarea id="assistant-text" ref={input} rows={2} maxLength={500} value={text} placeholder="Say or type a request…" onChange={event => setText(event.target.value)}
           onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); void ask(text); } }} />
         <div className={styles.composeButtons}>
-          {info && <MicButton language={info} disabled={busy} labels={{ speak: 'Speak', stop: 'Stop', listening: 'Listening…', micUnavailable: 'Microphone not available: type instead.', notHeard: 'Not heard. Try again.' }}
+          {info && <MicButton language={info} disabled={busy || actionBusy} labels={{ speak: 'Speak', stop: 'Stop', listening: 'Listening…', micUnavailable: 'Microphone not available: type instead.', notHeard: 'Not heard. Try again.' }}
             onTranscript={words => void ask(words)} onUnavailable={message => setError(message)} onNotice={message => setError(message)} />}
-          <button type="submit" className="secondary-button" disabled={busy || !text.trim()}>Ask</button>
+          <button type="submit" className="secondary-button" disabled={busy || actionBusy || !text.trim()}>Ask</button>
         </div>
       </form>
     </section>}

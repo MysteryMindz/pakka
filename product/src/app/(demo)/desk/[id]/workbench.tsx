@@ -9,11 +9,13 @@ import type { VisitSnapshot } from '@/server/store';
 import { claimProgress } from '@/domain/claim-progress';
 import ClaimProgressStrip from '@/components/claim/ClaimProgressStrip';
 import ClaimChecklist from '@/components/claim/ClaimChecklist';
+import { useStaffUser } from '@/components/StaffGate';
 
 type FieldValues = Record<string, Record<string, string>>;
 
 /** The Ayushman desk for any illustrative package: the checklist, the doctor's open questions and every required document. */
 export default function MitraDesk({ encounterId }: { encounterId: string }) {
+  const canEditDocuments = useStaffUser()?.role === 'desk';
   const [snapshot, setSnapshot] = useState<VisitSnapshot | null>(null);
   const [files, setFiles] = useState<Record<string, File | null>>({});
   const [values, setValues] = useState<FieldValues>({});
@@ -168,19 +170,20 @@ export default function MitraDesk({ encounterId }: { encounterId: string }) {
       </>}
     </div>
 
+    {!canEditDocuments && <p className="hint">Document review is read-only here. A signed-in desk worker attaches and reviews the source files.</p>}
     {rule.documents.map(document => {
       const attachment = snapshot.attachments.find(item => item.id === document.id);
       const inputId = `file-${document.id}`;
       const reviewerId = `reviewer-${document.id}`;
       return <section className="fact-box" key={document.id} aria-label={document.label}>
         <h2>{document.label}</h2>
-        <label htmlFor={inputId}><strong>Attach synthetic {document.name}</strong></label>
+        {canEditDocuments && <><label htmlFor={inputId}><strong>Attach synthetic {document.name}</strong></label>
         <input id={inputId} type="file" accept={document.acceptedMimeTypes.join(',')} onChange={event => setFiles(previous => ({ ...previous, [document.id]: event.target.files?.[0] ?? null }))} />
-        <button type="button" disabled={!files[document.id] || busy} onClick={() => void upload(document)}>Upload {document.name}</button>
+        <button type="button" disabled={!files[document.id] || busy} onClick={() => void upload(document)}>Upload {document.name}</button></>}
         {attachment && <>
           <p>Stored file: <strong>{attachment.name}</strong> · {attachment.bytes} bytes · {attachment.reviewedBy ? `reviewed by ${attachment.reviewedBy}` : 'not reviewed'}</p>
           <p><a href={`${base}/attachments/${encodeURIComponent(document.id)}`} target="_blank" rel="noopener noreferrer">View attached file</a></p>
-          {document.reviewFields.map(field => {
+          {canEditDocuments && <>{document.reviewFields.map(field => {
             const fieldId = `review-${document.id}-${field.id}`;
             return <div key={field.id}>
               <label htmlFor={fieldId}><strong>{field.label}</strong></label>
@@ -192,7 +195,7 @@ export default function MitraDesk({ encounterId }: { encounterId: string }) {
           <input id={reviewerId} type="text" value={reviewers[document.id] ?? ''} onChange={event => setReviewers(previous => ({ ...previous, [document.id]: event.target.value }))} placeholder="Demo Mitra" />
           <button type="button" disabled={busy || !reviewers[document.id]?.trim() || document.reviewFields.some(field => !values[document.id]?.[field.id]?.trim())}
             onClick={() => void changeAttachment(document, 'review')}>Review {document.name}</button>
-          <button type="button" disabled={busy} onClick={() => void changeAttachment(document, 'remove')}>Remove {document.name}</button>
+          <button type="button" disabled={busy} onClick={() => void changeAttachment(document, 'remove')}>Remove {document.name}</button></>}
         </>}
       </section>;
     })}

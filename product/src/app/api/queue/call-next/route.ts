@@ -4,7 +4,8 @@ import { registrationService } from '@/server/registration-demo';
 export const runtime = 'nodejs';
 
 export async function POST(request: Request): Promise<Response> {
-  const check = guard(request, { roles: ['nurse', 'doctor'], action: 'queue.call_next', write: true });
+  // Every staff role offered the queue's Call next control may perform this operational handoff.
+  const check = guard(request, { roles: ['nurse', 'doctor', 'desk', 'admin'], action: 'queue.call_next', write: true });
   if ('response' in check) return check.response;
   try {
     const text = await request.text();

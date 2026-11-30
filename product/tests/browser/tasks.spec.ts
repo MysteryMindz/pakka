@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 import { pageAs } from './auth';
 
 test('doctor sends a confirmed voice-style task and the recipient completes it', async ({ browser, baseURL }) => {

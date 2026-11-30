@@ -99,7 +99,7 @@ export default function RegistrationWorkbench() {
   const say = useCallback(async (text: string, target: LanguageInfo | null) => {
     if (!target) return null;
     const result = await speak(text, target);
-    if (result !== 'blocked') setVoiceMissing(result === 'text-only');
+    if (result !== 'blocked' && result !== 'cancelled') setVoiceMissing(result === 'text-only');
     return result;
   }, []);
 
@@ -168,7 +168,7 @@ export default function RegistrationWorkbench() {
     void say(text, infoFor(turn.language)).then(async result => {
       // Hands-free: once Pakka has finished reading the question, listen for the answer without a tap.
       // Before the first tap the browser blocks sound and the microphone, so the patient starts with one tap.
-      if (!asking || !handsFreeRef.current || !answeringByVoice.current || result === 'blocked' || result === null) return;
+      if (!asking || !handsFreeRef.current || !answeringByVoice.current || result === 'blocked' || result === 'cancelled' || result === null) return;
       await waitUntilSilent();
       if (currentTurn.current !== turn || armedRef.current !== null) return;
       setListenToken(value => value + 1);
@@ -232,7 +232,7 @@ export default function RegistrationWorkbench() {
 
   // A fresh page clears the receipt, the sign-in details and every answer: the next person starts clean.
   if (receipt) return <KioskReceipt receipt={receipt} ui={t} ownDevice={ownDevice && receipt.signedIn !== false} staffDevice={Boolean(helper)}
-    onDone={() => ownDevice ? window.location.assign(`/patient/${encodeURIComponent(receipt.encounterId)}`) : window.location.reload()} />;
+    onDone={() => ownDevice && receipt.signedIn === true ? window.location.assign(`/patient/${encodeURIComponent(receipt.encounterId)}`) : window.location.reload()} />;
 
   if (consentState === 'loading' || ((consentState === 'show' || consentState === 'declined') && consent)) {
     return <div className="register" lang={info.bcp47}>

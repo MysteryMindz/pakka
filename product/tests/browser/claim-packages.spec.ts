@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './fixtures';
 import { PDFDocument } from 'pdf-lib';
 import { readFileSync } from 'node:fs';
 import { pageAs } from './auth';

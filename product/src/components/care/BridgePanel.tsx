@@ -13,6 +13,7 @@ import { speak, unlockAudio } from '@/lib/client/speak';
 interface Props {
   visitId: string;
   role: 'doctor' | 'patient';
+  readOnly?: boolean;
   /** The speaker's language: the patient's chosen one, or English for the doctor. */
   language: LanguageInfo;
   title: string;
@@ -30,7 +31,7 @@ function patientText(turn: BridgeTurn): { text: string; language: string; draft:
   return null;
 }
 
-export default function BridgePanel({ visitId, role, language, title, labels, infoFor }: Props) {
+export default function BridgePanel({ visitId, role, language, title, labels, infoFor, readOnly = false }: Props) {
   const [turns, setTurns] = useState<BridgeTurn[]>([]);
   const [words, setWords] = useState('');
   const [busy, setBusy] = useState(false);
@@ -104,16 +105,19 @@ export default function BridgePanel({ visitId, role, language, title, labels, in
             : <div className="bridge-translation">
               <p>Proposed {turn.translation.language} translation: <span lang={infoFor(turn.translation.language)?.bcp47}>{turn.translation.text}</span></p>
               {turn.translation.status === 'approved' ? <span className="status confirmed">Shown to patient</span>
-                : <button type="button" className="secondary-button" disabled={busy} onClick={() => void approve(turn)}>Approve and show to patient</button>}
+                : !readOnly && <button type="button" className="secondary-button" disabled={busy} onClick={() => void approve(turn)}>Approve and show to patient</button>}
             </div>)}
       </li>;
     })}</ol>
+    {readOnly && <p className="hint">Read-only conversation history. A signed-in participant sends new messages; a doctor approves translations.</p>}
+    {!readOnly && <>
     {role === 'doctor' && <p className="hint">Dictate with Wispr Flow or type. Keep medicines, doses and numbers in the care plan, not here.</p>}
     <MicButton language={language} disabled={busy} labels={labels}
       onTranscript={text => setWords(text)} onUnavailable={text => setMessage(text)} onNotice={text => setMessage(text)} />
     <label htmlFor={`bridge-${role}`} className="field-label">{labels.typeHere}</label>
     <textarea id={`bridge-${role}`} rows={2} maxLength={500} value={words} onChange={event => setWords(event.target.value)} />
     <button type="button" disabled={!words.trim() || busy} onClick={() => void send()}>{labels.send}</button>
+    </>}
     {message && <p role="status" className="notice">{message}</p>}
   </section>;
 }

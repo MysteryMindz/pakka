@@ -8,6 +8,17 @@ import { createEncounter } from '../../src/domain/model';
 import { doseGuard, structureNotes } from '../../src/domain/notes';
 
 describe('medicine parsing from dictated words', () => {
+  it('reads numeric frequencies and dictation punctuation without changing the source words', () => {
+    const words = 'Paracetamol 500 mg: 1 tablet 3 times a day after food for 5 days.';
+    expect(parseMedicine(words)).toMatchObject({
+      name: 'Paracetamol', strength: '500 mg', dose: { count: 1, form: 'tablet' }, timesPerDay: 3,
+      mealTiming: 'after food', duration: { count: 5, unit: 'day' }, unparsed: [], exactText: words.slice(0, -1),
+    });
+    expect(structureNotes(words)).toMatchObject({ proposals: [{ item: { type: 'medicine', timesPerDay: 3 }, sentence: words }], unrecognised: [] });
+    expect(doseGuard(words, ['Paracetamol'])).toContainEqual(expect.objectContaining({ kind: 'frequency', text: '3 times a day' }));
+    expect(parseMedicine('Paracetamol 500 mg 3 times a day twice daily for 5 days')).toBeNull();
+  });
+
   it('reads plain and shorthand dictation without adding anything', () => {
     expect(parseMedicine('Paracetamol 650 mg one tablet three times a day after food for 3 days.')).toMatchObject({
       name: 'Paracetamol', strength: '650 mg', dose: { count: 1, form: 'tablet' }, timesPerDay: 3,
