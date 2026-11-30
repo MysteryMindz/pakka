@@ -29,6 +29,9 @@ jobs:
       - name: Production build
         working-directory: product
         run: npm run build
+      - name: Synthetic hosted startup and demo bootstrap
+        working-directory: product
+        run: node scripts/verify-hosted-demo.cjs
       - name: Install Chrome for browser journeys
         working-directory: product
         run: npx playwright install --with-deps chrome
