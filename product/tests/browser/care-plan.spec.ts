@@ -61,7 +61,7 @@ test('doctor dictates medicines and tests, ticks the dose guard, publishes; the 
   await expect(plan).toContainText('CBC');
   await expect(plan).toContainText('102');
 
-  // Hindi is a draft pack: the clinical plan stays in English with a normal notice.
+  // Hindi has no care-plan sentences yet: the clinical plan stays in English with a normal notice.
   await patient.getByRole('radio', { name: /Hindi/ }).click();
   await expect(plan.getByRole('note')).toBeVisible();
   await expect(plan).toContainText('Paracetamol');

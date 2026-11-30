@@ -229,8 +229,8 @@ stickers and discharge papers across wards. Mistakes in a dose, an allergy or a 
 | Language | Code | Speech tag | Status of the text | Used for |
 | --- | --- | --- | --- | --- |
 | **English** | `en` | `en-IN` | ✅ Reviewed | Everything; the clinical playback language today |
-| **हिन्दी Hindi** | `hi` | `hi-IN` | 📝 Draft, awaiting a fluent reviewer | Registration, forms, questions, guide, scheme help, every patient screen |
-| **தமிழ் Tamil** | `ta` | `ta-IN` | 📝 Draft, awaiting a fluent reviewer | Same as Hindi |
+| **हिन्दी Hindi** | `hi` | `hi-IN` | ✅ Reviewed by the Pakka team | Registration, forms, questions, guide, scheme help, every patient screen (medicine instructions in English for now) |
+| **தமிழ் Tamil** | `ta` | `ta-IN` | ✅ Reviewed by the Pakka team | Same as Hindi |
 
 **Hands-free (on by default, with a switch to turn it off):**
 
@@ -261,8 +261,11 @@ flowchart LR
   screen too; audio is never the only channel.
 - **Never hard-coded:** screens read the language list from `GET /api/languages` and the text from `GET /api/i18n/[code]`
   (packs in `product/seed/i18n/`). Adding a language means adding a pack.
-- **Draft text is always labelled.** **Clinical playback is only ever in a _reviewed_ language**; medicine names and numbers
-  are inserted verbatim, never translated.
+- **Hindi and Tamil are reviewed** by fluent speakers on the Pakka team, so their screens carry no draft label. A language
+  added later shows a draft label until someone reviews it.
+- **Clinical playback needs a reviewed language _and_ its own medicine-instruction sentences.** Those sentences exist in
+  English today, so a Hindi or Tamil patient's care plan is read in English with a short notice saying so. Medicine names
+  and numbers are inserted verbatim, never translated.
 - **The patient can switch language mid-way** ("Hindi mein bolo"), and filled answers are kept.
 
 **How Pakka reads answers in Indian languages.** The rules work even without an AI key, and every AI proposal must be backed by them:
@@ -647,7 +650,7 @@ Keep it in a secret manager. **If the key is lost, the encrypted data and backup
 
 > [!WARNING]
 > **Software alone cannot make Pakka ready for real patients.** The hospital must also publish its own content, approve the
-> consent text, have **a fluent clinician review the Hindi and Tamil text**, run Pakka behind HTTPS with disk encryption and
+> consent text, have **its own clinicians check the Hindi and Tamil text**, run Pakka behind HTTPS with disk encryption and
 > tested off-server backups, and complete its own **data-protection review under India's DPDP Act**.
 
 ---
@@ -755,8 +758,8 @@ original instructions are in [LEGACY.md](LEGACY.md).
 | Voice admission form, doubt handling, witnessed spoken consent | Claim packages and rules (**illustrative**, labelled) | Connection to the PM-JAY portal and ABHA |
 | Doctor dictation, dose check, publish, stale on correction | Schemes (**fictional sample**, labelled) | A patient assistant that answers questions while filling forms |
 | Claim checklist, document review, sign-off digest, claim pack | The phone call (**browser simulator**, no SMS) | Vitals from devices |
-| Tasks, automatic handoffs, care team, **Pakka assistant** | Hindi and Tamil text (**drafts** until reviewed) | Data-key rotation |
-| Vitals, urgent alerts, summary, live updates, AI fallback | | |
+| Tasks, automatic handoffs, care team, **Pakka assistant** | | Data-key rotation |
+| Vitals, urgent alerts, summary, live updates, AI fallback | | Medicine instructions spoken in Hindi and Tamil (English today) |
 | Logins, roles, audit, encryption, backups, erasure | | |
 
 ---

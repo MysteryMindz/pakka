@@ -130,11 +130,20 @@ function verbatimParts(item: CareItem): string[] {
   return [item.text];
 }
 
-/** Clinical lines come only from a reviewed pack. Today only English is reviewed. */
+/**
+ * Languages whose care-plan sentences are written (care-plan.ts: "Take one tablet of … after food …"). A reviewed
+ * pack is not enough on its own: without these sentences a Hindi or Tamil plan would be English words in a Hindi or
+ * Tamil voice. Add a language here only together with its sentences, reviewed by a fluent clinician.
+ */
+const CLINICAL_SENTENCES: readonly LanguageCode[] = ['en'];
+
+/** Clinical lines come only from a reviewed pack that has its care-plan sentences. Today that is English only. */
 export function playbackLanguage(requested: LanguageCode): { language: LanguageCode; languageStatus: 'reviewed' | 'awaiting_review'; notice: string | null } {
-  if (packFor(requested).status === 'reviewed') return { language: requested, languageStatus: 'reviewed', notice: null };
+  const reviewed = packFor(requested).status === 'reviewed';
+  if (reviewed && CLINICAL_SENTENCES.includes(requested)) return { language: requested, languageStatus: 'reviewed', notice: null };
+  const name = languageInfo[requested].name;
   return { language: 'en', languageStatus: 'awaiting_review',
-    notice: `Playback is in English. ${languageInfo[requested].name} is awaiting review by a fluent speaker.` };
+    notice: `Medicine instructions are in English for now: ${reviewed ? `${name} instructions are not written yet` : `${name} is awaiting review by a fluent speaker`}.` };
 }
 
 /** P3 teach-back block: the latest attempt compared with the plan it was made against. */

@@ -58,7 +58,7 @@
     "talkingWithDoctor": "Talking with the doctor",
     "waitingForDoctor": "Your doctor has not shared the care plan yet.",
     "planChanged": "The doctor changed the plan. Please wait for the new version.",
-    "awaitingReview": "This language is awaiting review. Showing {language}.",
+    "awaitingReview": "Medicine instructions are shown in {language} for now.",
     "consentDraft": "This consent text is not yet approved by the hospital.",
     "receiptSignIn": "Your sign-in for Pakka",
     "receiptId": "ID",

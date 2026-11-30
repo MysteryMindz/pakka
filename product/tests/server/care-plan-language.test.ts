@@ -39,10 +39,10 @@ describe('a Hindi care plan end to end (B6, P2–P7)', () => {
     // A Hindi question is understood; the answer is the confirmed plan, in English, with a notice.
     const answered = service.askCareQuestion({ encounterId: id, actionId: randomUUID(), exactText: 'दवा कितने दिन लेनी है?', language: 'hi' });
     expect(answered).toMatchObject({ kind: 'answered', language: 'en', factIds: ['care-medicine-1'],
-      answer: 'The confirmed plan says to take पैरासिटामोल 650 mg for five days.', notice: expect.stringContaining('Hindi is awaiting review') });
-    // Something the doctor did not say is saved for the doctor, with the reply in Hindi (a draft translation).
+      answer: 'The confirmed plan says to take पैरासिटामोल 650 mg for five days.', notice: 'Medicine instructions are in English for now: Hindi instructions are not written yet.' });
+    // Something the doctor did not say is saved for the doctor, with the reply in Hindi (a reviewed translation).
     const deferred = service.askCareQuestion({ encounterId: id, actionId: randomUUID(), exactText: 'क्या मैं दूध पी सकता हूँ?', language: 'hi' });
-    expect(deferred).toMatchObject({ kind: 'deferred', saved: true, language: 'hi', draft: true, question: { exactText: 'क्या मैं दूध पी सकता हूँ?' } });
+    expect(deferred).toMatchObject({ kind: 'deferred', saved: true, language: 'hi', draft: false, question: { exactText: 'क्या मैं दूध पी सकता हूँ?' } });
     expect(service.askCareQuestion({ encounterId: id, actionId: randomUUID(), exactText: 'How many days?', language: 'en' })).toMatchObject({ kind: 'answered', notice: null });
     service.close();
   });

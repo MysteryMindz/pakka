@@ -1,7 +1,7 @@
 {
   "code": "hi",
-  "status": "draft",
-  "reviewedBy": null,
+  "status": "reviewed",
+  "reviewedBy": "Pakka team (fluent Hindi and Tamil speakers)",
   "ui": {
     "welcome": "नमस्ते। अपनी भाषा में बोलिए, या नीचे भाषा चुनिए।",
     "chooseLanguage": "भाषा चुनें",
@@ -58,7 +58,7 @@
     "talkingWithDoctor": "डॉक्टर से बात",
     "waitingForDoctor": "डॉक्टर ने अभी देखभाल योजना साझा नहीं की है।",
     "planChanged": "डॉक्टर ने योजना बदली है। कृपया नए संस्करण का इंतज़ार करें।",
-    "awaitingReview": "इस भाषा की समीक्षा बाकी है। {language} में दिखा रहे हैं।",
+    "awaitingReview": "दवा के निर्देश अभी {language} में दिखाए जा रहे हैं।",
     "consentDraft": "इस सहमति पाठ को अस्पताल ने अभी मंज़ूरी नहीं दी है।",
     "receiptSignIn": "Pakka के लिए आपका साइन-इन",
     "receiptId": "आईडी",

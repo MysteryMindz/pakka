@@ -82,9 +82,9 @@ describe('answers (B8, S2/S4)', () => {
     expect(stateFromPlace('Born in Odisha, living in Tamil Nadu')).toBeNull();
   });
 
-  it('asks the three questions from the language pack, labelled draft where the pack is', () => {
+  it('asks the three questions from the language pack, labelled draft only where the pack is', () => {
     expect(schemeQuestionsFor('en').map(question => question.text.text)).toEqual([
       'Do you have an Ayushman card (PM-JAY card)?', 'Do you have a ration card?', 'Which state is your home in?']);
-    expect(schemeQuestionsFor('ta')[0].text).toMatchObject({ language: 'ta', draft: true });
+    expect(schemeQuestionsFor('ta')[0].text).toMatchObject({ language: 'ta', draft: false });
   });
 });

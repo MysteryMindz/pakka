@@ -138,7 +138,7 @@ export const careUiDefaults: Record<string, string> = {
   askQuestion: 'Ask a question', talkingWithDoctor: 'Talking with the doctor',
   waitingForDoctor: 'Your doctor has not shared the care plan yet.',
   planChanged: 'The doctor changed the plan. Please wait for the new version.',
-  awaitingReview: 'This language is awaiting review. Showing {language}.',
+  awaitingReview: 'Medicine instructions are shown in {language} for now.',
 };
 
 // Hospital guide (docs/api-contract-guide.md, B4): the next steps of today's visit from the published plan.

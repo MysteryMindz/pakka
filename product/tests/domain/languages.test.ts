@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import en from '../../seed/i18n/en.json';
+import { playbackLanguage } from '../../src/domain/care-plan-view';
 import { allPacks, packFor } from '../../src/domain/language-packs';
 import { decideLanguage, detectLanguage, explicitLanguageRequest, findDangerPhrase } from '../../src/domain/language';
 import { languageCodes, uiKeys, validatePack } from '../../src/domain/languages';
@@ -16,10 +17,16 @@ describe('language packs', () => {
     }
   });
 
-  it('keeps machine-drafted packs marked as draft until a fluent reviewer signs them', () => {
+  it('records who reviewed each pack', () => {
     expect(packFor('en').status).toBe('reviewed');
-    expect(packFor('hi')).toMatchObject({ status: 'draft', reviewedBy: null });
-    expect(packFor('ta')).toMatchObject({ status: 'draft', reviewedBy: null });
+    expect(packFor('hi')).toMatchObject({ status: 'reviewed', reviewedBy: 'Pakka team (fluent Hindi and Tamil speakers)' });
+    expect(packFor('ta')).toMatchObject({ status: 'reviewed', reviewedBy: 'Pakka team (fluent Hindi and Tamil speakers)' });
+  });
+
+  it('keeps care-plan playback in English until a language has its own instruction sentences', () => {
+    expect(playbackLanguage('en')).toMatchObject({ language: 'en', languageStatus: 'reviewed', notice: null });
+    expect(playbackLanguage('hi')).toMatchObject({ language: 'en', languageStatus: 'awaiting_review',
+      notice: 'Medicine instructions are in English for now: Hindi instructions are not written yet.' });
   });
 
   it('rejects a pack with a missing key or an unsigned review', () => {

@@ -27,7 +27,7 @@ describe('voice and language endpoints without keys', () => {
     const body = await GET().json() as { default: string; languages: { code: string; bcp47: string; status: string; speech: unknown }[] };
     expect(body.default).toBe('en');
     expect(body.languages.map(item => [item.code, item.bcp47, item.status])).toEqual([
-      ['en', 'en-IN', 'reviewed'], ['hi', 'hi-IN', 'draft'], ['ta', 'ta-IN', 'draft'],
+      ['en', 'en-IN', 'reviewed'], ['hi', 'hi-IN', 'reviewed'], ['ta', 'ta-IN', 'reviewed'],
     ]);
     expect(body.languages[1].speech).toEqual({ serverStt: false, serverTts: false });
   });

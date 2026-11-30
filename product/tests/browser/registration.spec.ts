@@ -54,7 +54,7 @@ test('a patient registers fully in Hindi by typing', async ({ page, browser, bas
   await openRegister(page);
   await page.getByRole('radio', { name: /Hindi/ }).click();
   await expect(page.getByRole('button', { name: 'भेजें', exact: true })).toBeVisible();
-  await expect(page.getByRole('radio', { name: /Hindi/ })).toContainText('अनुवाद की समीक्षा बाकी है');
+  await expect(page.getByRole('radio', { name: /Hindi/ })).not.toContainText('अनुवाद की समीक्षा बाकी है');
   for (const words of ['मेरा नाम रमेश नायक है', '45', 'पुरुष', '98410 23456', 'गंजाम ओडिशा', 'बुखार', '3 दिन']) await answer(page, words, 'भेजें');
   await expect(page.getByRole('heading', { name: 'क्या यह सही है?' })).toBeVisible();
   await expect(row(page, 'name')).toContainText('रमेश नायक');

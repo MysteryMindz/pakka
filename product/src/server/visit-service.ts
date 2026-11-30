@@ -15,6 +15,7 @@ import { currentCarePlan, isCareKind, planBlockers } from '../domain/care-plan';
 import { carePlanView, playbackLanguage, structureView, type StructureView } from '../domain/care-plan-view';
 import { answerPlanQuestion } from '../domain/care-plan-questions';
 import { isLanguageCode, type LanguageCode } from '../domain/languages';
+import { packFor } from '../domain/language-packs';
 import { dataMode } from './config';
 import { isVisitIdForMode } from './visit-ids';
 import type { Encounter, OutputKind } from '../domain/model';
@@ -55,10 +56,11 @@ export type CareQuestionResult =
   | { kind: 'answered'; answer: string; sourceText: string; sourceRevision: number; saved: false; factIds?: string[]; language: LanguageCode; notice: string | null }
   | { kind: 'deferred'; answer: string; saved: true; question: CareQuestion; language: LanguageCode; draft: boolean };
 
-const DEFERRED_PLAN: Record<LanguageCode, { text: string; draft: boolean }> = {
-  en: { text: 'The doctor did not say this in your current care plan. Your exact question is saved for the doctor. For medical concerns now, speak to a clinician.', draft: false },
-  hi: { text: 'डॉक्टर ने आपकी मौजूदा देखभाल योजना में यह नहीं बताया है। आपका सवाल जैसा आपने पूछा, डॉक्टर के लिए सहेज लिया गया है। अभी कोई चिकित्सा चिंता हो तो किसी डॉक्टर या नर्स से बात करें।', draft: true },
-  ta: { text: 'உங்கள் தற்போதைய சிகிச்சைத் திட்டத்தில் மருத்துவர் இதைச் சொல்லவில்லை. நீங்கள் கேட்ட கேள்வி அப்படியே மருத்துவருக்காகச் சேமிக்கப்பட்டது. இப்போது மருத்துவக் கவலை இருந்தால், மருத்துவர் அல்லது செவிலியரிடம் பேசுங்கள்.', draft: true },
+/** The non-clinical "saved for the doctor" reply; it is a draft wherever the language pack is. */
+const DEFERRED_PLAN: Record<LanguageCode, { text: string }> = {
+  en: { text: 'The doctor did not say this in your current care plan. Your exact question is saved for the doctor. For medical concerns now, speak to a clinician.' },
+  hi: { text: 'डॉक्टर ने आपकी मौजूदा देखभाल योजना में यह नहीं बताया है। आपका सवाल जैसा आपने पूछा, डॉक्टर के लिए सहेज लिया गया है। अभी कोई चिकित्सा चिंता हो तो किसी डॉक्टर या नर्स से बात करें।' },
+  ta: { text: 'உங்கள் தற்போதைய சிகிச்சைத் திட்டத்தில் மருத்துவர் இதைச் சொல்லவில்லை. நீங்கள் கேட்ட கேள்வி அப்படியே மருத்துவருக்காகச் சேமிக்கப்பட்டது. இப்போது மருத்துவக் கவலை இருந்தால், மருத்துவர் அல்லது செவிலியரிடம் பேசுங்கள்.' },
 };
 
 /**
@@ -137,7 +139,7 @@ export class VisitService {
           factIds: found.factIds, language, notice };
       }
       const question = this.store.addCareQuestion(input.encounterId, input.actionId, exactText, published ? playback.sourceRevision : null);
-      return { kind: 'deferred', answer: DEFERRED_PLAN[asked].text, saved: true, question, language: asked, draft: DEFERRED_PLAN[asked].draft };
+      return { kind: 'deferred', answer: DEFERRED_PLAN[asked].text, saved: true, question, language: asked, draft: packFor(asked).status !== 'reviewed' };
     }
     const fact = currentFact(snapshot.encounter, 'care-instruction');
     const instruction = fact && fact.status === 'confirmed' && snapshot.outputs.patient_playback.status === 'current'

@@ -1,7 +1,7 @@
 {
   "code": "ta",
-  "status": "draft",
-  "reviewedBy": null,
+  "status": "reviewed",
+  "reviewedBy": "Pakka team (fluent Hindi and Tamil speakers)",
   "ui": {
     "welcome": "வணக்கம். உங்கள் மொழியில் பேசுங்கள், அல்லது கீழே மொழியைத் தேர்ந்தெடுங்கள்.",
     "chooseLanguage": "மொழியைத் தேர்ந்தெடுங்கள்",
@@ -58,7 +58,7 @@
     "talkingWithDoctor": "மருத்துவருடன் பேசுதல்",
     "waitingForDoctor": "உங்கள் மருத்துவர் இன்னும் சிகிச்சைத் திட்டத்தைப் பகிரவில்லை.",
     "planChanged": "மருத்துவர் திட்டத்தை மாற்றியுள்ளார். புதிய பதிப்புக்காகக் காத்திருங்கள்.",
-    "awaitingReview": "இந்த மொழி இன்னும் சரிபார்க்கப்படவில்லை. {language} இல் காட்டுகிறோம்.",
+    "awaitingReview": "மருந்து அறிவுறுத்தல்கள் இப்போதைக்கு {language} இல் காட்டப்படுகின்றன.",
     "consentDraft": "இந்த ஒப்புதல் உரையை மருத்துவமனை இன்னும் அங்கீகரிக்கவில்லை.",
     "receiptSignIn": "Pakka-வில் உள்நுழைய உங்கள் விவரம்",
     "receiptId": "ஐடி",
