@@ -1,7 +1,7 @@
 # Pakka API contract: scheme help (B8)
 
-**Status:** DRAFT by the frontend (2026-11-30). The backend owns server behaviour and edits this file with `contract:`
-commits; its wording wins.
+**Status:** REVIEWED by the backend (2026-11-30) and implemented on `be/phase7`. Drafted by the frontend. The backend owns
+server behaviour and edits this file with `contract:` commits; its wording wins. Backend changes are in **S8** at the end.
 
 **What it is:** after registering, a patient can find out which government health schemes **might** cover their care
 (for example Ayushman Bharat PM-JAY or a state scheme) and which documents to bring. They answer a few simple questions
@@ -107,7 +107,54 @@ events for the `schemes` kind.
 
 ---
 
+## S8. Backend review (implemented)
+- **S1 validation.** Errors:
+  - English `name` (≤120), `summary` (≤600) and `documents` (≤300) are required.
+  - `source.title` (1–120) and an `https://` `source.url` are required.
+  - `lastCheckedOn` must be `YYYY-MM-DD` and not in the future.
+  - `match.anyOf` needs at least one rule. `question` is one of `ayushmanCard`, `rationCard`, `age70`, and `is` is `yes` | `no`.
+  - `states` must be two-letter codes; `appliesTo` must be `opd` / `admission` without repeats.
+  Warnings:
+  - `lastCheckedOn` is more than 90 days old;
+  - a name, summary or documents text uses promising words ("eligible", "approved", "guaranteed", "assured").
+  An empty list is valid (a hospital may list no schemes).
+- **State codes** are Pakka's own two-letter list: AP AR AS BR CT GA GJ HR HP JH KA KL MP MH MN ML MZ NL OD PB RJ SK TN TG TR UP
+  UK WB AN CH DH DL JK LA LD PY. `answers` for `state` lists them.
+- **The seed** has two generic samples, "Sample: national health insurance scheme (fictional demo entry)" and "Sample: state
+  health scheme (fictional demo entry)". They link official government sites and state no real scheme rules.
+  `fictional: true`; real mode's fictional-content blocker now needs `schemes` published too.
+- **S3 additions:**
+  - `suggestedState` is the state named in the registered place ("Ganjam, Odisha" → `OD`), or `null` when none or several
+    are named. Pre-fill the state question with it.
+  - `answeredAt` (when answered) and `language`.
+  - `answers.visitType` and `answers.age70` are present even before answering. `age70` is `null` when no age is recorded.
+- **Matching, exactly:**
+  - A scheme for another state (when the state is known) is left out.
+  - A scheme for another kind of visit is listed in `notForThisVisit` only when an answer matches it.
+  - A matching scheme with an unknown state goes to `askDesk`. So does a scheme whose only links are `not_sure` answers or
+    an unknown age.
+  - Otherwise a matching scheme is in `mightApply`.
+  - `why` sentences come from a fixed list, for example "You said you have a ration card.", "Your registered age is 70 or
+    more.", "This scheme is for admissions, not OPD visits." and "This scheme depends on your state, which is not known
+    yet.". Hindi and Tamil are drafts (`draft: true`). No result uses "eligible", "approved", "covered" or "guaranteed".
+- **S4:**
+  - An unknown key (including `visitType` or `age70`) is `422 { reason: "invalid" }`.
+  - The same `actionId` again changes nothing, and does not reset a desk check.
+  - Optional `language` in the body sets the language of the returned S3 (default: the visit's language).
+- **S5:** `409 { reason: "not_answered" }` before the patient has answered. Any other outcome value is `422`. A doctor or
+  nurse gets `403`.
+- **S6:** each list item is `{ encounterId, token, name, answeredAt, mightApply: [ids], askDesk: [ids], desk }`. Reading the
+  list is audited as `scheme_help.list_read`.
+- **Live (L1):**
+  - A new topic **`schemes`** (desk, admin) changes when today's answers or desk checks change.
+  - `visit:<id>` also changes on that visit's answers and checks, and when the published schemes change.
+- **Audit:** `scheme_help.answered` (no detail), `scheme_help.desk_checked` (detail `{"outcome": …}` only) and
+  `scheme_help.list_read`. Reading S3 is audited as `scheme_help.read` (visit access). Answers and notes are encrypted at
+  rest and erased with the visit.
+- **Pack keys:** the 17 S2 keys are in en, hi and ta (Hindi and Tamil drafts). English is exactly as in S2.
+
 ## Change log
 | Date | Change |
 | --- | --- |
 | 2026-11-30 | Draft by frontend: S1–S7 (schemes as B13 content with sources and last-checked dates, three questions, "might apply" / "ask the desk" / "not for this visit", desk check, desk list). |
+| 2026-11-30 | Backend review, implemented: S8 (validation, state codes, generic fictional seed, `suggestedState`, exact matching and reasons, replays, `not_answered`, list shape, `schemes` live topic, audit, pack keys). |
