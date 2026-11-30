@@ -1,9 +1,11 @@
 import Link from 'next/link';
 import VitalsPanel from '@/components/care/VitalsPanel';
+import ClaimCaseTimeline from '@/components/claim/ClaimCaseTimeline';
 import Forbidden from '@/components/Forbidden';
 import StaffGate from '@/components/StaffGate';
 import { guardPage } from '@/lib/page-guard';
-import { isVisitId } from '@/lib/visit-id';
+import { isInpatientVisit, isVisitId } from '@/lib/visit-id';
+import { dataMode } from '@/server/config';
 
 export const metadata = { title: 'Vitals | Pakka' };
 
@@ -17,6 +19,7 @@ export default async function NurseVisitPage({ params }: { params: Promise<{ id:
     <h1 className="page-title">Vitals</h1>
     <StaffGate roles={['nurse', 'doctor', 'admin']}>
       <VitalsPanel visitId={id} canRecord />
+      {dataMode() === 'synthetic' && id.startsWith('SYN-') && isInpatientVisit(id) && <ClaimCaseTimeline encounterId={id} />}
     </StaffGate>
     <p className="note"><Link href="/nurse">Back to the queue</Link> · <Link href={`/token/${encodeURIComponent(id)}`}>Token status</Link></p>
   </main>;

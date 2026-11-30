@@ -1,0 +1,38 @@
+.layout { display: grid; grid-template-columns: minmax(300px, 420px) minmax(260px, 1fr); gap: clamp(20px, 4vw, 48px); align-items: start; margin: 32px 0; }
+.phone { border: 2px solid #173f35; border-radius: 32px; background: #fdfdf9; overflow: hidden; box-shadow: 0 18px 55px #173f3524; }
+.display { min-height: 290px; padding: 24px 26px; background: #173f35; color: #fff; }
+.phoneTop { display: flex; justify-content: space-between; gap: 12px; color: #c7e6d7; font-size: .8rem; letter-spacing: .035em; }
+.callTitle { margin-top: 38px; font-size: clamp(1.5rem, 4vw, 2rem); font-weight: 750; letter-spacing: -.03em; }
+.step { margin: 8px 0 16px; color: #c7e6d7; }
+.prompt { font-size: 1.2rem; line-height: 1.48; overflow-wrap: anywhere; }
+.startText { margin-top: 28px; font-size: 1.08rem; line-height: 1.5; color: #dcece3; }
+.draft { display: inline-block; padding: 4px 8px; border-radius: 5px; background: #ffebb5; color: #624400; font-size: .76rem; font-weight: 700; }
+.listen { border: 1px solid #c7e6d7; background: transparent; color: #fff; min-height: 44px; }
+.audioNotice { color: #ffebb5; line-height: 1.4; }
+.startForm, .keypadWrap, .wordsWrap { padding: 24px 26px; }
+.startForm label:not(.agree), .wordsWrap label { display: block; font-weight: 700; }
+.startForm input[type='tel'], .wordsWrap textarea { display: block; width: 100%; min-height: 46px; margin: 8px 0 18px; padding: 12px; border: 1px solid #a8bdb2; border-radius: 9px; background: #fff; color: #183a32; font: inherit; }
+.agree { display: flex; gap: 10px; align-items: flex-start; line-height: 1.45; }
+.agree input { width: 20px; height: 20px; flex: none; margin-top: 2px; }
+.startForm button, .wordsWrap > button, .hangup, .restart { min-height: 48px; }
+.inputLabel { min-height: 42px; margin: 0 0 8px; font-weight: 700; line-height: 1.4; }
+.digits { display: block; min-height: 46px; padding: 6px 10px; border-bottom: 2px solid #708a7d; font-size: 1.45rem; letter-spacing: .13em; text-align: center; }
+.keypad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 20px auto 8px; max-width: 290px; }
+.keypad button { width: 100%; min-height: 58px; margin: 0; border: 1px solid #b7cabd; border-radius: 14px; background: #eef5ef; color: #173f35; font-size: 1.35rem; }
+.keypad button:hover:not(:disabled), .keypad button:focus-visible { background: #d5ebda; outline: 2px solid #173f35; outline-offset: 2px; }
+.keypad button:disabled { opacity: .32; }
+.clear { margin: 6px 0 0; background: transparent; color: #173f35; text-decoration: underline; }
+.wordsWrap textarea { min-height: 95px; resize: vertical; }
+.hangup, .restart { display: block; width: calc(100% - 52px); margin: 0 26px 24px; }
+.hangup { background: #a13032; }
+.details { padding: 20px 4px; }
+.details h2 { margin-top: 0; font-size: 1.35rem; }
+.details ol { padding-left: 22px; line-height: 1.55; }
+.details li { margin-bottom: 12px; }
+.receipt, .ended, .message { margin-top: 22px; padding: 18px; border-radius: 11px; background: #e6f5e9; border-left: 5px solid #168654; line-height: 1.5; overflow-wrap: anywhere; }
+.receipt h3, .ended h3 { margin: 0; }
+.simulatedSms { margin: 16px 0; padding: 12px; border: 1px dashed #71947d; background: #f9fdf9; }
+.ended { background: #fff0ee; border-left-color: #a13032; }
+.message { background: #fff8e6; border-left-color: #bd8b29; }
+@media (max-width: 760px) { .layout { grid-template-columns: 1fr; } .phone { max-width: 480px; margin-inline: auto; width: 100%; } .details { padding-inline: 4px; } }
+@media (prefers-reduced-motion: reduce) { .phone { scroll-behavior: auto; } }

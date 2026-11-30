@@ -50,6 +50,11 @@ export default async function HomePage() {
         <strong>Token board</strong>
         <span>Which tokens are being called now. Token numbers only, never names.</span>
       </Link>
+      {synthetic && <Link className="home-card" href="/phone">
+        <span className="home-icon" aria-hidden="true">☎</span>
+        <strong>Try a phone call</strong>
+        <span>Use a browser simulator to hear prompts, press keypad answers and speak or type registration details. No phone line or SMS is used.</span>
+      </Link>}
     </section>
 
     <section className="panel home-staff" aria-label="Hospital staff">
