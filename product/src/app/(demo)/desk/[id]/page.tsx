@@ -7,7 +7,7 @@ import ClaimCaseTimeline from '@/components/claim/ClaimCaseTimeline';
 import { guardPage } from '@/lib/page-guard';
 import { isInpatientVisit, isVisitId } from '@/lib/visit-id';
 import { dataMode } from '@/server/config';
-import { demoService } from '@/server/demo';
+import { DEMO_CASES, demoService } from '@/server/demo';
 import MitraDesk from './workbench';
 
 export default async function DeskPage({ params }: { params: Promise<{ id: string }> }) {
@@ -26,6 +26,8 @@ export default async function DeskPage({ params }: { params: Promise<{ id: strin
       {available ? <MitraDesk encounterId={id} /> : <ClaimPackUnavailable />}
       {dataMode() === 'synthetic' && id.startsWith('SYN-') && <ClaimCaseTimeline encounterId={id} />}
     </StaffGate>
+    {dataMode() === 'synthetic' && <p className="note">Synthetic demo cases: {DEMO_CASES.map((demo, index) => <span key={demo.id}>{index > 0 && ' · '}
+      {demo.id === id ? <strong>{demo.description}</strong> : <Link href={`/desk/${demo.id}`}>{demo.description}</Link>}</span>)}</p>}
     <p className="note"><Link href={`/doctor/${id}`}>Doctor review</Link> · <Link href={`/case/${id}`}>Shared case record</Link> · This checklist is illustrative and is not an official PM-JAY rule.</p>
   </main>;
 }

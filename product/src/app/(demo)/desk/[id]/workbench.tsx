@@ -171,7 +171,7 @@ export default function MitraDesk({ encounterId }: { encounterId: string }) {
       const attachment = snapshot.attachments.find(item => item.id === document.id);
       const inputId = `file-${document.id}`;
       const reviewerId = `reviewer-${document.id}`;
-      return <div className="fact-box" key={document.id}>
+      return <section className="fact-box" key={document.id} aria-label={document.label}>
         <h2>{document.label}</h2>
         <label htmlFor={inputId}><strong>Attach synthetic {document.name}</strong></label>
         <input id={inputId} type="file" accept={document.acceptedMimeTypes.join(',')} onChange={event => setFiles(previous => ({ ...previous, [document.id]: event.target.files?.[0] ?? null }))} />
@@ -193,7 +193,7 @@ export default function MitraDesk({ encounterId }: { encounterId: string }) {
             onClick={() => void changeAttachment(document, 'review')}>Review {document.name}</button>
           <button type="button" disabled={busy} onClick={() => void changeAttachment(document, 'remove')}>Remove {document.name}</button>
         </>}
-      </div>;
+      </section>;
     })}
     {message && <p role="status">{message}</p>}
   </section>;

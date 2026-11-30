@@ -1,0 +1,76 @@
+{
+  "schemaVersion": 1,
+  "version": "synthetic-1",
+  "illustrative": true,
+  "source": "Illustrative demo checklist, not an official PM-JAY rule",
+  "claimTargetDays": 7,
+  "claimTargetSource": "Illustrative demo reminder, not an official PM-JAY timeline. Load the official rule before real use.",
+  "id": "cataract-iol-demo",
+  "label": "Cataract surgery with intraocular lens",
+  "clinicalFacts": [
+    {
+      "id": "operated-eye",
+      "kind": "procedure_detail",
+      "label": "Doctor-confirmed operated eye",
+      "name": "operated eye",
+      "question": "Which eye was operated on?",
+      "example": "Surgery was on the right eye.",
+      "extractor": "eye_side_v1",
+      "validator": "eye_side_v1"
+    },
+    {
+      "id": "iol-power",
+      "kind": "implant_detail",
+      "label": "Doctor-confirmed lens power",
+      "name": "lens power",
+      "question": "What power of intraocular lens was implanted?",
+      "example": "We implanted a 21.5 dioptre lens.",
+      "extractor": "iol_power_v1",
+      "validator": "iol_power_v1"
+    }
+  ],
+  "documents": [
+    {
+      "id": "iol-sticker",
+      "label": "Actual intraocular lens sticker",
+      "name": "lens sticker",
+      "acceptedMimeTypes": [
+        "image/png",
+        "image/jpeg",
+        "application/pdf"
+      ],
+      "missingText": "Upload the real synthetic lens sticker.",
+      "reviewText": "File attached; inspect and record the power printed on it.",
+      "reviewFields": [
+        {
+          "id": "iol-power",
+          "label": "Power printed on sticker",
+          "placeholder": "21.5 D",
+          "validator": "iol_power_v1",
+          "compareToFactId": "iol-power"
+        }
+      ]
+    },
+    {
+      "id": "operation-note",
+      "label": "Actual operation note",
+      "name": "operation note",
+      "acceptedMimeTypes": [
+        "image/png",
+        "image/jpeg",
+        "application/pdf"
+      ],
+      "missingText": "Upload the real synthetic operation note.",
+      "reviewText": "File attached; inspect and record which eye it names.",
+      "reviewFields": [
+        {
+          "id": "operated-eye",
+          "label": "Eye named in the operation note",
+          "placeholder": "Right eye",
+          "validator": "eye_side_v1",
+          "compareToFactId": "operated-eye"
+        }
+      ]
+    }
+  ]
+}
