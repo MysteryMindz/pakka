@@ -31,7 +31,6 @@ export default function StaffGate({ roles, children }: { roles: Role[]; children
       try {
         const { user: current } = await me();
         if (!live) return;
-        if (current.mustChangePassword) { window.location.assign(`/account/password?next=${encodeURIComponent(window.location.pathname)}`); return; }
         setUser(current);
         setState(roles.includes(current.role) ? 'ok' : 'forbidden');
       } catch (error) {

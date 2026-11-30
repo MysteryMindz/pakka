@@ -21,7 +21,8 @@ export default function LoginForm() {
   async function goOn() {
     const { user } = await me();
     const target = safeNext(next(), homeFor(user));
-    window.location.replace(user.mustChangePassword ? `/account/password?next=${encodeURIComponent(target)}` : target);
+    // A temporary password is only a reminder (PasswordReminder), never a forced detour.
+    window.location.replace(target);
   }
 
   // Already signed in: go straight on.

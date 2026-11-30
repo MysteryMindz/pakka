@@ -65,7 +65,7 @@ export const uiKeys = [
   'navMyVisit', 'navChangePassword', 'navLogOut', 'checkingSignIn', 'noAccess', 'goToYourPage', 'rolePatient',
   'loginTitle', 'loginId', 'loginPassword', 'loginShow', 'loginHide', 'loginButton', 'loginSigningIn', 'loginPatientHint', 'loginWrong',
   'loginLocked', 'loginNote',
-  'pwTitle', 'pwTemporary', 'pwCurrent', 'pwNew', 'pwRepeat', 'pwSubmit', 'pwTooShort', 'pwDifferent', 'pwSame', 'pwWrongCurrent',
+  'pwTitle', 'pwTemporary', 'pwCurrent', 'pwNew', 'pwRepeat', 'pwSubmit', 'pwTooShort', 'pwDifferent', 'pwSame', 'pwWrongCurrent', 'pwReminder', 'pwReminderLater',
   'myVisitsTitle', 'myVisitsNone', 'myVisitsLatest', 'myVisitsToken', 'myVisitsChangePw', 'patientNote', 'repeatSaved', 'guideFictional',
   'schemeFictional', 'schemeNotThisVisit', 'schemeChange',
   'registerTitle', 'registerNote', 'askPageTitle', 'askPageNote',

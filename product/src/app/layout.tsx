@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import Link from 'next/link';
+import PasswordReminder from '@/components/PasswordReminder';
 import './globals.css';
 
 export const metadata: Metadata = {
@@ -18,6 +19,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         <header className="site-header">
           <Link href="/" className="site-home" aria-label="Pakka home">Pakka</Link>
         </header>
+        <PasswordReminder />
         <div id="content" tabIndex={-1}>{children}</div>
       </body>
     </html>

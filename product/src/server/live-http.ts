@@ -35,7 +35,7 @@ function stillAllowed(token: string | null, topics: Topic[]): boolean {
   const needsLogin = topics.some(topic => topic !== 'queue' && topic !== 'content');
   if (!needsLogin) return true;
   const session = authStore().session(token, Date.now(), false);
-  if (!('user' in session) || session.user.mustChangePassword) return false;
+  if (!('user' in session)) return false;
   const { user } = session;
   return topics.every(topic => {
     if (topic === 'queue' || topic === 'content') return true;

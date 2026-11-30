@@ -53,6 +53,6 @@ export default function ChangePasswordPage() {
       {(problem || error) && <p className="turn-error" role="alert">{error ?? problem}</p>}
       <button type="submit" disabled={busy || !user || Boolean(problem) || !current || !next || next !== repeat}>{t('pwSubmit')}</button>
     </form>
-    {user && !user.mustChangePassword && <p className="note"><Link href={homeFor(user)}>Back</Link></p>}
+    {user && <p className="note"><Link href={homeFor(user)}>Back</Link></p>}
   </main>;
 }
