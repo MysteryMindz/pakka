@@ -1,26 +1,108 @@
-# Pakka product build
+# 🛠️ Pakka product: developer guide
 
-This directory is the staged Next.js/TypeScript product. It is the default app in the root Docker Compose setup. It has a keyless main screen, a synthetic inpatient case, a source-linked fact API, doctor review, English patient playback, patient repeat-back, Mitra document review, and a versioned claim-pack PDF. It also has a first English voice-led synthetic OPD registration, nurse queue control, and public token board. All displayed names and cases are synthetic.
+> **New here? Start with the [main README](../README.md)**: what Pakka does, screenshots, setup, configuration and security.
+> This page is for **developers working in `product/`**.
 
-## Baseline before migration
+**Stack:** Next.js 16 (App Router) · React 19 · TypeScript 5.9 · Node.js 24.15+ (`node:sqlite`) · zod · Vitest · Playwright.
 
-On 28 November 2026, `npm test` in the repository root passed 5/5 existing tests. The original app remains runnable through the Compose `legacy` profile on port 3002. The default Compose service points to this product. Docker is unavailable on the development machine; GitHub Actions verified keyless Compose startup on Linux on 29 November.
+---
 
-## Local development
+## ⚡ Everyday commands
 
-Use Node.js 24.15 or newer. Install the pinned dependencies with `npm ci`, then run `npm run dev`. Use `npm run build`, `npm run typecheck`, `npm test`, and `npm run test:e2e` to verify the current slice. No API key is needed for the main screen. The browser test uses installed Chrome.
+Run from `product/`:
 
-Open `/case/SYN-IPD-001` for the shared record, `/doctor/SYN-IPD-001` to propose and confirm a synthetic implant-size fact or fictional medicine instruction, and `/patient/SYN-IPD-001` to hear a published instruction and repeat it back. The doctor box accepts text from Wispr Flow when installed, but Wispr was not exercised by the automated tests. Browser speech playback and recognition are capability checked. The browser test simulated recognition; it did not test real microphone accuracy, audible output, translation, or clinical safety. The phrase extractors accept only narrow English demo grammar and do not validate real clinical text.
+| Command | What it does |
+| --- | --- |
+| `npm ci` | Install the pinned dependencies |
+| `npm run dev` | Dev server on <http://localhost:3000> (keyless, synthetic) |
+| `npm run build` · `npm start` | Production build and server |
+| `npm test` | Unit, service and HTTP tests (Vitest) |
+| `npm run typecheck` | `tsc --noEmit` |
+| `npm run test:e2e` | Browser tests in real Chrome (Playwright); first run `npx playwright install chrome` |
+| `npm run create-user -- …` | Create the first admin, staff or a test patient (see the main README) |
+| `npm run backup` · `npm run restore -- <file.pkb>` | Encrypted backup and restore |
 
-Open `/h/demo-ggh/register` for one-question-at-a-time English voice registration. The transcript is reviewed before saving, each accepted value keeps its exact source words, and a full read-back precedes confirmation. A confirmed synthetic OPD visit gets a token; it never creates a PM-JAY claim. The department and room are illustrative suggestions requiring staff review. `/nurse` calls the next token from a local staff-controlled queue, `/board` shows tokens without names, and `/token/{id}` updates the patient's status. The small English danger-phrase list blocks registration and tells the patient to seek emergency staff; it is not a validated triage system. Demo queue controls have no authentication and are unsuitable for real hospital use. Browser speech recognition was simulated in tests, not checked with real speakers, accents, noise, or multilingual speech.
-The danger phrase now creates a **synthetic nurse inbox alert**, and a demo nurse can acknowledge it. The patient page says when alert delivery fails; even a delivered demo alert is not an emergency dispatch. `/h/demo-ggh/ask` answers practical questions only from `seed/hospital-info.json`, shows the source version, and refers unknown or clinical questions to staff. The hospital layout is fictional. No real nurse, hospital, or emergency service receives these alerts.
+**Before every pull request:** `npm test`, `npm run typecheck`, `npm run build`, `npm run test:e2e`, plus `npm test` at the
+repository root. CI runs the same, keyless.
 
-The patient repeat-back comparison flags missing or different medicine details for clinician review. Repeating the expected words does not establish that a person understood them. An instruction correction makes prior playback and repeat-back stale.
+---
 
-On the same patient page, a care-plan question can be spoken through supported browser recognition or typed, then reviewed before asking. Narrow questions about the current doctor-confirmed fictional instruction receive a source-linked answer. Anything outside that instruction is saved verbatim for the doctor view; the app gives no new medical advice. The grammar can capture **before food** or **after food** only when the doctor explicitly says it. It does not capture interactions, follow-up visits, multiple medicines, or other real care-plan details, so those questions are deferred. A correction makes the prior instruction unavailable for answers until it is reviewed and published again.
+## 🧱 How the code is organised
 
-The Ayushman desk at `/desk/SYN-IPD-001` compares a doctor-confirmed stent size with an uploaded PNG/JPEG/PDF label. Uploads store real bytes in the local SQLite database; they start unreviewed, and the demo Mitra must inspect the file and enter the size printed on it. A mismatch remains blocked until the doctor confirms a correction. Removing or replacing the file removes its review. The checklist is explicitly illustrative, **not an official PM-JAY rule**; the reviewer name is a demo label, not authenticated identity, and the app cannot verify that the typed size truly appears on the file.
+```text
+src/
+├── app/            Pages and API routes
+│   ├── (demo)/     doctor, patient, desk and case pages (route group; the URL has no "(demo)")
+│   ├── h/demo-ggh/ kiosk: register, ask
+│   ├── admin/ login/ account/ nurse/ token/ board/ phone/
+│   └── api/        one folder per endpoint; thin: parse → guard → call a service → JSON
+├── components/     Shared React UI (client components)
+│   ├── care/       care plan, guide, questions, conversation, vitals, summary, scheme help
+│   ├── content/    hospital-content editor
+│   ├── claim/ phone/   claim case timeline, phone simulator
+│   └── *.tsx       mic button, language picker, sign-in gate (StaffGate), consent, receipt…
+├── lib/
+│   ├── client/     browser-only: typed API clients (*-api.ts), speech (speak.ts), live updates
+│   │               (use-live.ts), language (use-language.ts, patient-text.ts)
+│   ├── page-guard.ts   server check for pages (role and own visit) before rendering
+│   └── visit-id.ts     visit id shape checks (SYN-OPD-…, OPD-…, IPD-…)
+├── domain/         Pure rules, no I/O: registration, dose guard, teach-back, guide, vitals,
+│                   schemes, consent, languages, content validation…
+└── server/         Services and storage: auth, sessions and audit, encryption (data-crypto),
+                    SQLite stores, live events, housekeeping, real-mode checks, providers
+                    (adapters/: Claude, Groq, Sarvam)
+```
 
-After both checks are ready, the demo doctor can type a name and registration number to acknowledge the current record version. The Mitra can then download a one-page PDF with the source words, checklist version, file hash, review details, and synthetic status. Any relevant edit makes the acknowledgment stale and blocks a new export. Previously downloaded PDFs cannot be revoked; each states its generation revision. The current PDF font supports English/Roman-script content only and refuses unsupported scripts instead of losing exact source words. The footer describes automated checks and a synthetic acknowledgment; no AI model or authenticated clinical verification is active yet.
+**Rule of thumb:** the **server owns every rule and permission**; `domain/` holds the rules as pure functions; screens only
+show, speak and collect words. The browser never imports `domain/` or `server/` code at runtime (type-only imports are fine).
 
-The [core runbook](docs/core-runbook.md) provides the complete synthetic demo steps and reset command. The implementation design is [here](../docs/superpowers/specs/2026-11-28-pakka-system-design.md), and the core task plan is [here](../docs/superpowers/plans/2026-11-28-pakka-core.md).
+---
+
+## 📏 Conventions that keep the app safe
+
+- **Contracts first.** Every endpoint is described in `../docs/api-contract-*.md` before it is built. Change the contract in a
+  commit starting `contract:`, then the code.
+- **Role from the session, never the request.** API routes call the guards in `server/auth.ts`; pages call `guardPage()` from
+  `lib/page-guard.ts`. Patients pass only for their own visit.
+- **Writes are safe to repeat.** Send a fresh `actionId` (UUID) with every write, and `expectedRevision` where the contract
+  asks; a `409` means someone else changed it, so re-read and show the new state.
+- **Text comes from the language packs.** Patient-facing text uses `usePatientText()` / the pack keys in `seed/i18n/*.json`;
+  never hard-code the language list (read `GET /api/languages`). Clinical labels use the **playback** language's pack.
+- **Live updates:** `useLive(['visit:<id>'], refresh)` re-reads on change and keeps a 30-second safety refresh.
+- **Fixed wording:** never "understood", "eligible", "approved" or "covered" in patient-facing results.
+- **No secrets in git:** `.env.local`, `data/` and `tests/browser/.auth/` are ignored. Keep it that way.
+
+---
+
+## 🧪 Tests
+
+| Folder | Runner | What it covers |
+| --- | --- | --- |
+| `tests/domain/` | Vitest | Pure rules: parsing, dose guard, teach-back, vitals ranges, scheme matching… |
+| `tests/server/` | Vitest | Services and stores: auth, encryption, retention, erasure, backups, providers |
+| `tests/http/` | Vitest | API routes against each contract, including guards and error codes |
+| `tests/browser/` | Playwright | Every role's journey in real Chrome, phone-size layouts, **axe accessibility**, live updates |
+
+**Browser tests** use their own database (`data/e2e/pakka-e2e.db`), create one test account per staff role in global setup,
+and sign patients in with the ID and password from their registration slip. `PW_PORT` sets the port; with `CI` set they run on
+`next start`. `PW_SCREENSHOTS=1 npx playwright test screenshots` regenerates the README screenshots.
+
+---
+
+## ➕ Adding things
+
+- **A language:** add `seed/i18n/<code>.json` (every UI key, `status: "draft"` until a fluent reviewer checks it) and register
+  it in `domain/languages.ts`. Screens pick it up from `GET /api/languages`.
+- **A patient-facing string:** add the key to every pack in `seed/i18n/` and use `t('key')` from `usePatientText()`; keep an
+  English fallback in `lib/client/patient-text.ts`.
+- **An endpoint:** contract → domain function and tests → service → `app/api/.../route.ts` with the guard → typed client in
+  `lib/client/` → screen → browser test.
+- **Hospital content** (departments, rooms, answers, schemes) is **data, not code**: admins edit it in `/admin` → Hospital
+  content. The shipped seed in `seed/content/` is fictional.
+
+---
+
+## 🗂️ More
+
+- [Main README](../README.md) · [Build plan](../docs/round2-build-plan.md) · [Core runbook](docs/core-runbook.md)
+- API contracts: [`../docs/`](../docs/)
