@@ -343,17 +343,21 @@ A **✦ Pakka assistant** button sits on every staff screen. Speak (🎤) or typ
 | --- | --- |
 | *"What is missing on IPD-001?"* | Answers from the record: open checklist items, admission form status, care team |
 | *"Open the admission form for IPD-002"* · *"admission form kholo IPD-002 ka"* | **Opens the page straight away** |
-| *"Send the missing stent detail for IPD-001 to Nurse Ravi, urgent"* | Prepares the task (recipient, message, priority): **tap "Send task"** |
-| *"Assign this case to me"* | Prepares the care-team change: **tap "Assign"** |
+| *"Send the missing stent detail for IPD-001 to Nurse Ravi, urgent"* · *"Create a task for the nurse to check the stent label on IPD 1"* | Prepares the task (recipient, message, priority): **tap "Send task"** |
+| *"BP 150 by 95, pulse 112, SpO2 89 for IPD-002"* (nurse or doctor) | Reads the vitals with the same checks as the nurse screen: **tap "Save vitals"**. Urgent readings alert the nurse and doctor |
+| *"Assign this case to me"* · *"Assign IPD-001 to Dr Meera"* | Prepares the care-team change: **tap "Assign"** |
+| *"Fill the admission form for IPD-002"* | **Opens the form.** The patient speaks their own answers there |
 
-- **It prepares; you decide.** Opening a page happens by itself, while sending a task or assigning a case takes one tap. Both go
+- **It prepares; you decide.** Opening a page happens by itself, while a task, vitals or an assignment takes one tap. Each goes
   through the same APIs and permission checks as the buttons.
+- **The rules back the AI up.** If the AI answers but prepares nothing usable, the rules prepare the task, vitals or
+  assignment instead.
 - **It can never** confirm a clinical fact, sign off a claim, witness consent, fill a patient's answers, give medical advice or
   predict approval. It offers to open the page where you do that yourself.
 - **Every proposed action is checked** on the server: a real case, a real active staff member, and a page and change your
   role may make. Anything else is dropped, and the assistant says so.
-- **AI: Sarvam, then Groq, then rules.** Without any AI key, rules still handle "what is missing", "open …", "send … to …" and
-  "assign to me". With real patient data, nothing about a case is sent to an AI: only the rules run.
+- **AI: Sarvam, then Groq, then rules.** Without any AI key, rules still handle "what is missing", "open …", "send … to …",
+  "create a task …", spoken vitals and "assign … to …". With real patient data, nothing about a case is sent to an AI: only the rules run.
 
 ## 🤝 Staff tasks and the care team
 

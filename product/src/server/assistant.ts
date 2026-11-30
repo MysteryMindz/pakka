@@ -7,7 +7,9 @@
 import * as z from 'zod/v4';
 import { evaluateClaim } from '../domain/claims';
 import { formStatus, formTemplate } from '../domain/forms';
-import { parseTaskCommand, visitIdIn, type TaskRecipient } from '../domain/task-routing';
+import { parseTaskCommand, visitIdIn, withoutVisitId, type TaskRecipient } from '../domain/task-routing';
+import { parseVitals, type VitalReading } from '../domain/vitals';
+import { visitAge } from './vitals-http';
 import { visitIdForMode } from './visit-ids';
 import type { SessionUser } from './auth-store';
 import { authStore } from './auth';
@@ -21,7 +23,9 @@ import { aiProvider } from './providers';
 export type AssistantAction =
   | { kind: 'open'; path: string; label: string }
   | { kind: 'task'; visitId: string; recipient: { id: string; name: string; role: string }; title: string; message: string; priority: 'normal' | 'urgent'; label: string }
-  | { kind: 'assign'; visitId: string; role: CareTeamRole; user: { id: string; name: string }; label: string };
+  | { kind: 'assign'; visitId: string; role: CareTeamRole; user: { id: string; name: string }; label: string }
+  /** Readings the nurse or doctor said, checked by the vitals parser; saved through the vitals API on one tap. */
+  | { kind: 'vitals'; visitId: string; exactText: string; readings: VitalReading[]; urgent: boolean; label: string };
 
 export interface AssistantReply { reply: string; actions: AssistantAction[]; provider: string }
 
@@ -90,7 +94,13 @@ function caseSummary(facts: CaseFacts): string {
 
 // ---- Checking proposed actions --------------------------------------------------------------------------------
 
-type Proposed = { kind?: unknown; path?: unknown; visitId?: unknown; recipientId?: unknown; message?: unknown; priority?: unknown; role?: unknown; userId?: unknown };
+type Proposed = { kind?: unknown; path?: unknown; visitId?: unknown; recipientId?: unknown; message?: unknown; priority?: unknown; role?: unknown; userId?: unknown; exactText?: unknown };
+
+/** A person by id, or (from an AI) by their exact username or name. */
+const person = (staff: TaskRecipient[], value: unknown) => typeof value !== 'string' ? undefined
+  : staff.find(item => item.id === value) ?? staff.find(item => item.username === value || item.name.toLowerCase() === value.trim().toLowerCase());
+
+const VITAL_NAMES: Record<string, string> = { bp: 'BP', pulse: 'pulse', temperature: 'temperature', spo2: 'SpO2', rr: 'breathing rate', weight: 'weight', height: 'height', sugar: 'blood sugar' };
 
 function checkAction(raw: Proposed, user: SessionUser, visitId: string | null, staff: TaskRecipient[]): AssistantAction | null {
   if (raw.kind === 'open' && typeof raw.path === 'string') {
@@ -100,8 +110,17 @@ function checkAction(raw: Proposed, user: SessionUser, visitId: string | null, s
   // Every case id goes through the same reading ("IPD-001" is the synthetic SYN-IPD-001).
   const target = typeof raw.visitId === 'string' && raw.visitId.trim() ? visitFrom(raw.visitId, null) : visitId;
   if (!target || !demoService().get(target)) return null;
+  if (raw.kind === 'vitals' && typeof raw.exactText === 'string') {
+    if (!['nurse', 'doctor'].includes(user.role)) return null;
+    const exactText = withoutVisitId(raw.exactText).slice(0, 500);
+    const parse = parseVitals(exactText, visitAge(target));
+    if (!exactText || parse.problems.length || !parse.readings.length) return null;
+    const shown = parse.readings.map(reading => `${VITAL_NAMES[reading.kind] ?? reading.kind} ${reading.value} ${reading.unit}${reading.flag === 'urgent' ? ' (urgent)' : ''}`).join(', ');
+    return { kind: 'vitals', visitId: target, exactText, readings: parse.readings, urgent: parse.urgent,
+      label: `Save vitals for ${target}: ${shown}${parse.urgent ? '. Urgent readings alert the nurse and doctor.' : ''}` };
+  }
   if (raw.kind === 'task') {
-    const recipient = staff.find(item => item.id === raw.recipientId);
+    const recipient = person(staff, raw.recipientId);
     const message = typeof raw.message === 'string' ? raw.message.trim().slice(0, 500) : '';
     if (!recipient || recipient.id === user.id || !message) return null;
     const priority = raw.priority === 'urgent' ? 'urgent' : 'normal';
@@ -109,7 +128,8 @@ function checkAction(raw: Proposed, user: SessionUser, visitId: string | null, s
       message, priority, label: `Send a task to ${recipient.name} (${recipient.role}) about ${target}${priority === 'urgent' ? ', urgent' : ''}: “${message}”` };
   }
   if (raw.kind === 'assign' && (raw.role === 'doctor' || raw.role === 'desk') && typeof raw.userId === 'string') {
-    const assignee = staff.find(item => item.id === raw.userId && item.role === raw.role);
+    const named = person(staff, raw.userId);
+    const assignee = named?.role === raw.role ? named : undefined;
     const current = careTeamStore().current(target)[raw.role]?.id ?? null;
     if (!assignee || current === assignee.id || !assignmentAllowed(user, raw.role, assignee.id, current)) return null;
     return { kind: 'assign', visitId: target, role: raw.role, user: { id: assignee.id, name: assignee.name },
@@ -120,24 +140,46 @@ function checkAction(raw: Proposed, user: SessionUser, visitId: string | null, s
 
 // ---- Without AI: rules for the common requests -----------------------------------------------------------------
 
+const TASK_REQUEST = /\b(?:send|forward|ask|tell|remind|ping|notify|message)\b[\s\S]*\bto\b|\b(?:create|make|write|add|raise|new)\b.{0,20}\b(?:task|reminder)\b/i;
+const VITALS_WORDS = /\b(?:vitals?|bp|blood pressure|pulse|spo2|sp o2|oxygen|temperature|temp|sugar|weight|breathing rate)\b/i;
+
 function byRules(text: string, user: SessionUser, visitId: string | null, staff: TaskRecipient[], facts: CaseFacts | null): { reply: string; actions: Proposed[] } {
-  if (/\b(send|forward|ask|tell|remind)\b/i.test(text) && /\bto\b/i.test(text)) {
+  // Readings said with numbers ("BP 150 by 95, pulse 112 for IPD-002"): a vitals card, saved on one tap.
+  const readings = withoutVisitId(text);
+  if (VITALS_WORDS.test(readings) && /\d/.test(readings) && !TASK_REQUEST.test(text)) {
+    if (!['nurse', 'doctor'].includes(user.role)) return { reply: 'Only a nurse or a doctor can record vitals.', actions: [] };
+    if (!visitId) return { reply: 'Which case? For example: BP 120 by 80, pulse 72 for IPD-002.', actions: [] };
+    const problems = parseVitals(readings, visitAge(visitId)).problems;
+    if (problems.length) return { reply: `Check the readings: ${problems.map(problem => problem.message).join(' ')}`, actions: [] };
+    return { reply: 'Here are the readings. Check them, then tap to save.', actions: [{ kind: 'vitals', visitId, exactText: readings }] };
+  }
+  if (TASK_REQUEST.test(text)) {
     const parsed = parseTaskCommand(text, staff.filter(item => item.id !== user.id));
     if (parsed.status === 'ready') return { reply: 'Here is the task. Check it, then tap to send.', actions: [{ kind: 'task', visitId: visitId ?? parsed.encounterId, recipientId: parsed.recipient.id,
       message: parsed.message, priority: parsed.priority }] };
     return { reply: parsed.problem, actions: [] };
+  }
+  // "Assign IPD-001 to Dr Meera", "make Anu the Mitra": the person named, when they can hold that role.
+  if (/\b(?:assign|make)\b/i.test(text)) {
+    const named = parseTaskCommand(text, staff.filter(item => item.id !== user.id && (item.role === 'doctor' || item.role === 'desk')));
+    if (named.status === 'ready') return { reply: `Tap to make ${named.recipient.name} the ${named.recipient.role === 'doctor' ? 'treating doctor' : 'Ayushman Mitra'}.`,
+      actions: [{ kind: 'assign', visitId, role: named.recipient.role, userId: named.recipient.id }] };
   }
   if (/\b(assign|take)\b.*\b(me|myself|this case)\b|\bi(?:'m| am) the (treating )?doctor\b/i.test(text)) {
     const role: CareTeamRole | null = user.role === 'doctor' ? 'doctor' : user.role === 'desk' ? 'desk' : null;
     if (!role) return { reply: 'Only a doctor or the Ayushman desk can take a case for themselves.', actions: [] };
     return { reply: 'Tap to take this case.', actions: [{ kind: 'assign', visitId, role, userId: user.id }] };
   }
-  if (/\b(open|go to|show|take me)\b/i.test(text)) {
+  // "Fill the admission form": it opens the form. The patient's own answers are never filled in for them.
+  const filling = /\b(?:fill|complete|continue|start)\b/i.test(text);
+  if (filling || /\b(open|go to|show|take me)\b/i.test(text)) {
     const page = pagesFor(user.role as Role, visitId).find(item => item.words.test(text));
-    return page ? { reply: `Opening ${page.label}.`, actions: [{ kind: 'open', path: page.path }] } : { reply: 'Which page? For example: open the admission form for IPD-002.', actions: [] };
+    if (page) return { reply: filling && page.key === 'admission_form'
+      ? 'Opening the admission form. The patient speaks their own answers there; I can’t fill them in.' : `Opening ${page.label}.`, actions: [{ kind: 'open', path: page.path }] };
+    return { reply: 'Which page? For example: open the admission form for IPD-002.', actions: [] };
   }
   if (facts) return { reply: caseSummary(facts), actions: [] };
-  return { reply: 'I can open pages, prepare tasks, assign cases to you and tell you what is missing on a case. Try: “What is missing on IPD-001?”', actions: [] };
+  return { reply: 'I can open pages, prepare tasks, save vitals you say, assign cases and tell you what is missing on a case. Try: “What is missing on IPD-001?”', actions: [] };
 }
 
 // ---- With AI ----------------------------------------------------------------------------------------------------
@@ -150,11 +192,12 @@ Rules:
 - You may not confirm clinical facts, sign off claims, witness consent, fill a patient's answers, give medical advice or predict claim approval. If asked, say the user must do it on the page, and propose opening that page.
 - Use only paths from CONTEXT.pages, recipient ids from CONTEXT.staff, and case ids from CONTEXT.
 - For "assign to me" use the user's own id.
-- When asked to send, ask or tell someone something, prepare one task with a clear message in plain words and reply with one sentence saying the task is ready to send. Do not question the request.
+- When asked to send, ask or tell someone something, or to create a task, prepare one task with a clear message in plain words and reply with one sentence saying the task is ready to send. Do not question the request.
+- When a nurse or doctor says vital signs with numbers (BP, pulse, SpO2, temperature, breathing rate, sugar, weight), prepare one vitals action whose exactText is the readings exactly as they said them. Pakka checks the numbers.
 - Propose only the actions the request asks for (at most one page to open).
 
 Reply with JSON only, exactly this shape:
-{"reply":"...","actions":[{"kind":"open","path":"..."} | {"kind":"task","visitId":"...","recipientId":"...","message":"...","priority":"normal|urgent"} | {"kind":"assign","visitId":"...","role":"doctor|desk","userId":"..."}]}`;
+{"reply":"...","actions":[{"kind":"open","path":"..."} | {"kind":"task","visitId":"...","recipientId":"...","message":"...","priority":"normal|urgent"} | {"kind":"assign","visitId":"...","role":"doctor|desk","userId":"..."} | {"kind":"vitals","visitId":"...","exactText":"..."}]}`;
 
 const ReplySchema = z.object({ reply: z.string().max(1200), actions: z.array(z.record(z.string(), z.unknown())).max(5) });
 
@@ -179,10 +222,17 @@ export async function runAssistant(user: SessionUser, text: string, currentPath:
     const parsed = ReplySchema.safeParse(await ai.assistJson(ASSISTANT_PROMPT, { request: text, CONTEXT: context }).catch(() => null));
     if (parsed.success) { reply = parsed.data.reply.trim(); proposed = parsed.data.actions as Proposed[]; provider = ai.name; }
   }
-  if (!reply) ({ reply, actions: proposed } = byRules(text, user, facts?.exists ? visitId : null, staff, facts));
-
-  const actions = proposed.map(item => checkAction(item, user, facts?.exists ? visitId : null, staff)).filter((item): item is AssistantAction => item !== null);
-  // The AI proposed something this user may not do (or that does not exist): say so rather than show nothing.
+  const caseId = facts?.exists ? visitId : null;
+  const check = (items: Proposed[]) => items.map(item => checkAction(item, user, caseId, staff)).filter((item): item is AssistantAction => item !== null);
+  if (!reply) ({ reply, actions: proposed } = byRules(text, user, caseId, staff, facts));
+  let actions = check(proposed);
+  // The AI answered but prepared nothing usable: the rules may still prepare the task, vitals or assignment asked for.
+  if (!actions.length && provider !== 'rules') {
+    const rules = byRules(text, user, caseId, staff, facts);
+    const ruleActions = check(rules.actions);
+    if (ruleActions.length) { reply = rules.reply; actions = ruleActions; proposed = rules.actions; provider = 'rules'; }
+  }
+  // Something was proposed that this user may not do (or that does not exist): say so rather than show nothing.
   if (proposed.length && !actions.length) reply = `${reply} (I could not prepare that action: check the case, the person or your role.)`;
   return { reply, actions: actions.slice(0, 3), provider };
 }

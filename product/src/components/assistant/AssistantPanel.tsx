@@ -12,12 +12,14 @@ import styles from './assistant.module.css';
 type Action =
   | { kind: 'open'; path: string; label: string }
   | { kind: 'task'; visitId: string; recipient: { id: string; name: string; role: string }; title: string; message: string; priority: 'normal' | 'urgent'; label: string }
-  | { kind: 'assign'; visitId: string; role: 'doctor' | 'desk'; user: { id: string; name: string }; label: string };
+  | { kind: 'assign'; visitId: string; role: 'doctor' | 'desk'; user: { id: string; name: string }; label: string }
+  | { kind: 'vitals'; visitId: string; exactText: string; readings: unknown[]; urgent: boolean; label: string };
 interface Reply { reply: string; actions: Action[]; provider: string }
 type CardState = 'ready' | 'busy' | 'done' | 'failed';
 
 const newId = () => (typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`);
-const examples = ['What is missing on IPD-001?', 'Open the admission form for IPD-002', 'Send the missing stent detail for IPD-001 to the nurse, urgent', 'Assign this case to me'];
+const examples = ['What is missing on IPD-001?', 'Open the admission form for IPD-002', 'Send the missing stent detail for IPD-001 to the nurse, urgent',
+  'BP 150 by 95, pulse 112 for IPD-002', 'Assign this case to me'];
 
 export default function AssistantPanel() {
   const router = useRouter();
@@ -61,7 +63,11 @@ export default function AssistantPanel() {
     setCards(previous => ({ ...previous, [index]: { state: 'busy', note: '' } }));
     try {
       if (action.kind === 'open') { router.push(action.path); setCards(previous => ({ ...previous, [index]: { state: 'done', note: 'Opened.' } })); return; }
-      const response = action.kind === 'task'
+      // Vitals go through the same save as the nurse's screen: the readings must still match the words.
+      const response = action.kind === 'vitals'
+        ? await fetch(`/api/visits/${encodeURIComponent(action.visitId)}/vitals`, { method: 'POST', headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ exactText: action.exactText, readings: action.readings, actionId: newId() }) })
+        : action.kind === 'task'
         ? await fetch('/api/tasks', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({
           encounterId: action.visitId, recipientId: action.recipient.id, title: action.title, message: action.message, transcript: asked,
           priority: action.priority, confirmed: true, actionId: newId() }) })
@@ -69,7 +75,8 @@ export default function AssistantPanel() {
           body: JSON.stringify({ role: action.role, userId: action.user.id }) });
       const body = await response.json().catch(() => ({})) as { error?: string };
       if (!response.ok) throw new Error(body.error || 'That could not be done.');
-      setCards(previous => ({ ...previous, [index]: { state: 'done', note: action.kind === 'task' ? `Sent to ${action.recipient.name}.` : 'Assigned.' } }));
+      setCards(previous => ({ ...previous, [index]: { state: 'done', note: action.kind === 'task' ? `Sent to ${action.recipient.name}.` : action.kind === 'vitals'
+        ? (action.urgent ? 'Saved. The nurse and doctor were alerted.' : 'Saved.') : 'Assigned.' } }));
       router.refresh();
     } catch (problem) {
       setCards(previous => ({ ...previous, [index]: { state: 'failed', note: problem instanceof Error ? problem.message : 'That could not be done.' } }));
@@ -82,7 +89,7 @@ export default function AssistantPanel() {
     </button>
     {open && <section id="pakka-assistant" className={styles.panel} role="dialog" aria-label="Pakka assistant" data-testid="assistant">
       <header className={styles.head}>
-        <div><strong>Pakka assistant</strong><p>Ask, or tell it what to do. You tap to confirm anything that changes a record.</p></div>
+        <div><strong>Pakka assistant</strong><p>Ask, or tell it what to do: send a task, save vitals, assign a case, open a page. You tap to confirm anything that changes a record.</p></div>
         <button type="button" className={styles.close} aria-label="Close assistant" onClick={() => setOpen(false)}>×</button>
       </header>
 
@@ -103,7 +110,7 @@ export default function AssistantPanel() {
               {card?.state === 'done' ? <p className={styles.done} role="status">✓ {card.note}</p>
                 : <div className={styles.cardButtons}>
                   <button type="button" className="accent-button" disabled={card?.state === 'busy'} onClick={() => void run(action, index)}>
-                    {action.kind === 'open' ? 'Open' : action.kind === 'task' ? 'Send task' : 'Assign'}</button>
+                    {action.kind === 'open' ? 'Open' : action.kind === 'task' ? 'Send task' : action.kind === 'vitals' ? 'Save vitals' : 'Assign'}</button>
                   {card?.state === 'failed' && <span className={styles.error} role="alert">{card.note}</span>}
                 </div>}
             </div>;

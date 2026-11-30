@@ -89,3 +89,40 @@ describe('the staff assistant with AI', () => {
     expect((await runAssistant(desk, 'What is missing on IPD-001?', null)).provider).toBe('rules');
   });
 });
+
+describe('the staff assistant fills what it is asked to', () => {
+  it('prepares a task from "create a task" and "write a task" requests', async () => {
+    const created = await runAssistant(doctor, 'Create a task for the nurse to check the stent label on IPD 001', null);
+    expect(created.actions).toMatchObject([{ kind: 'task', visitId: 'SYN-IPD-001', recipient: { id: nurse.id }, message: 'Check the stent label on IPD 001' }]);
+    const written = await runAssistant(doctor, 'Write a task to nurse: check vitals on IPD-002', null);
+    expect(written.actions).toMatchObject([{ kind: 'task', visitId: 'SYN-IPD-002', recipient: { id: nurse.id }, message: 'Check vitals on IPD-002' }]);
+  });
+
+  it('prepares vitals said with numbers, checked by the vitals parser, for a nurse or doctor only', async () => {
+    const said = await runAssistant(nurse, 'BP 150 by 95, pulse 112 for IPD-002', null);
+    expect(said.actions).toHaveLength(1);
+    expect(said.actions[0]).toMatchObject({ kind: 'vitals', visitId: 'SYN-IPD-002', exactText: 'BP 150 by 95, pulse 112' });
+    expect(said.actions[0].label).toContain('BP 150/95 mmHg');
+    expect((await runAssistant(desk, 'Record vitals BP 120/80 for IPD-002', null)).reply).toMatch(/Only a nurse or a doctor/);
+    expect((await runAssistant(nurse, 'pulse 72 80 for IPD-002', null)).reply).toMatch(/Check the readings/);
+  });
+
+  it('opens the form when asked to fill it, and never fills the patient\'s answers', async () => {
+    const result = await runAssistant(nurse, 'Fill the admission form for IPD-002', null);
+    expect(result.actions).toMatchObject([{ kind: 'open', path: '/forms/admission/SYN-IPD-002' }]);
+    expect(result.reply).toMatch(/can’t fill them in/);
+  });
+
+  it('assigns the person named, not only "me"', async () => {
+    const result = await runAssistant(desk, 'Assign IPD-001 to Dr Meera', null);
+    expect(result.actions).toMatchObject([{ kind: 'assign', visitId: 'SYN-IPD-001', role: 'doctor', user: { id: doctor.id } }]);
+  });
+
+  it('uses the rules when the AI answers but prepares nothing usable', async () => {
+    (globalThis as Global).pakkaAi = { name: 'sarvam', extractFields: async () => null, translate: async () => null,
+      assistJson: async () => ({ reply: 'I can help with that.', actions: [] }) };
+    const result = await runAssistant(doctor, 'Send the missing stent detail for IPD-001 to the nurse', null);
+    expect(result.provider).toBe('rules');
+    expect(result.actions).toMatchObject([{ kind: 'task', recipient: { id: nurse.id } }]);
+  });
+});

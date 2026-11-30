@@ -44,6 +44,14 @@ export function visitIdIn(text: string): string | null {
   return spokenCase ? `IPD-${spokenCase.padStart(3, '0')}` : null;
 }
 
+/** The words without the case they name ("BP 150 by 95 for IPD-002" → "BP 150 by 95"), so its digits are not read as values. */
+export function withoutVisitId(text: string): string {
+  return clean(text
+    .replace(/\s*\b(?:for|on|of|in)?\s*\b(?:SYN[\s-]*)?(?:OPD|IPD)[\s-]*[A-Za-z0-9-]*\d[A-Za-z0-9-]*\b\s*:?/gi, ' ')
+    .replace(/\s*\b(?:for|on|of|in)?\s*\bcase\s*(?:number\s*)?\d{1,3}\b\s*:?/gi, ' '))
+    .replace(/\s+([,.!?])/g, '$1').replace(/^[,:\s]+|[,:\s]+$/g, '');
+}
+
 interface Mention { recipient: TaskRecipient; start: number; end: number; }
 
 /** Where each person is named: their full name, username, or a first name no one else on the list shares. */
@@ -81,6 +89,9 @@ function taskMessage(text: string, mention: Mention | null): string {
     message = message.replace(URGENT, '');
   }
   message = message.replace(/^\s*(?:please\s+)?(?:send|forward|route|share|pass)\s+(?:on\s+)?(?:this|that|it|the\s+request|the\s+task)?\s*/i, '');
+  // "Create a task for the nurse to check the label" → "Check the label".
+  const created = /^\s*(?:please\s+)?(?:create|make|write|add|raise)\s+(?:(?:a|an|new)\s+)*(?:task|reminder)\b\s*(?:for|to)?\s*[:,-]?\s*(?:to\s+)?/i;
+  message = message.replace(created, '');
   message = clean(message).replace(/^[:,-]\s*/, '').replace(/\s+([,.!?])/g, '$1').replace(/[,\s]+$/, '');
   return message ? capitalized(message) : DEFAULT_MESSAGE;
 }
