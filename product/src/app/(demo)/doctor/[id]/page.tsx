@@ -1,4 +1,6 @@
 import Link from 'next/link';
+import FormStatusPanel from '@/components/forms/FormStatusPanel';
+import { formTemplate } from '@/domain/forms';
 import { isInpatientVisit, isVisitId } from '@/lib/visit-id';
 import ClaimPackUnavailable from '@/components/ClaimPackUnavailable';
 import Forbidden from '@/components/Forbidden';
@@ -31,6 +33,7 @@ export default async function DoctorPage({ params }: { params: Promise<{ id: str
         <DoctorVisit visitId={id} />
         <DoctorCareQuestions encounterId={id} />
         {inpatient && <CareTeamPanel visitId={id} />}
+        {inpatient && <FormStatusPanel template={formTemplate('admission')!} visitId={id} />}
         {/* The implant and claim sign-off runs on an illustrative demo rule: synthetic data only. */}
         {inpatient && (dataMode() === 'synthetic' ? <DoctorWorkbench encounterId={id} /> : <ClaimPackUnavailable />)}
       </StaffGate>

@@ -71,6 +71,8 @@ export const uiKeys = [
   'registerTitle', 'registerNote', 'askPageTitle', 'askPageNote',
   // The printed QR poster at the entrance (B13): all three languages appear on one sheet.
   'posterTitle', 'posterScan', 'posterHelp',
+  // Hands-free voice: Pakka listens after each question and sends after a visible countdown that can be stopped.
+  'handsFree', 'sendingIn', 'stopToEdit',
 ] as const;
 export type UiKey = typeof uiKeys[number];
 

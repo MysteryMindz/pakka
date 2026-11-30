@@ -87,3 +87,17 @@ export async function speak(text: string, language: Pick<LanguageInfo, 'code' | 
   if (!voice) return 'text-only';
   return await playBrowser(text, voice, language.bcp47) ? 'browser' : 'text-only';
 }
+
+/**
+ * Resolves once Pakka has stopped speaking (server audio ended and no browser speech queued), so hands-free listening
+ * never records Pakka's own voice. Gives up after `maxMs`.
+ */
+export async function waitUntilSilent(maxMs = 30_000): Promise<void> {
+  if (typeof window === 'undefined') return;
+  const playing = () => (current !== null && !current.paused && !current.ended)
+    || ('speechSynthesis' in window && (window.speechSynthesis.speaking || window.speechSynthesis.pending));
+  const started = Date.now();
+  while (playing() && Date.now() - started < maxMs) await new Promise(resolve => setTimeout(resolve, 150));
+  // A short pause so the end of the sentence is not picked up by the microphone.
+  await new Promise(resolve => setTimeout(resolve, 350));
+}

@@ -45,3 +45,16 @@ test('staff screens pass automated accessibility checks', async ({ browser, base
     await expectAccessible(page, `${role} ${path}`);
   }
 });
+
+test('the voice admission form and its staff panel pass automated accessibility checks', async ({ browser, baseURL }) => {
+  test.setTimeout(120_000);
+  const nurse = await pageAs(browser, 'nurse', baseURL!);
+  await nurse.goto('/forms/admission/SYN-IPD-003');
+  await expect(nurse.getByTestId('voice-form')).toBeVisible({ timeout: 30_000 });
+  await expectAccessible(nurse, 'admission form start');
+  await nurse.getByRole('button', { name: /Start speaking/ }).click();
+  await expectAccessible(nurse, 'admission form section');
+  await nurse.goto('/nurse/visit/SYN-IPD-003');
+  await expect(nurse.getByTestId('form-panel-admission')).toBeVisible({ timeout: 30_000 });
+  await expectAccessible(nurse, 'nurse case with admission form panel');
+});

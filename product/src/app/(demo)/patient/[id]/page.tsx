@@ -1,5 +1,7 @@
 import Link from 'next/link';
-import { isVisitId } from '@/lib/visit-id';
+import { isInpatientVisit, isVisitId } from '@/lib/visit-id';
+import PatientFormLink from '@/components/forms/PatientFormLink';
+import { formTemplate } from '@/domain/forms';
 import Forbidden from '@/components/Forbidden';
 import StaffGate from '@/components/StaffGate';
 import { guardPage } from '@/lib/page-guard';
@@ -15,6 +17,7 @@ export default async function PatientPage({ params }: { params: Promise<{ id: st
   return <main className="shell wide">
     <div className="eyebrow">Patient · Visit {id}</div>
     <StaffGate roles={['patient', 'doctor', 'nurse', 'desk', 'admin']}>
+      {isInpatientVisit(id) && <PatientFormLink template={formTemplate('admission')!} visitId={id} />}
       <PatientCarePlan visitId={id} />
     </StaffGate>
     <PatientNote visitId={id} />

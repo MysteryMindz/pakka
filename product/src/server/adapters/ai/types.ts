@@ -26,6 +26,12 @@ export interface TranslateInput {
   to: LanguageCode;
 }
 
+/** One form field the AI may fill (domain/forms.ts). */
+export interface FormFieldSpec { id: string; kind: string; label: string }
+export interface ProposeFormInput { exactText: string; language: LanguageCode; fields: FormFieldSpec[] }
+/** A proposed form answer. The domain checks it against the patient's words (form-extract `supported`). */
+export interface FormFieldProposal { fieldId: string; value: string; sourceWords: string }
+
 export type AiProviderName = 'claude' | 'groq';
 
 export interface AiProvider {
@@ -37,4 +43,6 @@ export interface AiProvider {
    * sentence; every result is shown labelled as a machine translation.
    */
   translate(input: TranslateInput): Promise<string | null>;
+  /** Form answers proposed from one spoken answer, or null on failure (the caller uses the rules alone). */
+  proposeFormFields?(input: ProposeFormInput): Promise<FormFieldProposal[] | null>;
 }

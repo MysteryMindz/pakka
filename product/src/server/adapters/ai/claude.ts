@@ -3,8 +3,12 @@ import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod';
 import * as z from 'zod/v4';
 import { languageInfo } from '../../../domain/languages';
 import { registrationFields } from '../../../domain/registration';
-import { EXTRACTION_PROMPT, TRANSLATE_PROMPT } from './prompts';
-import type { AiProvider, ExtractFieldsInput, FieldProposal, TranslateInput } from './types';
+import { EXTRACTION_PROMPT, FORM_PROMPT, TRANSLATE_PROMPT } from './prompts';
+import type { AiProvider, ExtractFieldsInput, FieldProposal, FormFieldProposal, ProposeFormInput, TranslateInput } from './types';
+
+const FormSchema = z.object({
+  fields: z.array(z.object({ fieldId: z.string(), value: z.string(), sourceWords: z.string() })),
+});
 
 const ExtractionSchema = z.object({
   fields: z.array(z.object({
@@ -60,6 +64,26 @@ export class ClaudeProvider implements AiProvider {
       } else {
         console.warn('Claude extraction failed; using rule-based parsing.');
       }
+      return null;
+    }
+  }
+
+  async proposeFormFields(input: ProposeFormInput): Promise<FormFieldProposal[] | null> {
+    try {
+      const response = await this.client.beta.messages.parse({
+        model: this.options.model,
+        max_tokens: 1024,
+        betas: ['server-side-fallback-2026-07-01'],
+        fallbacks: 'default',
+        output_config: { effort: 'low', format: betaZodOutputFormat(FormSchema) },
+        system: [{ type: 'text', text: FORM_PROMPT, cache_control: { type: 'ephemeral' } }],
+        messages: [{ role: 'user', content: JSON.stringify({ language: languageInfo[input.language].name, fields: input.fields, answer: input.exactText }) }],
+      });
+      if (response.stop_reason !== 'end_turn' || !response.parsed_output) return null;
+      const allowed = new Set(input.fields.map(field => field.id));
+      return response.parsed_output.fields.filter(item => allowed.has(item.fieldId));
+    } catch (error) {
+      console.warn(`Claude form extraction failed (${error instanceof Anthropic.APIError ? error.status ?? 'network' : 'error'}); using rule-based parsing.`);
       return null;
     }
   }

@@ -1,4 +1,5 @@
 import { createEncounter } from '../domain/model';
+import { formStore } from './form-store';
 import { VisitService } from './visit-service';
 
 export const DEMO_ID = 'SYN-IPD-001';
@@ -41,6 +42,8 @@ export function resetDemoCase(id: string) {
   if (!demo) throw new Error('Only demo cases may be reset');
   const service = demoService();
   service.resetSyntheticCase(id);
+  // The demo case's admission form starts empty again too.
+  formStore().clear(id);
   if (demo.claimPackageId) service.seedClaimPackage(id, demo.claimPackageId);
   return service.get(id)!;
 }

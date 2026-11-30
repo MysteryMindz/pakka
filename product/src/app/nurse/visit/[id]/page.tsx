@@ -1,4 +1,6 @@
 import Link from 'next/link';
+import FormStatusPanel from '@/components/forms/FormStatusPanel';
+import { formTemplate } from '@/domain/forms';
 import VitalsPanel from '@/components/care/VitalsPanel';
 import ClaimCaseTimeline from '@/components/claim/ClaimCaseTimeline';
 import Forbidden from '@/components/Forbidden';
@@ -21,6 +23,7 @@ export default async function NurseVisitPage({ params }: { params: Promise<{ id:
     <StaffGate roles={['nurse', 'doctor', 'admin']}>
       <VitalsPanel visitId={id} canRecord />
       {isInpatientVisit(id) && <CareTeamPanel visitId={id} />}
+      {isInpatientVisit(id) && <FormStatusPanel template={formTemplate('admission')!} visitId={id} />}
       {dataMode() === 'synthetic' && id.startsWith('SYN-') && isInpatientVisit(id) && <ClaimCaseTimeline encounterId={id} />}
     </StaffGate>
     <p className="note"><Link href="/nurse">Back to the queue</Link> · <Link href={`/token/${encodeURIComponent(id)}`}>Token status</Link></p>

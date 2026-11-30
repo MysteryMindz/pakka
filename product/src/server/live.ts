@@ -69,6 +69,8 @@ export class LiveVersions {
         this.read('SELECT COUNT(*) AS n, COUNT(withdrawn_at) AS w FROM vitals_records WHERE encounter_id = ?', id),
         this.read('SELECT id, status FROM bridge_turns WHERE encounter_id = ? ORDER BY id', id),
         this.read('SELECT COUNT(*) AS n FROM care_questions WHERE encounter_id = ?', id),
+        // Patient forms: a saved section, consent or witness shows on staff screens.
+        this.read('SELECT COUNT(*) AS n, MAX(id) AS m FROM form_records WHERE encounter_id = ?', id),
         this.read('SELECT COUNT(*) AS n FROM queue_state WHERE encounter_id = ?', id),
         // The patient's place in the queue moves when others in the same department are called.
         this.read(`SELECT q.revision FROM queue_versions q JOIN registrations g ON g.day = q.day AND g.department_code = q.department_code

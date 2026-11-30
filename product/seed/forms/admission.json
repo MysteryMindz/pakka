@@ -1,0 +1,93 @@
+{
+  "id": "admission",
+  "version": 1,
+  "appliesTo": "inpatient",
+  "title": { "en": "Your admission form", "hi": "आपका भर्ती फ़ॉर्म", "ta": "உங்கள் சேர்க்கைப் படிவம்" },
+  "eyebrow": { "en": "Inpatient admission", "hi": "अस्पताल में भर्ती", "ta": "உள்நோயாளி சேர்க்கை" },
+  "minutes": 3,
+  "sections": [
+    {
+      "id": "about",
+      "title": { "en": "About you", "hi": "आपके बारे में", "ta": "உங்களைப் பற்றி" },
+      "summary": { "en": "Name, age, sex, mobile", "hi": "नाम, उम्र, लिंग, मोबाइल", "ta": "பெயர், வயது, பாலினம், மொபைல்" },
+      "prefill": "registration",
+      "prompt": {
+        "en": "Tell us about yourself: your name, your age, whether you are male or female, and your mobile number.",
+        "hi": "अपने बारे में बताइए: आपका नाम, उम्र, आप पुरुष हैं या महिला, और आपका मोबाइल नंबर।",
+        "ta": "உங்களைப் பற்றிச் சொல்லுங்கள்: உங்கள் பெயர், வயது, ஆணா பெண்ணா, உங்கள் மொபைல் எண்."
+      },
+      "fields": [
+        { "id": "name", "kind": "patient_name", "label": { "en": "Your name", "hi": "आपका नाम", "ta": "உங்கள் பெயர்" },
+          "question": { "en": "What is your full name?", "hi": "आपका पूरा नाम क्या है?", "ta": "உங்கள் முழுப் பெயர் என்ன?" } },
+        { "id": "age", "kind": "age", "label": { "en": "Age", "hi": "उम्र", "ta": "வயது" },
+          "question": { "en": "How old are you, in years?", "hi": "आपकी उम्र कितने साल है?", "ta": "உங்களுக்கு எத்தனை வயது?" } },
+        { "id": "sex", "kind": "sex", "label": { "en": "Sex", "hi": "लिंग", "ta": "பாலினம்" },
+          "question": { "en": "Are you male or female?", "hi": "आप पुरुष हैं या महिला?", "ta": "நீங்கள் ஆணா பெண்ணா?" } },
+        { "id": "mobile", "kind": "mobile", "label": { "en": "Mobile number", "hi": "मोबाइल नंबर", "ta": "மொபைல் எண்" },
+          "question": { "en": "What is your 10-digit mobile number?", "hi": "आपका 10 अंकों का मोबाइल नंबर क्या है?", "ta": "உங்கள் 10 இலக்க மொபைல் எண் என்ன?" } }
+      ]
+    },
+    {
+      "id": "contact",
+      "title": { "en": "Who to contact", "hi": "किससे संपर्क करें", "ta": "யாரைத் தொடர்பு கொள்வது" },
+      "summary": { "en": "Next of kin: name, relation, phone", "hi": "परिजन: नाम, रिश्ता, फ़ोन", "ta": "நெருங்கிய உறவினர்: பெயர், உறவு, தொலைபேசி" },
+      "prompt": {
+        "en": "Who should we contact about you? Say their name, how they are related, and their phone number.",
+        "hi": "आपके बारे में हम किससे संपर्क करें? उनका नाम, आपसे रिश्ता और उनका फ़ोन नंबर बताइए।",
+        "ta": "உங்களைப் பற்றி யாரைத் தொடர்பு கொள்ள வேண்டும்? அவர் பெயர், உங்களுக்கு என்ன உறவு, அவரது தொலைபேசி எண்ணைச் சொல்லுங்கள்."
+      },
+      "fields": [
+        { "id": "kin_name", "kind": "person_name", "label": { "en": "Name", "hi": "नाम", "ta": "பெயர்" },
+          "question": { "en": "What is the name of the person we should contact?", "hi": "जिनसे संपर्क करना है, उनका नाम क्या है?", "ta": "நாங்கள் தொடர்பு கொள்ள வேண்டியவரின் பெயர் என்ன?" } },
+        { "id": "kin_relationship", "kind": "relationship", "label": { "en": "Relationship", "hi": "रिश्ता", "ta": "உறவு" },
+          "question": { "en": "How are they related to you? For example son, wife or friend.", "hi": "वे आपके क्या लगते हैं? जैसे बेटा, पत्नी या दोस्त।", "ta": "அவர் உங்களுக்கு என்ன உறவு? உதாரணமாக மகன், மனைவி அல்லது நண்பர்." } },
+        { "id": "kin_phone", "kind": "mobile", "label": { "en": "Phone", "hi": "फ़ोन", "ta": "தொலைபேசி" },
+          "question": { "en": "What is their 10-digit phone number?", "hi": "उनका 10 अंकों का फ़ोन नंबर क्या है?", "ta": "அவரது 10 இலக்கத் தொலைபேசி எண் என்ன?" } }
+      ]
+    },
+    {
+      "id": "health",
+      "title": { "en": "Health", "hi": "सेहत", "ta": "உடல்நலம்" },
+      "summary": { "en": "Allergies, medicines you take", "hi": "एलर्जी, आप जो दवाएँ लेते हैं", "ta": "ஒவ்வாமை, நீங்கள் சாப்பிடும் மருந்துகள்" },
+      "prompt": {
+        "en": "Do you take any medicines, and are you allergic to any medicine or food?",
+        "hi": "क्या आप कोई दवा लेते हैं, और क्या आपको किसी दवा या खाने से एलर्जी है?",
+        "ta": "நீங்கள் ஏதேனும் மருந்து சாப்பிடுகிறீர்களா, ஏதேனும் மருந்து அல்லது உணவால் ஒவ்வாமை உண்டா?"
+      },
+      "fields": [
+        { "id": "medicines", "kind": "medicine_list", "allowUnknown": true, "label": { "en": "Medicines you take", "hi": "आप जो दवाएँ लेते हैं", "ta": "நீங்கள் சாப்பிடும் மருந்துகள்" },
+          "question": { "en": "Which medicines do you take? If none, say none.", "hi": "आप कौन-सी दवाएँ लेते हैं? अगर कोई नहीं, तो कहिए कोई नहीं।", "ta": "நீங்கள் என்ன மருந்துகள் சாப்பிடுகிறீர்கள்? எதுவும் இல்லையென்றால், இல்லை என்று சொல்லுங்கள்." } },
+        { "id": "allergies", "kind": "allergy", "allowUnknown": true, "label": { "en": "Allergies", "hi": "एलर्जी", "ta": "ஒவ்வாமை" },
+          "question": { "en": "Are you allergic to any medicine or food? Say yes and name it, or say no.", "hi": "क्या आपको किसी दवा या खाने से एलर्जी है? हाँ हो तो उसका नाम बताइए, नहीं तो नहीं कहिए।", "ta": "ஏதேனும் மருந்து அல்லது உணவால் ஒவ்வாமை உண்டா? இருந்தால் அதன் பெயரைச் சொல்லுங்கள், இல்லையென்றால் இல்லை என்று சொல்லுங்கள்." },
+          "confirmQuestion": { "en": "Are you allergic to {candidate}? Say yes or no, or name the medicine. If you do not know, say “I don’t know”.", "hi": "क्या आपको {candidate} से एलर्जी है? हाँ या नहीं कहिए, या दवा का नाम बताइए। अगर पता नहीं, तो कहिए “पता नहीं”।", "ta": "உங்களுக்கு {candidate} ஒவ்வாமை உண்டா? ஆம் அல்லது இல்லை என்று சொல்லுங்கள், அல்லது மருந்தின் பெயரைச் சொல்லுங்கள். தெரியாவிட்டால் “தெரியாது” என்று சொல்லுங்கள்." } }
+      ]
+    },
+    {
+      "id": "scheme",
+      "title": { "en": "Scheme and consent", "hi": "योजना और सहमति", "ta": "திட்டம் மற்றும் சம்மதம்" },
+      "summary": { "en": "Ayushman card, consent to treatment", "hi": "आयुष्मान कार्ड, इलाज के लिए सहमति", "ta": "ஆயுஷ்மான் அட்டை, சிகிச்சைக்குச் சம்மதம்" },
+      "prompt": {
+        "en": "Do you have an Ayushman Bharat card?",
+        "hi": "क्या आपके पास आयुष्मान भारत कार्ड है?",
+        "ta": "உங்களிடம் ஆயுஷ்மான் பாரத் அட்டை இருக்கிறதா?"
+      },
+      "fields": [
+        { "id": "ayushman_card", "kind": "yes_no", "allowUnknown": true, "label": { "en": "Ayushman card", "hi": "आयुष्मान कार्ड", "ta": "ஆயுஷ்மான் அட்டை" },
+          "question": { "en": "Do you have an Ayushman Bharat card? Say yes or no.", "hi": "क्या आपके पास आयुष्मान भारत कार्ड है? हाँ या नहीं कहिए।", "ta": "உங்களிடம் ஆயுஷ்மான் பாரத் அட்டை இருக்கிறதா? ஆம் அல்லது இல்லை என்று சொல்லுங்கள்." },
+          "note": { "en": "The desk will scan the card. Pakka does not store your Aadhaar number.", "hi": "डेस्क कार्ड स्कैन करेगा। Pakka आपका आधार नंबर नहीं रखता।", "ta": "மேசையில் அட்டையை ஸ்கேன் செய்வார்கள். Pakka உங்கள் ஆதார் எண்ணைச் சேமிப்பதில்லை." } }
+      ]
+    }
+  ],
+  "consent": {
+    "question": {
+      "en": "Do you agree to be admitted, and to the examination, tests and treatment your doctors decide, after they explain them to you?",
+      "hi": "क्या आप भर्ती होने के लिए, और डॉक्टरों द्वारा समझाने के बाद उनकी तय की गई जाँच, टेस्ट और इलाज के लिए सहमत हैं?",
+      "ta": "மருத்துவமனையில் சேர்வதற்கும், மருத்துவர்கள் உங்களுக்கு விளக்கிய பிறகு அவர்கள் முடிவு செய்யும் பரிசோதனை, சோதனைகள் மற்றும் சிகிச்சைக்கும் நீங்கள் சம்மதிக்கிறீர்களா?"
+    },
+    "note": {
+      "en": "Pakka records your spoken consent and prepares the consent form. The hospital’s signed consent form is still required.",
+      "hi": "Pakka आपकी बोली गई सहमति दर्ज करता है और सहमति फ़ॉर्म तैयार करता है। अस्पताल का हस्ताक्षरित सहमति फ़ॉर्म फिर भी ज़रूरी है।",
+      "ta": "Pakka நீங்கள் சொன்ன சம்மதத்தைப் பதிவு செய்து சம்மதப் படிவத்தைத் தயார் செய்கிறது. மருத்துவமனையின் கையொப்பமிட்ட சம்மதப் படிவம் இன்னும் தேவை."
+    }
+  }
+}
