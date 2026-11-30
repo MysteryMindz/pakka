@@ -1,11 +1,31 @@
 {
+  "schemaVersion": 1,
   "id": "angioplasty-one-stent-demo",
   "version": "synthetic-1",
   "label": "Angioplasty with one stent",
+  "illustrative": true,
   "source": "Illustrative demo checklist, not an official PM-JAY rule",
-  "implantFactId": "implant-size",
-  "documentId": "stent-label",
-  "question": "Which stent size was placed?",
   "claimTargetDays": 7,
-  "claimTargetSource": "Illustrative demo reminder carried over from the first prototype, not an official PM-JAY timeline. Load the official rule before real use."
+  "claimTargetSource": "Illustrative demo reminder carried over from the first prototype, not an official PM-JAY timeline. Load the official rule before real use.",
+  "clinicalFacts": [{
+    "id": "implant-size",
+    "kind": "implant_detail",
+    "label": "Doctor-confirmed stent size",
+    "question": "Which stent size was placed?",
+    "extractor": "implant_size_v1",
+    "validator": "implant_size_v1"
+  }],
+  "documents": [{
+    "id": "stent-label",
+    "label": "Actual stent label document",
+    "acceptedMimeTypes": ["image/png", "image/jpeg", "application/pdf"],
+    "missingText": "Upload the real synthetic label file.",
+    "reviewText": "File attached; inspect and record the size printed on it.",
+    "reviewFields": [{
+      "id": "implant-size",
+      "label": "Label",
+      "validator": "implant_size_v1",
+      "compareToFactId": "implant-size"
+    }]
+  }]
 }
