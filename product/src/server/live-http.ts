@@ -4,13 +4,14 @@ import type { AccountRole } from './auth-store';
 import { authStore, guard, tokenFrom, VISIT_READERS } from './auth';
 import { LiveVersions, parseTopic, visitOfTopic, type Topic } from './live';
 
-type RoleTopic = 'alerts' | 'worklist' | 'schemes';
+type RoleTopic = 'alerts' | 'worklist' | 'schemes' | 'tasks';
 const TOPIC_ROLES: Record<RoleTopic, readonly AccountRole[]> = {
   alerts: ['nurse', 'doctor', 'admin'],
   worklist: ['doctor', 'admin'],
   schemes: ['desk', 'admin'],
+  tasks: ['doctor', 'nurse', 'desk', 'admin'],
 };
-const isRoleTopic = (topic: Topic): topic is RoleTopic => topic === 'alerts' || topic === 'worklist' || topic === 'schemes';
+const isRoleTopic = (topic: Topic): topic is RoleTopic => topic === 'alerts' || topic === 'worklist' || topic === 'schemes' || topic === 'tasks';
 const MAX_TOPICS = 8;
 const MAX_STREAMS = 500;
 const PING_MS = 25_000;
@@ -49,7 +50,7 @@ export function eventsResponse(request: Request): Response {
   const raw = (new URL(request.url).searchParams.get('topics') ?? '').split(',').map(item => item.trim()).filter(Boolean);
   const topics = [...new Set(raw)].map(parseTopic);
   if (!topics.length || topics.length > MAX_TOPICS || topics.some(topic => topic === null)) {
-    return error(422, `topics must be 1 to ${MAX_TOPICS} of queue, content, alerts, worklist, schemes, visit:<id>.`);
+    return error(422, `topics must be 1 to ${MAX_TOPICS} of queue, content, alerts, worklist, schemes, tasks, visit:<id>.`);
   }
   const wanted = topics as Topic[];
   // Opening the stream is a real request: it is checked and audited like reading each topic.

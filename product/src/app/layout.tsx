@@ -3,8 +3,8 @@ import Link from 'next/link';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: 'Pakka | Your hospital visit, in your language',
-  description: 'Register, follow your care plan and find your way through the hospital by voice, in your language.'
+  title: 'Pakka | Close the gap before the claim goes out',
+  description: 'A voice-first hospital and claim-preparation workflow: Ayushman Mitras find missing clinical details, doctors confirm the words, and patients register and follow their care in their language.'
 };
 
 // Zoom stays allowed (no maximum scale): patients with low vision must be able to enlarge text.

@@ -2,6 +2,7 @@ import { actorRoleMismatch, guard } from '@/server/auth';
 import type { StaffRole } from '@/server/auth-store';
 import { demoService } from '@/server/demo';
 import { commandResponse } from '@/server/http';
+import { automateClaimWorkflow } from '@/server/workflow-automation';
 
 export const runtime = 'nodejs';
 
@@ -18,5 +19,11 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
   const mismatch = actorRoleMismatch(check.user, peek?.actorRole);
   if (mismatch) return mismatch;
   if (!demoService().get(id)) return Response.json({ error: 'Visit not found' }, { status: 404 });
-  return commandResponse(demoService(), id, request);
+  const service = demoService();
+  const response = await commandResponse(service, id, request);
+  if (response.ok) {
+    const snapshot = service.get(id);
+    if (snapshot) automateClaimWorkflow(snapshot, check.user);
+  }
+  return response;
 }

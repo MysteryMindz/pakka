@@ -2,13 +2,11 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
-import { demoAngioplastyRule, evaluateClaim, type ClaimItemStatus } from '@/domain/claims';
+import { demoAngioplastyRule, evaluateClaim } from '@/domain/claims';
+import ClaimChecklist from '@/components/claim/ClaimChecklist';
 import type { VisitSnapshot } from '@/server/store';
-
-const labels: Record<ClaimItemStatus, string> = {
-  missing: 'Missing', proposed: 'Needs doctor confirmation', conflict: 'Conflict',
-  present_unreviewed: 'Needs review', ready: 'Ready'
-};
+import { claimProgress } from '@/domain/claim-progress';
+import ClaimProgressStrip from '@/components/claim/ClaimProgressStrip';
 
 export default function MitraDesk({ encounterId }: { encounterId: string }) {
   const [snapshot, setSnapshot] = useState<VisitSnapshot | null>(null);
@@ -19,6 +17,8 @@ export default function MitraDesk({ encounterId }: { encounterId: string }) {
   const [message, setMessage] = useState('');
   const checklist = snapshot ? evaluateClaim(snapshot.encounter, snapshot.attachments, demoAngioplastyRule) : null;
   const attachment = snapshot?.attachments.find(item => item.id === 'stent-label');
+  const clinical = checklist?.items.find(item => item.id === demoAngioplastyRule.implantFactId);
+  const progress = checklist && snapshot ? claimProgress(checklist.items, demoAngioplastyRule.implantFactId, demoAngioplastyRule.documentId, snapshot.outputs.claim_pack.status) : null;
 
   const refresh = useCallback(async () => {
     const response = await fetch(`/api/visits/${encodeURIComponent(encounterId)}`, { cache: 'no-store' });
@@ -73,6 +73,21 @@ export default function MitraDesk({ encounterId }: { encounterId: string }) {
     finally { setBusy(false); }
   }
 
+  /** Explicit handoff of the current step; the server decides the step from the checklist and never guesses a person. */
+  async function sendToDoctorInbox() {
+    setBusy(true); setMessage('');
+    try {
+      const response = await fetch(`/api/visits/${encodeURIComponent(encounterId)}/claim-workflow`, { method: 'POST' });
+      const result = await response.json() as { status?: string; recipientName?: string; error?: string };
+      if (!response.ok) throw new Error(result.error || 'The handoff could not be sent.');
+      setMessage(result.status === 'sent' ? `Sent to ${result.recipientName}'s task inbox.`
+        : result.status === 'already_open' ? `Already open in ${result.recipientName}'s task inbox.`
+        : result.status === 'choose_recipient' ? 'No treating doctor is assigned and Pakka will not pick between doctors. Assign the treating doctor in “Care team” above, or use “Send task to staff”.'
+        : 'Nothing to hand off for this step right now.');
+    } catch (error) { setMessage(error instanceof Error ? error.message : 'The handoff could not be sent.'); }
+    finally { setBusy(false); }
+  }
+
   function askDoctorAloud() {
     if (!('speechSynthesis' in window) || !('SpeechSynthesisUtterance' in window)) {
       setMessage('Speech output is unavailable; use the question shown below.'); return;
@@ -85,14 +100,10 @@ export default function MitraDesk({ encounterId }: { encounterId: string }) {
 
   return <section className="panel" aria-label="Claim readiness checklist">
     <p className="hint">{demoAngioplastyRule.label} · rule version {demoAngioplastyRule.version} · {demoAngioplastyRule.source}</p>
+    {progress && <ClaimProgressStrip progress={progress} viewer="mitra" />}
     {checklist ? <>
       <h2>Readiness</h2>
-      <div className="claim-list" aria-live="polite">
-        {checklist.items.map(item => <div key={item.id} data-testid={`claim-${item.id}`} className={`claim-item ${item.status}`}>
-          <strong>{item.label}</strong><span className={`status ${item.status}`}>{labels[item.status]}</span>
-          <p>{item.detail}</p>
-        </div>)}
-      </div>
+      <ClaimChecklist items={checklist.items} testIdPrefix="claim" />
       {checklist.ready ? <p className="ready-banner">Locally ready for clinician acknowledgment</p> : <p className="hint">The claim pack stays blocked until both items are ready.</p>}
       {checklist.ready && snapshot?.outputs.claim_pack.status === 'current' ? <div className="fact-box">
         <h2>Prepared record</h2>
@@ -105,9 +116,16 @@ export default function MitraDesk({ encounterId }: { encounterId: string }) {
 
     <div className="fact-box">
       <h2>Ask the doctor</h2>
-      <p>“{demoAngioplastyRule.question}”</p>
-      <button type="button" onClick={askDoctorAloud}>Speak this question</button>
-      <p className="hint">The doctor answers in the <Link href={`/doctor/${encounterId}`}>doctor view</Link> and confirms the text. Speaking “sticker attached” cannot add a file.</p>
+      {clinical?.status === 'ready' ? <>
+        <p>The doctor answered and confirmed: <strong>{clinical.detail.replace(/^From doctor: /, '')}</strong></p>
+        <p className="hint">This came from the doctor&apos;s own confirmed words. If the actual label disagrees, the checklist shows a conflict and the doctor reviews the source.</p>
+      </> : <>
+        <p className="desk-question-text">“{demoAngioplastyRule.question}”</p>
+        {clinical?.status === 'proposed' && <p className="hint">The doctor&apos;s words are saved but not confirmed yet. This item stays amber until the doctor confirms them.</p>}
+        <button type="button" onClick={askDoctorAloud}>Speak this question</button>{' '}
+        <button type="button" disabled={busy} onClick={() => void sendToDoctorInbox()}>Send to the doctor&apos;s task inbox</button>
+        <p className="hint">This question is open on the <Link href={`/doctor/${encounterId}`}>doctor view</Link> for as long as the detail is missing. The doctor dictates the answer (for example with Wispr Flow), reviews the words and confirms them. Speaking “sticker attached” cannot add a file.</p>
+      </>}
     </div>
 
     <div className="fact-box">

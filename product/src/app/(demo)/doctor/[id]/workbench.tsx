@@ -5,6 +5,9 @@ import { currentFact } from '@/domain/commands';
 import { extractImplantSize } from '@/domain/implant-extract';
 import { demoAngioplastyRule, evaluateClaim } from '@/domain/claims';
 import type { VisitSnapshot } from '@/server/store';
+import { claimProgress } from '@/domain/claim-progress';
+import ClaimProgressStrip from '@/components/claim/ClaimProgressStrip';
+import ClaimChecklist from '@/components/claim/ClaimChecklist';
 
 export default function DoctorWorkbench({ encounterId }: { encounterId: string }) {
   const [snapshot, setSnapshot] = useState<VisitSnapshot | null>(null);
@@ -15,7 +18,9 @@ export default function DoctorWorkbench({ encounterId }: { encounterId: string }
   const [message, setMessage] = useState('');
   const proposal = extractImplantSize(words);
   const current = snapshot ? currentFact(snapshot.encounter, 'implant-size') : undefined;
-  const claimReady = snapshot ? evaluateClaim(snapshot.encounter, snapshot.attachments, demoAngioplastyRule).ready : false;
+  const checklist = snapshot ? evaluateClaim(snapshot.encounter, snapshot.attachments, demoAngioplastyRule) : null;
+  const claimReady = checklist?.ready ?? false;
+  const progress = checklist && snapshot ? claimProgress(checklist.items, demoAngioplastyRule.implantFactId, demoAngioplastyRule.documentId, snapshot.outputs.claim_pack.status) : null;
 
   const refresh = useCallback(async () => {
     const response = await fetch(`/api/visits/${encodeURIComponent(encounterId)}`, { cache: 'no-store' });
@@ -86,16 +91,35 @@ export default function DoctorWorkbench({ encounterId }: { encounterId: string }
     finally { setBusy(false); }
   }
 
+  function hearQuestion() {
+    if (!('speechSynthesis' in window) || !('SpeechSynthesisUtterance' in window)) { setMessage('Speech output is unavailable; read the question above.'); return; }
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(demoAngioplastyRule.question);
+    utterance.lang = 'en-IN';
+    window.speechSynthesis.speak(utterance);
+  }
+
   return (
-    <section className="panel" aria-label="Inpatient implant and claim record">
+    <section className="panel" id="claim-record" aria-label="Inpatient implant and claim record">
       <h2>Implant detail and claim sign-off</h2>
+      {progress && <ClaimProgressStrip progress={progress} viewer="doctor" />}
+      {checklist && <ClaimChecklist items={checklist.items} testIdPrefix="doctor-claim" />}
+      {checklist?.items.find(item => item.id === demoAngioplastyRule.implantFactId)?.status === 'ready'
+        ? <p className="desk-check">You answered the Ayushman desk&apos;s question. To change the detail, dictate a correction below; the claim pack goes back to unprepared until you confirm again.</p>
+        : <div className="desk-question">
+          <p className="eyebrow">Question from the Ayushman desk</p>
+          <p className="desk-question-text">“{demoAngioplastyRule.question}”</p>
+          <button type="button" onClick={hearQuestion}>Hear the question</button>
+        </div>}
+      <h3 className="doctor-step">1 · Dictate the answer</h3>
       <label htmlFor="doctorWords"><strong>Doctor&apos;s exact words</strong></label>
       <p className="hint">Dictate with Wispr Flow or type. For this synthetic parser, say “We placed a 3 by 18 mm stent.” It does not infer missing details.</p>
       <textarea id="doctorWords" value={words} onChange={event => setWords(event.target.value)} rows={4} placeholder="Dictate the implant detail" />
+      <h3 className="doctor-step">2 · Review the transcript</h3>
       {proposal ? <p>Proposed size from these words: <strong>{proposal.value}</strong></p> : <p className="hint">No explicit, certain stent size found. Nothing will be added.</p>}
       <button type="button" disabled={!proposal || !snapshot || busy} onClick={saveProposal}>Save proposed fact</button>
       <div className="fact-box" aria-live="polite">
-        <h2>Current implant detail</h2>
+        <h3 className="doctor-step">3 · Confirm: current implant detail</h3>
         {current ? <>
           <p><strong>{current.value}</strong> · <span className={`status ${current.status}`}>{current.status === 'confirmed' ? 'Confirmed' : 'Proposed'}</span></p>
           <p className="hint">Source: “{current.source.exactText || current.source.id}” · revision {current.revision}</p>
@@ -103,7 +127,7 @@ export default function DoctorWorkbench({ encounterId }: { encounterId: string }
         </> : <p>No implant detail is on record yet.</p>}
       </div>
       <div className="fact-box" aria-live="polite">
-        <h2>Claim record sign-off</h2>
+        <h3 className="doctor-step">4 · Claim record sign-off</h3>
         <p className="hint">Review the doctor&apos;s stent detail and the Mitra-reviewed label before acknowledging. This is a synthetic demo acknowledgment; the typed identity is not authenticated.</p>
         <p>Claim acknowledgment: {snapshot?.outputs.claim_pack.status ?? 'not_created'}</p>
         {claimReady ? <>
