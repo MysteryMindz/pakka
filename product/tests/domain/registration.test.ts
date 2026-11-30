@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { answerRegistration, departmentFor, emptyRegistration, nextQuestion, registrationReadback, registrationSpokenReadback } from '../../src/domain/registration';
+import { packFor } from '../../src/domain/language-packs';
+import { parseField } from '../../src/domain/registration';
 
 describe('synthetic voice registration', () => {
   it('keeps the exact spoken source and asks the next missing question', () => {
@@ -53,5 +55,33 @@ describe('synthetic voice registration', () => {
     expect(registrationSpokenReadback(draft)).toContain('mobile 9, 8, 4, 1, 0, 2, 3, 4, 5, 6');
     expect(departmentFor('Fever', 45).code).toBe('GM');
     expect(departmentFor('Unknown problem', 45).code).toBe('GD');
+  });
+});
+
+describe('Tamil answers', () => {
+  const ta = packFor('ta');
+  const parse = (field: Parameters<typeof parseField>[0], text: string) => parseField(field, text, ta).value;
+
+  it('reads compound and colloquial Tamil numbers, never a fragment of one', () => {
+    expect(parse('age', 'நாற்பத்தைந்து')).toBe('45');
+    expect(parse('age', 'நாற்பத்தி ஐந்து வயது')).toBe('45');
+    expect(parse('age', 'முப்பத்திரண்டு')).toBe('32');
+    expect(parse('age', 'இருபத்தஞ்சு')).toBe('25');
+    expect(parse('age', 'தொண்ணூற்றொன்று')).toBe('91');
+    expect(parse('age', 'பதினைந்து')).toBe('15');
+  });
+
+  it('finds duration units when a suffix follows them', () => {
+    expect(parse('duration', 'மூன்று நாட்களாக')).toBe('3 days');
+    expect(parse('duration', 'மூணு நாளா')).toBe('3 days');
+    expect(parse('duration', 'ரெண்டு வாரமா')).toBe('2 weeks');
+    expect(parse('duration', 'இரண்டு மாதமாக')).toBe('2 months');
+    expect(parse('duration', '2 மாசமா')).toBe('2 months');
+  });
+
+  it('accepts colloquial sex words and "நான்" before a name', () => {
+    expect(parse('sex', 'ஆம்பள')).toBe('male');
+    expect(parse('sex', 'பொம்பளை')).toBe('female');
+    expect(parse('name', 'நான் முருகன்')).toBe('முருகன்');
   });
 });

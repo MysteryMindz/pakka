@@ -105,7 +105,10 @@ export interface LanguagePack {
     no: string[];
     sex: Record<SexValue, string[]>;
     sexLabels: Record<SexValue, string>;
-    /** Number words (lower case) to values; digits in any Indian script are handled separately. */
+    /**
+     * Number words (lower case) to values; digits in any Indian script are handled separately. Includes the
+     * compounds generated from the pack's optional `numberStems` (Tamil tens stems such as "நாற்பத்த்": 40).
+     */
     numbers: Record<string, number>;
     durationUnits: Record<DurationUnit, string[]>;
     durationLabels: Record<DurationUnit, string>;
@@ -153,6 +156,45 @@ function wordList(code: string, path: string, value: unknown, allowEmpty = false
   return (value as string[]).map(word => word.trim().toLowerCase());
 }
 
+/** Tamil independent vowel → its vowel sign, used when a unit word joins a tens stem. */
+const tamilVowelSigns: Record<string, string> = {
+  'அ': '', 'ஆ': 'ா', 'இ': 'ி', 'ஈ': 'ீ', 'உ': 'ு', 'ஊ': 'ூ', 'எ': 'ெ', 'ஏ': 'ே', 'ஐ': 'ை', 'ஒ': 'ொ', 'ஓ': 'ோ',
+};
+const TAMIL_VIRAMA = '்';
+
+/**
+ * Adds Tamil compound numbers built from tens stems: a stem ending in a pulli (நாற்பத்த்) joins a unit word,
+ * so a vowel-initial unit takes the vowel as a sign (நாற்பத்தைந்து = 45) and a consonant-initial one takes
+ * உ/இ (முப்பத்துமூன்று, முப்பத்திமூணு). The stem with உ/இ alone is the tens value (நாற்பத்தி ஐந்து → 40 + 5).
+ */
+function withCompoundNumbers(numbers: Record<string, number>, stems: Record<string, number>): Record<string, number> {
+  const out = { ...numbers };
+  const add = (word: string, value: number) => { const key = word.normalize('NFC'); if (!(key in out)) out[key] = value; };
+  const units = Object.entries(numbers).filter(([word, value]) => value >= 1 && value <= 9 && !/\p{Script=Latin}/u.test(word));
+  for (const [stem, tens] of Object.entries(stems)) {
+    const open = stem.slice(0, -1);
+    add(`${open}ு`, tens);
+    add(`${open}ி`, tens);
+    for (const [unit, value] of units) {
+      const sign = tamilVowelSigns[unit[0]];
+      if (sign !== undefined) add(open + sign + unit.slice(1), tens + value);
+      else { add(`${open}ு${unit}`, tens + value); add(`${open}ி${unit}`, tens + value); }
+    }
+  }
+  return out;
+}
+
+function numberStems(code: string, value: unknown): Record<string, number> {
+  if (value === undefined) return {};
+  if (!value || typeof value !== 'object') fail(code, 'words.numberStems');
+  for (const [stem, tens] of Object.entries(value)) {
+    if (!stem.trim().endsWith(TAMIL_VIRAMA) || !Number.isInteger(tens) || (tens as number) < 20 || (tens as number) > 90 || (tens as number) % 10 !== 0) {
+      fail(code, `words.numberStems.${stem}`);
+    }
+  }
+  return Object.fromEntries(Object.entries(value).map(([stem, tens]) => [stem.trim(), tens as number]));
+}
+
 /** Validates untrusted pack JSON. Throws with the first missing or invalid path. */
 export function validatePack(expected: LanguageCode, data: unknown): LanguagePack {
   if (!data || typeof data !== 'object') fail(expected, 'pack');
@@ -194,7 +236,9 @@ export function validatePack(expected: LanguageCode, data: unknown): LanguagePac
       sex: { male: wordList(expected, 'words.sex.male', sex.male), female: wordList(expected, 'words.sex.female', sex.female),
         other: wordList(expected, 'words.sex.other', sex.other) },
       sexLabels: textRecord(expected, 'words.sexLabels', words.sexLabels, sexValues),
-      numbers: Object.fromEntries(Object.entries(numbers).map(([word, value]) => [word.trim().toLowerCase(), value as number])),
+      numbers: withCompoundNumbers(
+        Object.fromEntries(Object.entries(numbers).map(([word, value]) => [word.trim().toLowerCase(), value as number])),
+        numberStems(expected, words.numberStems)),
       durationUnits: { day: wordList(expected, 'words.durationUnits.day', units.day), week: wordList(expected, 'words.durationUnits.week', units.week),
         month: wordList(expected, 'words.durationUnits.month', units.month), year: wordList(expected, 'words.durationUnits.year', units.year) },
       durationLabels: textRecord(expected, 'words.durationLabels', words.durationLabels, durationUnits),
