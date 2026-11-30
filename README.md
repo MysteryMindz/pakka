@@ -4,9 +4,10 @@
 
 ### **Your hospital visit, in your own language: spoken, checked, and never guessed.**
 
-**Pakka** (पक्का, "sure, confirmed") lets patients in Indian public hospitals **register, understand their care plan and find
-their way by voice**, in **English, हिन्दी or தமிழ்**. Doctors dictate, **check every medicine name and number against their own
-words**, and only then does the patient hear it.
+**Pakka** (पक्का, "sure, confirmed") lets patients in Indian public hospitals **register, fill hospital forms, understand
+their care plan and find their way by voice**, in **English, हिन्दी or தமிழ்**. Doctors dictate and **check every medicine
+name and number against their own words** before the patient hears it. The Ayushman Mitra desk sees **exactly which claim
+evidence is still missing**.
 
 [![Verify Pakka](https://github.com/MysteryMindz/pakka/actions/workflows/verify.yml/badge.svg)](https://github.com/MysteryMindz/pakka/actions/workflows/verify.yml)
 ![Next.js 16](https://img.shields.io/badge/Next.js-16-000000?logo=nextdotjs)
@@ -14,67 +15,139 @@ words**, and only then does the patient hear it.
 ![TypeScript 5.9](https://img.shields.io/badge/TypeScript-5.9-3178C6?logo=typescript&logoColor=white)
 ![Node.js 24](https://img.shields.io/badge/Node.js-24.15+-5FA04E?logo=nodedotjs&logoColor=white)
 ![SQLite](https://img.shields.io/badge/SQLite-node%3Asqlite-003B57?logo=sqlite&logoColor=white)
-![Languages](https://img.shields.io/badge/languages-English%20·%20हिन्दी%20·%20தமிழ்-144f40)
-![Accessibility](https://img.shields.io/badge/accessibility-axe%20WCAG%202.1%20AA-7a4)
+![Languages](https://img.shields.io/badge/languages-English%20·%20हिन्दी%20·%20தமிழ்-1F3D2B)
+![Voice](https://img.shields.io/badge/voice-hands--free-7C3AED)
+![Accessibility](https://img.shields.io/badge/accessibility-axe%20WCAG%202.1%20AA-0C5D3C)
 
 **Built for the Scaler × Wispr Flow hackathon "India Runs on Voice".**
 
 </div>
 
+<table align="center">
+<tr>
+<td align="center" width="50%">
+
+### 🌐 Try the live demo
+
+**[pakka-demo.onrender.com](https://pakka-demo.onrender.com/)**
+
+<img src="docs/images/qr-live-demo.svg" alt="QR code: opens the Pakka live demo" width="170">
+
+Scan with a phone camera to open Pakka.
+
+</td>
+<td align="center" width="50%">
+
+### 🎤 Register by voice on your phone
+
+**[Open voice registration](https://pakka-demo.onrender.com/h/demo-ggh/register?device=own)**
+
+<img src="docs/images/qr-register-on-phone.svg" alt="QR code: opens voice registration on your own phone" width="170">
+
+The same QR code the hospital prints at its entrance.
+
+</td>
+</tr>
+</table>
+
 > [!IMPORTANT]
-> **Pakka runs in _synthetic mode_ by default: fictional patients, a fictional hospital, fictional schemes.**
-> Do not enter real patient details. Real patients need the hospital's own approvals and protections first; see
-> [Data modes and real-patient readiness](#-data-modes-and-real-patient-readiness).
+> **Everything is fictional.** Pakka runs in _synthetic mode_ by default: fictional patients, hospital, schemes and claim
+> rules. **Do not enter real patient details.** The free demo server sleeps when idle (the first visit can take about a
+> minute) and starts empty after each restart. Staff demo logins are shared with judges separately.
+
+---
+
+## 🏁 Hackathon submission
+
+| Requirement | How Pakka meets it |
+| --- | --- |
+| 📂 **Public code on GitHub** | This repository |
+| 🐳 **One-command start** | `docker compose up --build` from the repository root ([`docker-compose.yml`](docker-compose.yml)) |
+| 🔌 **App on a port** | **<http://localhost:3000>** (`ports: - "3000:3000"`) shows Pakka's home page, not a default server page |
+| 🔑 **Starts without secret keys** | Yes. Without keys, Pakka uses its built-in rules and the browser's speech; `GET /api/config` shows which optional providers are on |
+| 📄 **`.env.example`, no `.env` needed** | [`product/.env.example`](product/.env.example) with empty placeholders; the app starts without any `.env` file |
+| ✍️ **Our own code** | Built during the hackathon: voice registration, voice forms, claim desk, tasks, care team, AI fallback (see [project structure](#-project-structure)) |
+| 🎬 **Demo video (≤ 3 min)** | _Link coming soon_ |
+| 🌐 **Live link (optional)** | **[pakka-demo.onrender.com](https://pakka-demo.onrender.com/)** |
+
+**What Pakka depends on, and what happens if it gets costly or stops working:**
+
+| Service | Used for | If it is costly, out of credits or down |
+| --- | --- | --- |
+| **Sarvam AI** | Indian-language speech; AI form filling | Rests 10 minutes, then retries. Meanwhile the **browser's speech** and the **next AI provider** take over |
+| **Groq** / **Claude** | AI form filling and translation | The next provider, then **Pakka's own rules** (one field per answer) |
+| **Browser speech** | Free fallback for speech | **Typing always works** |
+| **Wispr Flow** | Doctor dictation | Separate app; the doctor can type or use any dictation |
+
+No feature needs a key to start. Every AI answer is only a proposal checked against the patient's own words.
 
 ---
 
 ## 📑 Contents
 
+- [🏁 Hackathon submission](#-hackathon-submission)
+- [⚡ Try it in two minutes](#-try-it-in-two-minutes)
 - [✨ What Pakka does](#-what-pakka-does)
 - [🖼️ Screenshots](#️-screenshots)
-- [👥 Who uses it and where](#-who-uses-it-and-where)
-- [🗣️ Languages and voice](#️-languages-and-voice)
+- [🗣️ Voice: hands-free, in three languages](#️-voice-hands-free-in-three-languages)
+- [📝 Hospital forms filled by voice](#-hospital-forms-filled-by-voice)
+- [🏥 Ayushman claim desk](#-ayushman-claim-desk)
+- [🤝 Staff tasks and the care team](#-staff-tasks-and-the-care-team)
 - [🛡️ Safety rules built into every screen](#️-safety-rules-built-into-every-screen)
+- [👥 Who uses it and where](#-who-uses-it-and-where)
 - [🧭 One visit, start to finish](#-one-visit-start-to-finish)
 - [🏗️ How it is built](#️-how-it-is-built)
+- [🤖 AI and speech providers](#-ai-and-speech-providers)
+- [🎨 Design](#-design)
 - [🧰 Tech stack](#-tech-stack)
-- [🚀 Quick start](#-quick-start)
-- [👤 Accounts: the first admin, staff and patients](#-accounts-the-first-admin-staff-and-patients)
+- [🚀 Run it yourself](#-run-it-yourself)
+- [👤 Accounts](#-accounts)
 - [⚙️ Configuration](#️-configuration)
 - [🔐 Data modes and real-patient readiness](#-data-modes-and-real-patient-readiness)
 - [💾 Backups, retention and erasure](#-backups-retention-and-erasure)
-- [🤖 Optional AI and speech providers](#-optional-ai-and-speech-providers)
 - [🧪 Testing and quality](#-testing-and-quality)
 - [📁 Project structure](#-project-structure)
-- [📜 API contracts and more documents](#-api-contracts-and-more-documents)
+- [📜 API contracts and documents](#-api-contracts-and-documents)
 - [🎭 What is real and what is simulated](#-what-is-real-and-what-is-simulated)
 - [🤝 Contributing](#-contributing)
 
 ---
 
+## ⚡ Try it in two minutes
+
+| # | Do this | You will see |
+| :---: | --- | --- |
+| 1 | Scan the **🎤 QR code** above, or open [voice registration](https://pakka-demo.onrender.com/h/demo-ggh/register?device=own). Pick **हिन्दी** or **தமிழ்**, accept the consent, tap 🎤 **once** and answer. | Pakka reads each question aloud, **listens by itself**, shows your words with *"Sending in 3…"* and fills the form live. A read-back comes before anything is saved. |
+| 2 | Say *"I have chest pain"* at any point. | The form stops, shows the **emergency message** and raises a **nurse alert**. |
+| 3 | Sign in as a **nurse** and open `/forms/admission/SYN-IPD-002`. Tap **Start speaking**. | The **voice admission form**: next of kin, medicines, allergies and spoken consent. Say *"I think I'm allergic to penicillin"* and the field stays **empty and amber** until Pakka asks again. |
+| 4 | Sign in as the **Ayushman desk** and open `/desk/SYN-IPD-001`. | The **claim checklist** for an illustrative angioplasty package: each item **red** (missing), **amber** (needs review) or **green** (doctor-confirmed). |
+| 5 | Sign in as a **doctor** and open `/tasks`. Say *"Send the missing stent detail for SYN-IPD-001 to the nurse"*. | A **task** with the exact recipient and message, shown **before** it is sent. |
+
+---
+
 ## ✨ What Pakka does
 
-**The problem.** In a busy Indian OPD, patients often can't read the registration form, don't share the doctor's language, and
-leave with a prescription they half understood. Mistakes in a dose, a frequency or a "do not" are easy to make and hard to catch.
-
-**What Pakka does about it:**
+**The problem.** In a busy Indian public hospital, patients often can't read the forms, don't share the doctor's language, and
+leave with a prescription they half understood. For a PM-JAY admission, the Ayushman Mitra chases signatures, implant
+stickers and discharge papers across wards. Mistakes in a dose, an allergy or a claim document are easy to make and hard to catch.
 
 | | Feature | What it means for people |
-| --- | --- | --- |
-| 🎤 | **Voice registration** | Patients answer one question at a time **by voice or typing, in their language**. Every answer is shown back before it is saved. A **danger phrase** ("chest pain") stops the form and **alerts a nurse**. |
+| :---: | --- | --- |
+| 🎤 | **Voice registration, hands-free** | Patients answer **by voice or typing, in their language**. After one tap, Pakka reads each question and listens by itself. The words are shown with a **3-second countdown** (Stop cancels it), and a **read-back** comes before anything is saved. |
+| 📝 | **Hospital forms by voice** | The **inpatient admission form** (next of kin, medicines, allergies, Ayushman card, consent) is filled by speaking. **Doubtful answers are left empty and asked again**, never guessed. Forms are data, so a new form is a new file. |
+| ✍️ | **Spoken consent, witnessed** | The patient's **exact words** are kept, with a labelled machine translation, and a **nurse, doctor or desk staff member witnesses** it. The hospital's signed form is still required. |
 | 🪪 | **Patient accounts** | Each patient gets an **ID (`P-` + 7 digits) and a temporary password** on the registration slip, and signs in on their own phone. |
-| 👩‍⚕️ | **Doctor dictation with a dose check** | The doctor dictates (for example with **Wispr Flow**) in English, Hindi or Tamil. Pakka proposes items and **highlights every drug name, number, frequency, duration, food timing and "do not"** in the doctor's own words. Nothing is saved until the doctor ticks each one. |
-| 📋 | **Care plan the patient can hear** | Only **confirmed and published** items reach the patient: medicine cards with morning/afternoon/night markers, tests, warnings and the next visit, with **Listen** buttons. |
-| 🔁 | **Teach-back** | The patient repeats the plan in their own words. The doctor sees **"Difference for doctor review: frequency"**, never "understood". |
-| 🧭 | **Your steps today** | Lab first, then pharmacy, then the next visit, with **rooms, floors and directions** in the patient's language. "I'm done" and "Where now?" work **by voice or button**. |
-| ❓ | **Ask the hospital and ask about your plan** | Answers come **only** from the hospital's published information and the confirmed plan. Everything else is **saved for the doctor**. |
-| 💬 | **Doctor–patient conversation** | Each side speaks its own language. **Clinical words are never machine-translated**: they go into the care plan instead. |
-| 🩺 | **Vitals by voice** | "BP 150 by 95, pulse 112, SpO2 89": readings are checked, labelled against usual adult ranges (**never a diagnosis**), and an **urgent reading alerts the nurse**. |
-| 📝 | **Before you see the patient** | A summary for the doctor **built from the record only (no AI)**, each line with its source. |
+| 👩‍⚕️ | **Doctor dictation with a dose check** | The doctor dictates, for example with **Wispr Flow**. Pakka proposes items and **highlights every drug name, number, frequency, duration, food timing and "do not"**. Nothing is saved until the doctor ticks each one. |
+| 📋 | **A care plan the patient can hear** | Only **confirmed and published** items reach the patient: medicine cards, tests, warnings and the next visit, each with a **Listen** button. |
+| 🔁 | **Teach-back** | The patient repeats the plan. The doctor sees *"Difference for doctor review: frequency"*, never "understood". |
+| 🧭 | **Your steps today** | Lab, then pharmacy, then the next visit, with **rooms, floors and directions** in the patient's language. |
+| 🏥 | **Ayushman claim desk** | **Package-specific checklists** (illustrative angioplasty, cataract and delivery rules): what the doctor confirmed, which documents are uploaded and reviewed, and what is still missing. Includes a **signed claim pack** whose record digest is checked again before export. |
+| 🤝 | **Staff tasks and automation** | *"Send this to Nurse Ravi"* becomes a task with the **exact recipient shown first**. The claim workflow **routes its next step automatically** to the assigned doctor or Mitra. |
+| 🩺 | **Vitals by voice** | *"BP 150 by 95, pulse 112, SpO2 89"*: readings are checked and labelled against usual adult ranges (**never a diagnosis**), and an **urgent reading alerts the nurse**. |
 | 💰 | **Help with treatment costs** | Three questions show which schemes **might apply**, with sources. **The desk checks the official portal; Pakka never decides eligibility.** |
-| 🏥 | **Hospital content editor** | Admins publish the hospital's own departments, rooms, directions, Ask answers and schemes: **draft → review per language → publish**, with second-admin approval in real mode. |
-| 📞 | **Phone simulator** | Registration by phone call (keypad and voice) through a browser simulator, shaped like a telephony webhook. **No real calls or SMS.** |
-| ⚡ | **Live everywhere** | Boards, queues, alerts, worklists and patient screens **update the moment something changes**. |
+| 📱 | **Entrance QR poster** | Admins print a poster whose QR code opens voice registration on the patient's own phone, with text in all three languages. |
+| 📞 | **Phone simulator** | Registration by phone call (keypad and voice) through a browser simulator. **No real calls or SMS.** |
+| ⚡ | **Live everywhere** | Queues, alerts, worklists, forms and patient screens **update the moment something changes**. |
 
 ---
 
@@ -83,71 +156,147 @@ leave with a prescription they half understood. Mistakes in a dose, a frequency 
 > All screenshots show **fictional data** in synthetic mode. Regenerate them from `product/` with
 > `PW_SCREENSHOTS=1 npx playwright test screenshots`.
 
+### 🧑 Patients
+
 | | |
 | :---: | :---: |
 | **Home: the front door for patients and staff**<br>![Home page](docs/images/home.png) | **Registration in Hindi, with the live form filling in**<br>![Registration in Hindi](docs/images/register-hindi.png) |
-| **The slip: token, patient ID and temporary password**<br>![Registration receipt](docs/images/receipt.png) | **Dose check: every number highlighted in the doctor's words**<br>![Doctor dose guard](docs/images/doctor-dose-guard.png) |
+| **Hands-free: the words, then "Sending in 3…" with Stop**<br>![Hands-free countdown](docs/images/hands-free.png) | **The slip: token, patient ID and temporary password**<br>![Registration receipt](docs/images/receipt.png) |
 | **The patient's care plan: only what the doctor confirmed**<br>![Patient care plan](docs/images/patient-care-plan.png) | **Your steps today: lab, pharmacy, next visit**<br>![Patient steps](docs/images/patient-steps.png) |
-| **Vitals by voice: range labels, urgent reading flagged**<br>![Nurse vitals](docs/images/nurse-vitals.png) | **Before you see the patient: sources, no AI**<br>![Doctor summary](docs/images/doctor-summary.png) |
-| **Admin: hospital content, draft → review → publish**<br>![Admin content](docs/images/admin-content.png) | **Phone call simulator: keypad and voice**<br>![Phone simulator](docs/images/phone-simulator.png) |
+
+### 📝 The voice admission form, on a phone
+
+<table>
+<tr>
+<td align="center"><b>Start</b><br><img src="docs/images/form-start.png" alt="Admission form start screen" width="190"></td>
+<td align="center"><b>Filled by voice</b><br><img src="docs/images/form-voice.png" alt="Next of kin filled from one sentence" width="190"></td>
+<td align="center"><b>Not sure? Ask again</b><br><img src="docs/images/form-unsure.png" alt="A doubtful allergy left empty" width="190"></td>
+<td align="center"><b>Consent in Hindi</b><br><img src="docs/images/form-consent-hindi.png" alt="Spoken consent with exact words" width="190"></td>
+</tr>
+</table>
 
 <div align="center">
 
-**On a phone: token, wait estimate and where to go**<br>
-<img src="docs/images/phone-token.png" alt="Token page on a phone" width="300">
+**What the desk, nurse and doctor see: patient-reported answers, consent and its witness**<br>
+<img src="docs/images/form-staff-panel.png" alt="Admission form panel on the desk screen" width="720">
 
 </div>
 
+### 👩‍⚕️ Doctors and nurses
+
+| | |
+| :---: | :---: |
+| **Dose check: every number highlighted in the doctor's words**<br>![Doctor dose guard](docs/images/doctor-dose-guard.png) | **An inpatient case, step by step**<br>![Doctor case page](docs/images/doctor-case.png) |
+| **Vitals by voice: range labels, urgent reading flagged**<br>![Nurse vitals](docs/images/nurse-vitals.png) | **Before you see the patient: sources, no AI**<br>![Doctor summary](docs/images/doctor-summary.png) |
+
+### 🏥 Claim desk, tasks and admin
+
+| | |
+| :---: | :---: |
+| **Ayushman claim desk: what is confirmed, what is missing**<br>![Claim desk](docs/images/claim-desk.png) | **Tasks: the exact recipient and message before sending**<br>![Staff tasks](docs/images/tasks.png) |
+| **Entrance QR poster in three languages**<br>![QR poster](docs/images/qr-poster.png) | **Admin: hospital content, draft → review → publish**<br>![Admin content](docs/images/admin-content.png) |
+| **Phone call simulator: keypad and voice**<br>![Phone simulator](docs/images/phone-simulator.png) | **On a phone: token, wait estimate and where to go**<br><img src="docs/images/phone-token.png" alt="Token page on a phone" width="260"> |
+
 ---
 
-## 👥 Who uses it and where
-
-**Everyone signs in on one page (`/login`)** with an ID and password. The app shows **who is signed in and in which role**, and
-opens **only that role's screens**: pages are checked on the server before any patient data is shown.
-
-| Role | Main screens | What they do there |
-| --- | --- | --- |
-| 🧑 **Patient** (no login needed) | `/h/demo-ggh/register` · `/h/demo-ggh/ask` · `/phone` · `/board` | Register by voice, ask the hospital, try the phone line, watch the token board |
-| 🧑 **Patient** (signed in) | `/patient` · `/patient/[id]` · `/token/[id]` · `/account/password` | Care plan, Listen, teach-back, steps today, questions, conversation, scheme help, token and wait estimate |
-| 👩‍⚕️ **Doctor** | `/doctor` · `/doctor/[id]` | Worklist (vitals flags, who answered), summary, vitals, **dictation → dose check → confirm → publish**, teach-back results, conversation, patient questions |
-| 👩‍🔬 **Nurse** | `/nurse` · `/nurse/visit/[id]` | **Danger-phrase and urgent-vitals alerts**, queue (call next token), **vitals by voice** |
-| 🗂️ **Registration desk** | `/nurse` · `/desk/[id]` | Queue, **assisted registration** (a relative answering), patient sign-in help (reset password, link a returning patient), **scheme portal checks**, Ayushman inpatient desk |
-| 🛠️ **Admin** | `/admin` · `/admin/poster` | Staff accounts, **hospital content**, access audit, **erase a visit** (with a typed reason), entrance QR poster |
-
----
-
-## 🗣️ Languages and voice
+## 🗣️ Voice: hands-free, in three languages
 
 | Language | Code | Speech tag | Status of the text | Used for |
 | --- | --- | --- | --- | --- |
 | **English** | `en` | `en-IN` | ✅ Reviewed | Everything; the clinical playback language today |
-| **हिन्दी Hindi** | `hi` | `hi-IN` | 📝 Draft, awaiting a fluent reviewer | Registration, questions, guide, scheme help, conversation, every patient screen |
+| **हिन्दी Hindi** | `hi` | `hi-IN` | 📝 Draft, awaiting a fluent reviewer | Registration, forms, questions, guide, scheme help, every patient screen |
 | **தமிழ் Tamil** | `ta` | `ta-IN` | 📝 Draft, awaiting a fluent reviewer | Same as Hindi |
 
-- **Never hard-coded:** screens read the list from `GET /api/languages` and the text from `GET /api/i18n/[code]` (language packs
-  in `product/seed/i18n/`). Adding a language means adding a pack.
-- **Draft text is always labelled** ("Translation not yet reviewed"). **Clinical playback is only ever in a _reviewed_
-  language:** a Hindi patient hears their plan in English, with a calm "awaiting review" note, until Hindi is reviewed. Medicine
-  names and numbers are **inserted verbatim, never translated**.
-- **The patient can switch language mid-way** ("Hindi mein bolo", or a full sentence in Tamil). Filled answers are kept.
-- **The page tells the browser which language it is in** (`<html lang>`), so screen readers pronounce Hindi and Tamil correctly.
+**Hands-free (on by default, with a switch to turn it off):**
 
-**How speech works: three fallbacks, and typing always works.**
+1. The patient taps 🎤 **once**; browsers allow the microphone only after a tap.
+2. Pakka **reads each question aloud**, waits until it has finished speaking, then **listens by itself**.
+3. Recording **stops on a pause** (about 1.5 seconds of quiet), so nobody taps Stop.
+4. The words appear with **"Sending in 3…"**. **Stop, or typing in the box, cancels it**, so a mishearing can still be caught.
+5. **Confirmations always need a tap:** "Yes, correct", "That is right, next" and consent are never automatic.
+
+Someone who types is never interrupted by the microphone: hands-free listens only while the patient is answering by voice.
 
 ```mermaid
 flowchart LR
-  A["🎤 Patient speaks"] --> B{"Sarvam key set?"}
-  B -- yes --> C["Server speech-to-text<br/>(Sarvam, Indian languages)"]
-  B -- no --> D{"Browser recogniser<br/>for this language?"}
-  D -- yes --> E["Browser SpeechRecognition"]
+  A["🎤 Patient speaks"] --> B{"Sarvam speech<br/>available?"}
+  B -- yes --> C["Sarvam speech-to-text<br/>(Indian languages)"]
+  B -- "no key, or out of credits" --> D{"Browser recogniser<br/>for this language?"}
+  D -- yes --> E["Browser speech recognition"]
   D -- no --> F["⌨️ Type instead"]
-  C --> G["Words shown in the box<br/>to check before sending"]
+  C --> G["Words on screen<br/>3-second countdown, Stop to edit"]
   E --> G
   F --> G
+  G --> H["Proposals checked against the words<br/>→ read-back → saved"]
 ```
 
-Spoken replies follow the same order: **Sarvam text-to-speech → the browser's voice → text only**, with a notice. **Text is
-always on screen too**; audio is never the only channel. Doctors can dictate with **Wispr Flow** straight into the notes box.
+- **Spoken replies** follow the same order: **Sarvam text-to-speech → the browser's voice → text only**. Text is always on
+  screen too; audio is never the only channel.
+- **Never hard-coded:** screens read the language list from `GET /api/languages` and the text from `GET /api/i18n/[code]`
+  (packs in `product/seed/i18n/`). Adding a language means adding a pack.
+- **Draft text is always labelled.** **Clinical playback is only ever in a _reviewed_ language**; medicine names and numbers
+  are inserted verbatim, never translated.
+- **The patient can switch language mid-way** ("Hindi mein bolo"), and filled answers are kept.
+
+---
+
+## 📝 Hospital forms filled by voice
+
+Forms are **data** (`product/seed/forms/*.json`): sections, fields, a spoken question per field in every language, and a field
+kind (name, age, phone, relationship, medicines, allergy, yes/no). **Every field of every form can be spoken or typed**, and a
+new form is a new file rather than a new screen. The first form is the **inpatient admission form**.
+
+```mermaid
+flowchart LR
+  Q["Pakka asks the section's question<br/>'Who should we contact about you?'"] --> S["Patient: 'My son Arjun.<br/>His number is 98410 23456.'"]
+  S --> R["Rules and AI propose:<br/>Name Arjun · Son · 98410 23456<br/>each with the words it came from"]
+  R --> C{"Every answer clear?"}
+  C -- "doubtful, e.g. 'I think penicillin'" --> A["Field left empty, marked NOT SURE<br/>'Are you allergic to penicillin?'"]
+  A --> S
+  C -- yes --> P["'That is right, next'<br/>section saved"]
+  P --> B["Read-back of the whole form"] --> K["Spoken consent<br/>exact words + staff witness"]
+```
+
+- **Never guesses.** Hedged words ("I think", "maybe", "or something", `शायद`, `அல்லது`) leave the field empty and **amber**.
+  Pakka then asks a direct question. Saying "I don't know" saves **not known** where the form allows it, so a nurse checks it.
+- **Every saved answer is checked on the server** against the words it came from; a value those words don't support is refused.
+- **Heard answers are labelled "HEARD" in beige, never green.** Green is kept for what a doctor has confirmed.
+- **Staff see a panel** on the desk, nurse and doctor case screens. It shows the status, each answer with its source words
+  (marked **patient-reported, not confirmed by a doctor**), the consent and its witness, and every saved version.
+- **No Aadhaar number** is asked for or stored; the desk scans the Ayushman card.
+
+---
+
+## 🏥 Ayushman claim desk
+
+For an inpatient case, the **Ayushman Mitra** chooses an **illustrative claim package**. Pakka then builds a checklist from that
+package's rule (`product/seed/rules/`: angioplasty, cataract surgery, normal delivery).
+
+| Status | Meaning |
+| :---: | --- |
+| 🟥 **Missing** | Not recorded or not uploaded yet |
+| 🟨 **Needs review** | Heard or uploaded, waiting for the doctor (facts) or the desk (documents) |
+| 🟩 **Confirmed** | **Only after the doctor confirms a clinical fact**, or the desk reviews an uploaded document |
+
+- **A spoken answer can complete a doctor's note, but never replaces a document:** the stent sticker must be uploaded and reviewed.
+- **Each package has its own claim details**, for example implant size, eye side and lens power, or mode of delivery and birth
+  weight. Any change to one invalidates the signed claim pack.
+- **The doctor signs off a record digest:** a fingerprint of the facts and documents. Export recomputes it and **refuses if
+  anything changed** since sign-off.
+- **Every rule is labelled "illustrative, not an official PM-JAY rule".** No approval prediction, no eligibility decision, and no
+  government submission: the hospital still files through its own portal.
+
+---
+
+## 🤝 Staff tasks and the care team
+
+- **Tasks (`/tasks`):** say or type *"Send the missing stent detail to Nurse Ravi"*. Pakka shows the **exact recipient,
+  message and case before sending**. A task is a handoff only and **never changes a clinical record**.
+- **Automatic next steps:** when the claim workflow needs someone, a doctor to confirm a detail or the desk to review a
+  document, it creates the task by itself. Steps that are no longer needed are closed.
+- **Care team:** each case can name one **treating doctor** and one **Ayushman Mitra**. Automatic handoffs go to them. When
+  nobody is assigned, a handoff goes to the only active person in that role, and if there are several, Pakka asks rather than
+  guessing. Every change is kept in the case's history.
 
 ---
 
@@ -156,13 +305,31 @@ always on screen too**; audio is never the only channel. Doctors can dictate wit
 > **Nothing is guessed. Nothing clinical reaches a patient without a doctor's confirmation.**
 
 1. **AI and rules only _propose_.** Every proposal keeps the person's exact words and is checked against them on the server.
-2. **The doctor ticks every drug name, number, frequency, duration, food timing and "do not"** before anything is saved.
-3. **A correction makes the old plan stale at once.** The patient sees "the doctor changed the plan", never old text.
-4. **Teach-back never says "understood"**: only "key details repeated" or "difference for doctor review".
-5. **Range labels are not diagnoses.** Vitals ranges apply only to registered adults, and say so.
-6. **Scheme help never says "eligible" or "approved".** The desk checks the official portal.
-7. **Danger phrases stop the flow and alert a nurse**, at registration, in the steps guide and on the phone line.
-8. **Summaries are built from the record only, no AI**, with every line's source.
+2. **Doubt means ask again.** A hedged answer is left empty and asked directly, never filled in.
+3. **The doctor ticks every drug name, number, frequency, duration, food timing and "do not"** before anything is saved.
+4. **Green means doctor-confirmed.** Patient answers, heard words and uploaded documents are never green until reviewed.
+5. **A correction makes the old plan stale at once.** The patient sees "the doctor changed the plan", never old text.
+6. **Consent keeps the exact words** and needs a staff witness; the hospital's signed form is still required.
+7. **Teach-back never says "understood"**; scheme help never says "eligible", "approved" or "covered".
+8. **Danger phrases stop the flow and alert a nurse**, at registration, in forms, in the steps guide and on the phone line.
+9. **Claim rules are illustrative** and run only on synthetic `SYN-` cases in synthetic mode.
+10. **Summaries are built from the record only, without AI**, with every line's source.
+
+---
+
+## 👥 Who uses it and where
+
+**Everyone signs in on one page (`/login`).** The app shows who is signed in and in which role, with one fixed menu, and opens
+**only that role's screens**. Pages are checked on the server before any patient data is shown.
+
+| Role | Main screens | What they do there |
+| --- | --- | --- |
+| 🧑 **Patient** (no login) | `/h/demo-ggh/register` · `/h/demo-ggh/ask` · `/phone` · `/board` | Register by voice, ask the hospital, try the phone line, watch the token board |
+| 🧑 **Patient** (signed in) | `/patient` · `/patient/[id]` · `/token/[id]` · `/forms/admission/[id]` | Care plan, Listen, teach-back, steps today, questions, token, **admission form** |
+| 👩‍⚕️ **Doctor** | `/doctor` · `/doctor/[id]` · `/tasks` | Worklist, summary, **dictation → dose check → confirm → publish**, claim details and sign-off, tasks |
+| 👩‍🔬 **Nurse** | `/nurse` · `/nurse/visit/[id]` · `/forms/admission/[id]` | **Danger-phrase and urgent-vitals alerts**, queue, **vitals by voice**, help with forms, **witness consent** |
+| 🗂️ **Ayushman desk** | `/desk/[id]` · `/nurse` · `/tasks` | **Claim package and checklist**, document review, care team, assisted registration, patient sign-in help, scheme checks |
+| 🛠️ **Admin** | `/admin` · `/admin/poster` | Staff accounts, **hospital content**, access audit, **erase a visit**, **entrance QR poster** |
 
 ---
 
@@ -173,20 +340,24 @@ sequenceDiagram
   autonumber
   actor P as Patient
   participant K as Pakka
-  actor N as Nurse / desk
+  actor N as Nurse
   actor D as Doctor
-  P->>K: Answers by voice in Hindi (consent first)
+  actor M as Ayushman desk
+  P->>K: Scans the entrance QR code, registers by voice in Hindi
   K-->>P: Token + patient ID + temporary password
   N->>K: "BP 150 by 95, SpO2 89" (vitals by voice)
   K-->>N: Urgent reading → nurse alert
-  D->>K: Reads the summary, dictates the plan (Wispr Flow)
+  D->>K: Dictates the plan (Wispr Flow)
   K-->>D: Proposed items + dose check (tick every number)
   D->>K: Confirm → Publish
   K-->>P: Care plan + Listen + "your steps today"
-  P->>K: Teach-back in their own words
-  K-->>D: "Difference for doctor review: frequency"
-  D->>K: Corrects → plan stale until republished
-  P->>K: "I'm done" / "Where now?" through lab and pharmacy
+  Note over P,M: Admitted as an inpatient
+  P->>K: Admission form by voice, spoken consent
+  N->>K: Witnesses the consent
+  M->>K: Chooses the claim package
+  K-->>D: Automatic task: confirm the implant size
+  D->>K: Confirms the fact, signs off the claim record
+  M->>K: Reviews documents → exports the claim pack
 ```
 
 ---
@@ -197,18 +368,18 @@ sequenceDiagram
 flowchart TB
   subgraph Browser["🌐 Browser: phone, kiosk, staff PC"]
     UI["React 19 screens<br/>patient · doctor · nurse · desk · admin"]
-    Speech["Mic, playback,<br/>speech fallbacks"]
+    Speech["Mic, hands-free listening,<br/>playback, speech fallbacks"]
     Live["EventSource<br/>live updates"]
   end
   subgraph Server["🖥️ Next.js 16 server on Node 24"]
     API["API routes /api/*<br/>guarded by role and visit"]
     Auth["Sessions · roles · audit<br/>HttpOnly cookie, scrypt"]
-    Domain["Domain rules<br/>parsing · dose guard · teach-back · routing"]
+    Domain["Domain rules<br/>parsing · forms · dose guard · claim rules · routing"]
   end
   DB[("🗄️ SQLite via node:sqlite<br/>patient data AES-256-GCM")]
   subgraph Optional["🔌 Optional providers: keyless works"]
-    AI["Claude or Groq<br/>proposals only"]
-    Sarvam["Sarvam STT / TTS"]
+    AI["AI: Claude → Sarvam → Groq<br/>proposals only, automatic fallback"]
+    Sarvam["Sarvam speech-to-text / text-to-speech"]
   end
   UI <--> API
   Live <-- "change events, no data" --> API
@@ -220,8 +391,67 @@ flowchart TB
 
 - **The server owns the rules.** Screens show, speak and collect words; parsing, checks and permissions happen on the server.
 - **Every write** checks the role from the session (never from the request), the `Origin` header (CSRF) and a revision number
-  (no lost updates), and is **audited**: who, role, visit, action, time. **No patient text ever goes into the audit.**
+  (no lost updates), and is **audited**: who, role, visit, action, time. **No patient text goes into the audit.**
+- **History is append-only** for forms, claim packages, care-team changes and tasks: every version is kept.
 - **Live updates carry no data**, only "this changed", so a screen can never see more than its normal endpoint allows.
+
+---
+
+## 🤖 AI and speech providers
+
+**All optional: Pakka works with no keys at all**, on its own rules and the browser's speech. Keys live only in
+`product/.env.local`, which git ignores.
+
+**AI jobs:** filling several fields from one sentence (registration and forms), and translation proposals (the conversation
+bridge, and the labelled translation of consent words).
+
+```mermaid
+flowchart LR
+  T["Patient's words"] --> C1{"Claude key?"}
+  C1 -- "yes, and it answers" --> OK["Proposals"]
+  C1 -- "no, or it fails" --> C2{"Sarvam key?"}
+  C2 -- "yes, and it answers" --> OK
+  C2 -- "no credits / rate limit / error" --> C3{"Groq key?"}
+  C3 -- "yes, and it answers" --> OK
+  C3 -- "no, or it fails" --> RU["Built-in rules"]
+  OK --> CH["Checked against the patient's words<br/>(doubt → ask again)"]
+  RU --> CH
+```
+
+| Provider | Key | Used for |
+| --- | --- | --- |
+| **Claude** | `ANTHROPIC_API_KEY` | AI jobs (tried first) |
+| **Sarvam AI** | `SARVAM_API_KEY` | **Speech** (speech-to-text and text-to-speech for Indian languages) **and** AI jobs (`sarvam-105b`) |
+| **Groq** | `GROQ_API_KEY` | AI jobs (backup) |
+
+- **Automatic fallback.** A failure, "no credits" or a rate limit moves on to the next provider within the same answer, and the
+  rules take over when none works. `PAKKA_AI_PROVIDER` sets which one is tried first.
+- **Resting.** A provider that is out of credits or rejects its key sits out for **10 minutes** (30 seconds after a rate limit).
+  While **Sarvam speech** rests, screens use the browser's voice and recognition straight away, so **nobody has to repeat an answer**.
+- **AI output is only a proposal**, checked against the patient's own words. **An AI never decides consent**, never confirms a
+  clinical fact, and never fills a field the patient sounded unsure about.
+
+| Without keys | With keys |
+| --- | --- |
+| One registration answer per question (rules) | Several fields from one sentence |
+| Form answers read by rules | Rules, plus AI for what the rules miss |
+| The conversation shows each side's own words | Translation proposals the doctor approves |
+| Browser speech where available | Sarvam speech for Indian languages |
+
+---
+
+## 🎨 Design
+
+Two colours do 90% of the work, and one accent marks the action to take:
+
+| Role | Colour | Where |
+| --- | --- | --- |
+| **Forest** | `#1F3D2B` | Text, the menu, headings |
+| **Beige / page** | `#E8DCC4` · `#F6F1E7` | Backgrounds, cards, "heard" labels |
+| **Accent** | `#7C3AED` | **Only the one main action on each screen** ("Start speaking", "That is right, next") |
+| **Status** | red `#A32D2D` · amber `#7A5600` · green `#0C5D3C` | Missing · needs review · **doctor-confirmed** |
+
+Phone-first patient screens, large tap targets, one question at a time, and every page checked with **axe (WCAG 2.1 AA)**.
 
 ---
 
@@ -229,20 +459,20 @@ flowchart TB
 
 | Layer | Choice | Why |
 | --- | --- | --- |
-| **App** | **Next.js 16.4** (App Router) · **React 19.3** · **TypeScript 5.9** | Server-checked pages and API routes in one codebase |
+| **App** | **Next.js 16** (App Router) · **React 19** · **TypeScript 5.9** | Server-checked pages and API routes in one codebase |
 | **Runtime** | **Node.js 24.15+** | Built-in `node:sqlite`; type stripping for the server scripts |
 | **Database** | **SQLite** via `node:sqlite`, **AES-256-GCM** field encryption | One file, easy to back up; patient data sealed at rest |
-| **Validation** | **zod 4** | Every AI reply is schema-checked |
-| **Documents** | **pdf-lib**, **qrcode** | Claim-pack PDF; entrance QR poster rendered in the browser |
-| **AI (optional)** | **Claude** (`@anthropic-ai/sdk`) or **Groq** (`openai/gpt-oss-120b`) | Multi-field extraction, translation proposals |
+| **Validation** | **zod 4** | Every AI reply and every template is schema-checked |
+| **Documents** | **pdf-lib**, **qrcode** | Claim-pack PDF; entrance QR poster and the QR codes in this README |
+| **AI (optional)** | **Claude**, **Sarvam** (`sarvam-105b`), **Groq** (`openai/gpt-oss-120b`) | Multi-field extraction and translation, with automatic fallback |
 | **Speech (optional)** | **Sarvam AI** STT/TTS, otherwise the browser's Web Speech API | Indian-language speech |
 | **Dictation** | **Wispr Flow** (a separate app) | The doctor dictates into the notes box |
-| **Tests** | **Vitest 5**, **Playwright 1.65**, **@axe-core/playwright** | Unit and service tests, browser tests on real Chrome, accessibility |
-| **Delivery** | **Docker** (`node:24.15-alpine`), **GitHub Actions** | One-command start; CI on every push |
+| **Tests** | **Vitest 5**, **Playwright**, **@axe-core/playwright** | Unit, service and API tests; browser tests on real Chrome; accessibility |
+| **Delivery** | **Docker** (`node:24.15-alpine`), **GitHub Actions**, **Render** | One-command start; CI on every push; the hosted demo |
 
 ---
 
-## 🚀 Quick start
+## 🚀 Run it yourself
 
 ### Option A: Docker (one command, keyless, synthetic)
 
@@ -250,8 +480,8 @@ flowchart TB
 docker compose up --build
 ```
 
-Open **<http://localhost:3000>**. Data lives in the `pakka_data` volume (`/app/data`). Settings go in as environment variables
-(`PAKKA_*`, keys). For real use, put it behind an HTTPS reverse proxy and set `PAKKA_COOKIE_SECURE=1`.
+Open **<http://localhost:3000>**. Data lives in the `pakka_data` volume (`/app/data`). For real use, put it behind an HTTPS
+reverse proxy and set `PAKKA_COOKIE_SECURE=1`.
 
 ### Option B: Node.js 24.15 or newer
 
@@ -261,16 +491,15 @@ npm ci
 npm run dev
 ```
 
-Open **<http://localhost:3000>**. **No API key is needed**: without keys Pakka uses its built-in rules and the browser's speech.
+Open **<http://localhost:3000>**. **No API key is needed.** Add keys to `product/.env.local` for AI and Sarvam speech.
 
 > [!TIP]
-> **To try every screen:** create an admin and a few staff accounts (next section), register a patient at
-> `/h/demo-ggh/register`, then sign in as the doctor at `/login`. The slip shows the patient's ID and password; sign in with
-> those in another browser to see the patient side.
+> **Voice on a phone needs `https://`**: browsers allow the microphone only on secure addresses. To try your own computer's
+> copy from a phone, use an HTTPS tunnel and set `PAKKA_PUBLIC_URL` to it, so the entrance poster's QR code points there.
 
 ---
 
-## 👤 Accounts: the first admin, staff and patients
+## 👤 Accounts
 
 **There are no default passwords and no sign-up page.** Run from `product/`. The password comes from the environment or
 standard input, **never a command-line argument**, so it stays out of shell history.
@@ -285,24 +514,22 @@ $env:PAKKA_NEW_PASSWORD = '...'; npm run create-user -- --username admin --name 
 PAKKA_NEW_PASSWORD='...' npm run create-user -- --username admin --name "Asha Admin" --role admin
 ```
 
-- **Other staff:** `--role doctor|nurse|desk|admin`. Add `--must-change` to force a new password at first sign-in. Admins then
-  create staff in **`/admin`**.
+- **Other staff:** `--role doctor|nurse|desk|admin`. Admins then create staff in **`/admin`**.
+- **Temporary passwords** never block sign-in. A reminder in the corner offers to change it, and the change is always available
+  under **Change password**.
 - **Patients** get an **ID (`P-` + 7 digits) and a temporary password when they register**. For a test patient on an existing
   visit: `npm run create-user -- --role patient --name "Ramesh Nayak" --visit <visit id>`.
-- Use `--db <path>` to target another database file.
-- **Hosted, with no shell** (for example a free Render instance): set `PAKKA_BOOTSTRAP_ADMIN_USERNAME` and
-  `PAKKA_BOOTSTRAP_ADMIN_PASSWORD` (10+ characters) in the host's environment settings and redeploy. At startup, only while
-  no admin exists, Pakka creates that admin; a new password is required at first sign-in, and the password is never
-  logged. The admin then creates staff in **`/admin`**. Without a persistent disk, the database (and the accounts) is
-  reset on every restart, and the admin is created again from these variables.
+- **Hosted, with no shell** (for example Render): set `PAKKA_BOOTSTRAP_ADMIN_USERNAME`, `PAKKA_BOOTSTRAP_ADMIN_PASSWORD`
+  (10+ characters) and optionally `PAKKA_BOOTSTRAP_ADMIN_NAME`. At startup, only while no admin exists, Pakka creates that
+  admin; the password is never logged. **Without a persistent disk, the database resets on every restart**, and the admin is
+  created again.
 - **Forgotten password?** The desk resets a patient's (shown once; their old sessions end), and an admin resets a staff member's.
 
 ---
 
 ## ⚙️ Configuration
 
-Copy `product/.env.example` to **`product/.env.local`** and fill in only what you need. **`.env.local` is ignored by git; never
-commit real keys.**
+Copy `product/.env.example` to **`product/.env.local`** and fill in only what you need. **Never commit real keys.**
 
 | Variable | Default | What it does |
 | --- | --- | --- |
@@ -311,11 +538,12 @@ commit real keys.**
 | `PAKKA_RETENTION_DAYS` | *(empty)* | Days to keep visits (the hospital's records policy). **Required in real mode** |
 | `PAKKA_COOKIE_SECURE` | *(empty)* | `1` when behind HTTPS. **Required in real mode** |
 | `PAKKA_PUBLIC_URL` | *(empty)* | The https address printed as the QR code on the entrance poster (`/admin/poster`) |
-| `PAKKA_DB_PATH` | `product/data/pakka.db` | Database file |
-| `PAKKA_BACKUP_DIR` | `product/data/backups` | Where `npm run backup` writes |
-| `ANTHROPIC_API_KEY` · `PAKKA_AI_MODEL` | *(empty)* · `claude-sonnet-5-5` | Optional Claude provider |
-| `GROQ_API_KEY` · `PAKKA_GROQ_MODEL` | *(empty)* · `openai/gpt-oss-120b` | Optional Groq provider (used only without an Anthropic key) |
-| `SARVAM_API_KEY` | *(empty)* | Optional server speech-to-text and text-to-speech |
+| `PAKKA_DB_PATH` · `PAKKA_BACKUP_DIR` | `product/data/pakka.db` · `product/data/backups` | Database file and backup folder |
+| `PAKKA_BOOTSTRAP_ADMIN_USERNAME` · `_PASSWORD` · `_NAME` | *(empty)* | First admin on a host without a shell |
+| `PAKKA_AI_PROVIDER` | *(empty)* | `claude`, `sarvam` or `groq`: which configured provider to try first |
+| `ANTHROPIC_API_KEY` · `PAKKA_AI_MODEL` | *(empty)* · `claude-sonnet-5-5` | Claude |
+| `SARVAM_API_KEY` · `PAKKA_SARVAM_MODEL` | *(empty)* · `sarvam-105b` | Sarvam speech and AI |
+| `GROQ_API_KEY` · `PAKKA_GROQ_MODEL` | *(empty)* · `openai/gpt-oss-120b` | Groq |
 
 `GET /api/config` shows **which** providers are on, **never the keys**.
 
@@ -326,103 +554,65 @@ commit real keys.**
 `PAKKA_DATA_MODE=synthetic` **(the default)** is for fictional data only. Visit ids start with `SYN-`, and screens ask you to
 confirm the data is fictional.
 
-`PAKKA_DATA_MODE=real` **refuses to start until every protection is in place**, and the server prints exactly what is missing:
+`PAKKA_DATA_MODE=real` **refuses to start until every protection is in place**, and prints exactly what is missing:
 
-- `PAKKA_DATA_KEY` set: 32 random bytes, base64. It encrypts patient data at rest and every backup.
-- `PAKKA_RETENTION_DAYS` set, as the hospital's medical-records policy decides.
-- `PAKKA_COOKIE_SECURE=1`: the server runs behind HTTPS.
-- The consent text approved by the hospital in every offered language.
-- At least one active admin account.
-- The hospital's own content published for every kind (hospital information, departments, rooms, Ask answers and the scheme
-  list), each approved by a second admin, not the one who wrote it.
+- `PAKKA_DATA_KEY` set (it encrypts patient data at rest and every backup);
+- `PAKKA_RETENTION_DAYS` set, as the hospital's medical-records policy decides;
+- `PAKKA_COOKIE_SECURE=1`: the server runs behind HTTPS;
+- consent text approved by the hospital in every offered language;
+- at least one active admin;
+- the hospital's own content published for every kind, each approved by a second admin.
 
 **Synthetic and real data never mix:** real visits use `OPD-`/`IPD-` ids.
 
-### 🔑 Making the data key
-
 ```sh
+# Making the data key
 openssl rand -base64 32
 # or, without OpenSSL:
 node -e "console.log(require('node:crypto').randomBytes(32).toString('base64'))"
 ```
 
-Keep it in a secret manager. **If the key is lost, the encrypted data and backups cannot be read.** There is no key-rotation
-command yet.
+Keep it in a secret manager. **If the key is lost, the encrypted data and backups cannot be read.**
 
 > [!WARNING]
 > **Software alone cannot make Pakka ready for real patients.** The hospital must also publish its own content, approve the
 > consent text, have **a fluent clinician review the Hindi and Tamil text**, run Pakka behind HTTPS with disk encryption and
-> daily off-server backups with tested restores, and complete its own **data-protection review under India's DPDP Act**.
+> tested off-server backups, and complete its own **data-protection review under India's DPDP Act**.
 
 ---
 
 ## 💾 Backups, retention and erasure
 
-**Backups are always encrypted.**
-
-- `npm run backup` (from `product/`) takes a consistent snapshot of the live database, seals it with `PAKKA_DATA_KEY`
-  (AES-256-GCM), and writes `pakka-backup-<time>.pkb` to `PAKKA_BACKUP_DIR` (default `product/data/backups`). Choose another
-  folder with `npm run backup -- --out <folder>`. **No unencrypted copy is left behind.**
-- Keep copies off the server, and **test a restore**.
-- **Restore (stop the server first):** `npm run restore -- <file.pkb>`. It decrypts with the same `PAKKA_DATA_KEY` and checks
-  the database's integrity before putting it in place.
-- An existing database is kept unless you add `--force`; it is then moved aside as `.before-restore-<time>`, not deleted.
-  `--to <path>` restores to another file.
-
-**Housekeeping: every hour the server removes**
-
-- abandoned registration drafts and unfinished phone calls (after 30 minutes);
-- expired sessions and old login-failure records;
-- when `PAKKA_RETENTION_DAYS` is set, visits older than that.
-
-A visit removed for retention is recorded in the audit as `visit.erased_by_retention`. **An admin can also erase one visit, with a
-reason** (Admin → *Erase a visit*). Erasing removes every row of that visit and keeps only a record that it was erased.
-
----
-
-## 🤖 Optional AI and speech providers
-
-**All optional: keyless works.** Keys live only in `product/.env.local`, which git ignores; never commit keys.
-
-- **`ANTHROPIC_API_KEY` (Claude), or `GROQ_API_KEY` (Groq; used only when there is no Anthropic key, default model
-  `openai/gpt-oss-120b`).** Either one does two things:
-  - **fills several registration fields from one sentence** ("My name is Ramesh, I'm 45, fever for 3 days");
-  - **proposes conversation translations**, which the doctor approves before anything reaches the patient.
-
-  **AI output is only a proposal**, checked against the patient's own words. Any failure falls back to the rules.
-- **`SARVAM_API_KEY`:** server speech-to-text and text-to-speech for Indian languages. Without it, the browser's speech is used,
-  and **typing always works**.
-
-| Without keys | With keys |
-| --- | --- |
-| One registration answer per question (rules) | Several fields from one sentence |
-| The conversation shows each side's own words | Translation proposals the doctor approves |
-| Browser speech where available | Sarvam speech for Indian languages |
+- **`npm run backup`** (from `product/`) takes a consistent snapshot, seals it with `PAKKA_DATA_KEY` (AES-256-GCM) and writes
+  `pakka-backup-<time>.pkb`. **No unencrypted copy is left behind.**
+- **`npm run restore -- <file.pkb>`** (server stopped) decrypts and checks the database before putting it in place; an existing
+  database is kept unless you add `--force`, and is then moved aside, not deleted.
+- **Every hour** the server removes abandoned registration drafts and phone calls, expired sessions and, when
+  `PAKKA_RETENTION_DAYS` is set, older visits (audited as `visit.erased_by_retention`).
+- **An admin can erase one visit, with a reason.** Erasing removes every row of that visit (forms, claim packages, tasks and care
+  team included) and keeps only a record that it was erased.
 
 ---
 
 ## 🧪 Testing and quality
 
-**Checks before a pull request:** from `product/`, run `npm test`, `npm run typecheck`, `npm run build` and `npm run test:e2e`,
-plus `npm test` at the repository root (the preserved demo). CI runs the same, keyless, plus a container check.
-
 | What | Command (from `product/`) | Covers |
 | --- | --- | --- |
-| **Unit and service tests** | `npm test` | Parsing, dose guard, teach-back, routing, auth, encryption, retention, every API contract |
+| **Unit, service and API tests** | `npm test` | Parsing, forms and doubt handling, dose guard, claim rules and digest, routing, AI fallback, auth, encryption, every API contract |
 | **Type check** | `npm run typecheck` | The whole codebase |
 | **Production build** | `npm run build` | |
-| **Browser tests** | `npm run test:e2e` | Real Chrome: every role's journey, Hindi and Tamil, the safety rules, live updates, phone-size layouts |
-| **Accessibility** | *(part of `test:e2e`)* | **axe, WCAG 2.1 A/AA**, on public, patient and staff screens |
+| **Browser tests** | `npm run test:e2e` | Real Chrome: every role's journey, hands-free voice, the voice admission form, Hindi and Tamil, the safety rules, live updates, phone layouts |
+| **Accessibility** | *(part of `test:e2e`)* | **axe, WCAG 2.1 A/AA**, on public, patient, form and staff screens |
 | **README screenshots** | `PW_SCREENSHOTS=1 npx playwright test screenshots` | Regenerates `docs/images/` |
 
 <details>
 <summary><b>Browser-test details</b></summary>
 
 - **First run:** `npx playwright install chrome`.
-- Tests use **their own database** (`product/data/e2e/pakka-e2e.db`, git-ignored). Global setup creates one test account per
-  staff role and signs each in through the real login.
-- `PW_PORT` sets the port (default 3100). In CI (`CI` set) the tests run on the **production server** (`next start`) after the
-  build; locally they use the dev server.
+- Tests use **their own database** (`product/data/e2e/`, git-ignored) and one test account per staff role.
+- **Voice without a microphone:** a stand-in for the browser's speech recogniser "hears" queued sentences, so the real mic
+  button, hands-free listening and form logic run end to end (`tests/browser/fake-speech.ts`).
+- `PW_PORT` sets the port. With `CI` set, the tests run on the **production server** after the build.
 - `PW_AI=1` also runs the multi-field AI test when a key is set.
 
 </details>
@@ -435,50 +625,52 @@ plus `npm test` at the repository root (the preserved demo). CI runs the same, k
 pakka/
 ├── product/                    ← the Pakka app (Next.js)
 │   ├── src/
-│   │   ├── app/                ← pages (patient, doctor, nurse, desk, admin, kiosk) and /api routes
-│   │   ├── components/         ← shared UI: mic, language picker, care plan, guide, vitals, content editor…
+│   │   ├── app/                ← pages (patient, forms, doctor, nurse, desk, tasks, admin, kiosk) and /api routes
+│   │   ├── components/         ← shared UI: mic, hands-free countdown, voice form, claim checklist, care team…
 │   │   ├── lib/client/         ← typed API clients, speech, live updates, language hooks (browser)
-│   │   ├── domain/             ← rules: registration, dose guard, teach-back, languages, consent…
-│   │   └── server/             ← services, auth, encryption, storage, providers (Claude/Groq/Sarvam)
-│   ├── seed/                   ← language packs, consent texts, sample (fictional) hospital content, rules
+│   │   ├── domain/             ← rules: registration, forms and answer checks, dose guard, claim rules, languages…
+│   │   └── server/             ← services, auth, encryption, storage, workflow automation, AI and speech providers
+│   ├── seed/                   ← language packs, consent, forms, claim rules, sample (fictional) hospital content
 │   ├── scripts/                ← create-user, backup, restore
 │   └── tests/                  ← domain · server · http (Vitest) and browser (Playwright)
-├── docs/                       ← API contracts, build plan, README screenshots
+├── docs/                       ← API contracts, plans, README images and QR codes
 ├── Dockerfile · docker-compose.yml
 └── server.mjs · public/ · tests/   ← the preserved original demo (see LEGACY.md)
 ```
 
 ---
 
-## 📜 API contracts and more documents
+## 📜 API contracts and documents
 
-Frontend and backend were built in parallel against written contracts. **Each contract is the source of truth for its endpoints.**
+Frontend and backend were built against written contracts. **Each contract is the source of truth for its endpoints.**
 
 | Contract | Covers |
 | --- | --- |
 | [`api-contract.md`](docs/api-contract.md) | Languages, packs, speech, registration turns |
+| [`api-contract-forms.md`](docs/api-contract-forms.md) | **Voice forms:** proposals, saving, consent and witness |
 | [`api-contract-phase2.md`](docs/api-contract-phase2.md) | Care plan, dose guard, playback, teach-back, conversation, questions |
 | [`api-contract-auth.md`](docs/api-contract-auth.md) | Logins, roles, patient accounts, consent, audit, data modes, retention, backups |
+| [`api-contract-claim-packages.md`](docs/api-contract-claim-packages.md) | **Claim packages**, checklists, sign-off digest |
+| [`api-contract-claim-case.md`](docs/api-contract-claim-case.md) | Ayushman desk case tracker |
+| [`api-contract-tasks.md`](docs/api-contract-tasks.md) | **Staff tasks** and automatic workflow handoffs |
+| [`api-contract-care-team.md`](docs/api-contract-care-team.md) | **Care team:** treating doctor and Ayushman Mitra |
 | [`api-contract-content.md`](docs/api-contract-content.md) | Hospital content: draft → publish, per-language review |
 | [`api-contract-guide.md`](docs/api-contract-guide.md) | Your steps today, departments, multilingual answers |
-| [`api-contract-vitals.md`](docs/api-contract-vitals.md) | Vitals by voice |
+| [`api-contract-vitals.md`](docs/api-contract-vitals.md) · [`api-contract-summary.md`](docs/api-contract-summary.md) | Vitals by voice, urgent alerts, pre-visit summary |
 | [`api-contract-intake.md`](docs/api-contract-intake.md) | Assisted registration: who answered, who helped |
-| [`api-contract-summary.md`](docs/api-contract-summary.md) | Urgent vitals alert, pre-visit summary |
 | [`api-contract-live.md`](docs/api-contract-live.md) | Live updates (`/api/events`) |
-| [`api-contract-schemes.md`](docs/api-contract-schemes.md) | Scheme help |
-| [`api-contract-phone.md`](docs/api-contract-phone.md) | Phone registration simulator |
-| [`api-contract-claim-case.md`](docs/api-contract-claim-case.md) | Ayushman desk case tracker |
+| [`api-contract-schemes.md`](docs/api-contract-schemes.md) · [`api-contract-phone.md`](docs/api-contract-phone.md) | Scheme help · phone registration simulator |
 
-**More documents:** the [build plan](docs/round2-build-plan.md), the [product plan](plan.md), the
-[system design](docs/superpowers/specs/2026-11-28-pakka-system-design.md), the [product README](product/README.md) (for
-developers) and the [core runbook](product/docs/core-runbook.md).
+**More:** the [build plan](docs/round2-build-plan.md), the [product plan](plan.md), the
+[system design](docs/superpowers/specs/2026-11-28-pakka-system-design.md), the [developer README](product/README.md) and the
+[core runbook](product/docs/core-runbook.md).
 
 <details>
 <summary><b>The preserved original demo</b></summary>
 
 The first single-page claims demo remains in `server.mjs` and `public/`. Run it with
 `docker compose --profile legacy up --build legacy` on <http://localhost:3002>, or `npm start` from the repository root. Its
-original instructions are in [LEGACY.md](LEGACY.md), and root `npm test` runs its tests.
+original instructions are in [LEGACY.md](LEGACY.md).
 
 </details>
 
@@ -488,20 +680,23 @@ original instructions are in [LEGACY.md](LEGACY.md), and root `npm test` runs it
 
 | ✅ Real and working | 🎭 Simulated or sample | 🗺️ Roadmap (not built) |
 | --- | --- | --- |
-| Voice registration in 3 languages, consent, patient accounts | The hospital, its rooms and departments (**fictional seed content**) | A real phone line and SMS gateway |
-| Doctor dictation, dose check, publish, stale on correction | Schemes and claim rules (**fictional sample**, labelled) | Connection to the PM-JAY / BIS portal and ABHA |
-| Teach-back, steps guide, questions, conversation | The phone call (**browser simulator**, no SMS) | Vitals from devices |
-| Vitals, urgent alerts, summary, live updates | Hindi and Tamil text (**drafts** until reviewed) | Data-key rotation |
+| Voice registration in 3 languages, hands-free, consent, patient accounts | The hospital, rooms and departments (**fictional seed content**) | A real phone line and SMS gateway |
+| Voice admission form, doubt handling, witnessed spoken consent | Claim packages and rules (**illustrative**, labelled) | Connection to the PM-JAY portal and ABHA |
+| Doctor dictation, dose check, publish, stale on correction | Schemes (**fictional sample**, labelled) | A personal assistant that prepares actions for staff |
+| Claim checklist, document review, sign-off digest, claim pack | The phone call (**browser simulator**, no SMS) | Vitals from devices |
+| Tasks, automatic handoffs, care team | Hindi and Tamil text (**drafts** until reviewed) | Data-key rotation |
+| Vitals, urgent alerts, summary, live updates, AI fallback | | |
 | Logins, roles, audit, encryption, backups, erasure | | |
 
 ---
 
 ## 🤝 Contributing
 
-- **Branches:** work on a branch (`fe/…`, `be/…`), never directly on `main`; open a pull request; **CI must pass**.
+- **Branches:** work on a branch (`feat/…`), never directly on `main`; open a pull request; **CI must pass**.
 - **Never commit** `product/.env.local`, `product/data/`, test sessions (`tests/browser/.auth/`) or any real patient detail.
-- **Contracts first:** change the contract in `docs/` before the code, in a commit that starts with `contract:`.
-- **Safety wording is fixed:** never "understood", "eligible", "approved" or "covered" in patient-facing results.
+- **Contracts first:** change the contract in `docs/` with the code.
+- **Safety wording is fixed:** never "understood", "eligible", "approved" or "covered" in patient-facing results, and nothing
+  turns green until a doctor or the desk has confirmed it.
 
 <div align="center">
 

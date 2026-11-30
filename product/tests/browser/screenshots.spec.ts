@@ -108,3 +108,88 @@ test.describe('signed-in desk', () => {
     await shot(page, 'receipt');
   });
 });
+
+// ---- Screens added after the redesign (claims, tasks, voice forms, hands-free, QR poster) ----------------------
+
+test('README screenshots: claim desk, doctor case, tasks and QR poster', async ({ browser, baseURL }) => {
+  test.setTimeout(180_000);
+  const admin = await pageAs(browser, 'admin', baseURL!);
+  await admin.request.post('/api/demo/reset', { data: { id: 'SYN-IPD-001' } });
+  const desk = await pageAs(browser, 'desk', baseURL!);
+  await desk.setViewportSize({ width: 1280, height: 860 });
+  await desk.goto('/desk/SYN-IPD-001');
+  await shot(desk, 'claim-desk');
+  const doctor = await pageAs(browser, 'doctor', baseURL!);
+  await doctor.setViewportSize({ width: 1280, height: 860 });
+  await doctor.goto('/doctor/SYN-IPD-001');
+  await shot(doctor, 'doctor-case');
+  await doctor.goto('/tasks?visit=SYN-IPD-001');
+  await shot(doctor, 'tasks');
+  await admin.setViewportSize({ width: 1280, height: 860 });
+  await admin.goto('/admin/poster');
+  await shot(admin, 'qr-poster');
+});
+
+test('README screenshots: voice admission form on a phone, and the staff panel', async ({ browser, baseURL }) => {
+  test.setTimeout(180_000);
+  const { fakeSpeech, queueSpeech } = await import('./fake-speech');
+  const admin = await pageAs(browser, 'admin', baseURL!);
+  await admin.request.post('/api/demo/reset', { data: { id: 'SYN-IPD-002' } });
+  const nurse = await pageAs(browser, 'nurse', baseURL!);
+  await nurse.setViewportSize({ width: 390, height: 844 });
+  await fakeSpeech(nurse);
+  await nurse.goto('/forms/admission/SYN-IPD-002');
+  await nurse.evaluate(() => { window.localStorage.setItem('pakka.language', 'en'); window.localStorage.setItem('pakka.handsFree', 'off'); });
+  await nurse.reload();
+  await nurse.getByRole('button', { name: /Start speaking/ }).waitFor({ timeout: 30_000 });
+  await shot(nurse, 'form-start', true);
+  await nurse.getByRole('button', { name: /Start speaking/ }).click();
+  const say = async (text: string) => { await queueSpeech(nurse, text); await nurse.getByRole('button', { name: /Answer by voice/ }).click(); };
+  await say('My name is Sunita Rao, I am 58 years old, female, and my number is 98400 11223.');
+  await nurse.getByTestId('form-field-name').getByText('Sunita Rao', { exact: true }).waitFor();
+  await nurse.getByRole('button', { name: 'That is right, next' }).click();
+  await say('My son Arjun. His number is 98410 23456.');
+  await nurse.getByTestId('form-field-kin_phone').getByText('98410 23456', { exact: true }).waitFor();
+  await shot(nurse, 'form-voice', true);
+  await nurse.getByRole('button', { name: 'That is right, next' }).click();
+  await say('I take metformin for sugar. I think I am allergic to penicillin or something like that.');
+  await nurse.getByTestId('form-field-allergies').getByText('NOT SURE', { exact: true }).waitFor();
+  await shot(nurse, 'form-unsure', true);
+  await say('Yes');
+  await nurse.getByRole('button', { name: 'That is right, next' }).click();
+  await say('Yes, I have one');
+  await nurse.getByRole('button', { name: 'That is right, next' }).click();
+  await nurse.getByTestId('readback-health').waitFor();
+  await nurse.getByRole('button', { name: 'Yes, all correct' }).click();
+  await nurse.getByTestId('consent-question').waitFor();
+  await nurse.evaluate(() => window.localStorage.setItem('pakka.language', 'hi'));
+  await nurse.reload();
+  await nurse.getByTestId('consent-question').waitFor();
+  await queueSpeech(nurse, 'हाँ, मैं सहमत हूँ।');
+  await nurse.getByRole('button', { name: /बोलकर जवाब दें/ }).click();
+  await nurse.getByTestId('consent-words').waitFor();
+  await shot(nurse, 'form-consent-hindi', true);
+  await nurse.getByLabel(/मैं मौजूद/).check();
+  await nurse.getByRole('button', { name: /सहमति सेव करें/ }).click();
+  await nurse.getByTestId('form-done').waitFor();
+  const desk = await pageAs(browser, 'desk', baseURL!);
+  await desk.setViewportSize({ width: 1280, height: 860 });
+  await desk.goto('/desk/SYN-IPD-002');
+  const panel = desk.getByTestId('form-panel-admission');
+  await panel.getByTestId('form-witness').waitFor({ timeout: 30_000 });
+  await panel.screenshot({ path: out('form-staff-panel') });
+});
+
+test.describe('hands-free registration', () => {
+  test.use({ storageState: authFile('desk') });
+  test('README screenshot: words shown with a countdown before they are sent', async ({ page }) => {
+    test.setTimeout(120_000);
+    const { fakeSpeech, queueSpeech } = await import('./fake-speech');
+    await fakeSpeech(page);
+    await openRegister(page);
+    await queueSpeech(page, 'My name is Lakshmi Devi');
+    await page.getByRole('button', { name: 'Speak', exact: true }).click();
+    await expect(page.getByTestId('auto-send')).toBeVisible();
+    await shot(page, 'hands-free');
+  });
+});
