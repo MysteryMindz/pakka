@@ -290,6 +290,11 @@ PAKKA_NEW_PASSWORD='...' npm run create-user -- --username admin --name "Asha Ad
 - **Patients** get an **ID (`P-` + 7 digits) and a temporary password when they register**. For a test patient on an existing
   visit: `npm run create-user -- --role patient --name "Ramesh Nayak" --visit <visit id>`.
 - Use `--db <path>` to target another database file.
+- **Hosted, with no shell** (for example a free Render instance): set `PAKKA_BOOTSTRAP_ADMIN_USERNAME` and
+  `PAKKA_BOOTSTRAP_ADMIN_PASSWORD` (10+ characters) in the host's environment settings and redeploy. At startup, only while
+  no admin exists, Pakka creates that admin; a new password is required at first sign-in, and the password is never
+  logged. The admin then creates staff in **`/admin`**. Without a persistent disk, the database (and the accounts) is
+  reset on every restart, and the admin is created again from these variables.
 - **Forgotten password?** The desk resets a patient's (shown once; their old sessions end), and an admin resets a staff member's.
 
 ---
