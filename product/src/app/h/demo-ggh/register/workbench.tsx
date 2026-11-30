@@ -247,7 +247,7 @@ export default function RegistrationWorkbench() {
           <p className="care-text">{turn.readback.text}</p>
           <button type="button" className="secondary-button" onClick={() => { unlockAudio(); void say(turn.readback!.spokenText, sessionInfo); }}>🔊 {ui.hearAgain}</button>
           <div className="button-row">
-            <button type="button" onClick={() => void confirmRegistration()} disabled={busy}>{ui.yesCorrect}</button>
+            <button type="button" className="accent-button" onClick={() => void confirmRegistration()} disabled={busy}>{ui.yesCorrect}</button>
             <button type="button" className="ghost-button" onClick={() => setChoosingField(true)} disabled={busy}>{ui.changeSomething}</button>
           </div>
         </div>}
@@ -273,7 +273,7 @@ export default function RegistrationWorkbench() {
             onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); void submit(); } }} />
           {reviewing && <p className="hint">{ui.reviewWords}</p>}
           <div className="button-row">
-            <button type="button" onClick={() => void submit()} disabled={!words.trim() || busy}>{ui.send}</button>
+            <button type="button" className="accent-button" onClick={() => void submit()} disabled={!words.trim() || busy}>{ui.send}</button>
             {correcting && <button type="button" className="ghost-button" onClick={() => { setCorrecting(null); setWords(''); }}>{ui.cancel}</button>}
           </div>
         </div>}

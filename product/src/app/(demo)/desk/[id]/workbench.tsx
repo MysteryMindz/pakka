@@ -122,7 +122,7 @@ export default function MitraDesk({ encounterId }: { encounterId: string }) {
       <option value="">Select a package</option>
       {claimPackages.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}
     </select>
-    <button type="button" disabled={busy || !packageChoice} onClick={() => void choosePackage(packageChoice)}>Use this package</button>
+    <button type="button" className="accent-button" disabled={busy || !packageChoice} onClick={() => void choosePackage(packageChoice)}>Use this package</button>
     <p className="hint">{ILLUSTRATIVE_NOTE}</p>
     {message && <p role="status">{message}</p>}
   </section>;
@@ -148,7 +148,7 @@ export default function MitraDesk({ encounterId }: { encounterId: string }) {
       <h2>Prepared record</h2>
       <p>Doctor&apos;s synthetic acknowledgment: {snapshot.acknowledgment?.typedName} · revision {snapshot.acknowledgment?.revision}</p>
       {snapshot.acknowledgment?.recordDigest && <p className="hint">Signed record digest: <code>{snapshot.acknowledgment.recordDigest.slice(0, 16)}…</code> The PDF matches exactly this signed version.</p>}
-      <a className="download-link" href={`${base}/export`}>Download prepared PDF</a>
+      <a className="download-link accent-button" href={`${base}/export`}>Download prepared PDF</a>
       <p className="hint">The PDF is a local preparation record. It is not a government claim submission or approval.</p>
       <p className="hint">This demo PDF uses an English/Roman-script font. Export stops if it cannot preserve the doctor&apos;s original script.</p>
     </div> : checklist!.ready && <p className="hint">A doctor must acknowledge this exact version before PDF export. <Link href={`/doctor/${encounterId}`}>Go to doctor sign-off</Link>.</p>}
@@ -163,7 +163,7 @@ export default function MitraDesk({ encounterId }: { encounterId: string }) {
         {openFacts.map(fact => <p key={fact.id} className="desk-question-text">“{fact.question}”</p>)}
         {facts.some(({ item }) => item.status === 'proposed') && <p className="hint">Some of the doctor&apos;s words are saved but not confirmed yet. Those items stay amber until the doctor confirms them.</p>}
         <button type="button" onClick={askDoctorAloud}>{openFacts.length === 1 ? 'Speak this question' : 'Speak these questions'}</button>{' '}
-        <button type="button" disabled={busy} onClick={() => void sendToDoctorInbox()}>Send to the doctor&apos;s task inbox</button>
+        <button type="button" className="accent-button" disabled={busy} onClick={() => void sendToDoctorInbox()}>Send to the doctor&apos;s task inbox</button>
         <p className="hint">The questions stay open on the <Link href={`/doctor/${encounterId}`}>doctor view</Link> until every detail is confirmed. The doctor dictates the answer (for example with Wispr Flow), reviews the words and confirms them. Saying a document is attached cannot add a file.</p>
       </>}
     </div>

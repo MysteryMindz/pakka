@@ -66,7 +66,7 @@ export default function LoginForm() {
     </div>
     <p className="hint">{t('loginPatientHint')}</p>
     {error && <p className="turn-error" role="alert">{error}</p>}
-    <button type="submit" disabled={busy || !username.trim() || !password}>{busy ? t('loginSigningIn') : t('loginButton')}</button>
+    <button type="submit" className="accent-button" disabled={busy || !username.trim() || !password}>{busy ? t('loginSigningIn') : t('loginButton')}</button>
     </form>
     <p className="note">{t('loginNote')}</p>
   </div>;
