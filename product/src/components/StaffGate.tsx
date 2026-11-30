@@ -6,6 +6,7 @@
 import Link from 'next/link';
 import { createContext, useContext, useEffect, useState } from 'react';
 import { authRedirect, homeFor, logout, me, roleLabel, type Role, type SessionUser } from '@/lib/client/auth-api';
+import { usePatientText } from '@/lib/client/patient-text';
 
 const UserContext = createContext<SessionUser | null>(null);
 /** The signed-in person on this page. */
@@ -15,10 +16,11 @@ const nav: { href: (user: SessionUser) => string; label: string; roles: Role[] }
   { href: () => '/doctor', label: 'My patients', roles: ['doctor', 'admin'] },
   { href: () => '/nurse', label: 'Queue and alerts', roles: ['nurse', 'desk', 'admin'] },
   { href: () => '/admin', label: 'Accounts and audit', roles: ['admin'] },
-  { href: user => homeFor(user), label: 'My visit', roles: ['patient'] },
+  { href: user => homeFor(user), label: 'navMyVisit', roles: ['patient'] },
 ];
 
 export default function StaffGate({ roles, children }: { roles: Role[]; children: React.ReactNode }) {
+  const { t } = usePatientText();
   const [user, setUser] = useState<SessionUser | null>(null);
   const [state, setState] = useState<'checking' | 'ok' | 'forbidden' | 'error'>('checking');
 
@@ -47,17 +49,17 @@ export default function StaffGate({ roles, children }: { roles: Role[]; children
   }
 
   const header = user && <header className="staff-header" aria-label="Signed in">
-    <nav aria-label="Main">{nav.filter(item => item.roles.includes(user.role)).map(item => <Link key={item.label} href={item.href(user)}>{item.label}</Link>)}</nav>
+    <nav aria-label="Main">{nav.filter(item => item.roles.includes(user.role)).map(item => <Link key={item.label} href={item.href(user)}>{item.label.startsWith('nav') ? t(item.label) : item.label}</Link>)}</nav>
     <div className="staff-who">
-      <span className="who-name">{user.name}</span> <span className={`role-tag ${user.role}`}>{roleLabel[user.role]}</span>
-      <Link href="/account/password" className="who-link">Change password</Link>
-      <button type="button" className="ghost-button" onClick={() => void signOut()}>Log out</button>
+      <span className="who-name">{user.name}</span> <span className={`role-tag ${user.role}`}>{user.role === 'patient' ? t('rolePatient') : roleLabel[user.role]}</span>
+      <Link href="/account/password" className="who-link">{t('navChangePassword')}</Link>
+      <button type="button" className="ghost-button" onClick={() => void signOut()}>{t('navLogOut')}</button>
     </div>
   </header>;
 
-  if (state === 'checking') return <p className="hint" aria-busy="true">Checking your sign-in…</p>;
+  if (state === 'checking') return <p className="hint" aria-busy="true">{t('checkingSignIn')}</p>;
   if (state === 'error') return <section className="panel" role="alert"><p>Could not check your sign-in. Refresh the page, or <Link href="/login">sign in again</Link>.</p></section>;
-  if (state === 'forbidden') return <>{header}<section className="panel" role="alert"><h2>You don&apos;t have access to this page.</h2>
-    <p>It belongs to a different role{user?.role === 'patient' ? ' or to a different patient' : ''}. {user && <Link href={homeFor(user)}>Go to your page</Link>}</p></section></>;
+  if (state === 'forbidden') return <>{header}<section className="panel" role="alert"><h2>{t('noAccess')}</h2>
+    <p>It belongs to a different role{user?.role === 'patient' ? ' or to a different patient' : ''}. {user && <Link href={homeFor(user)}>{t('goToYourPage')}</Link>}</p></section></>;
   return <UserContext.Provider value={user}>{header}{children}</UserContext.Provider>;
 }

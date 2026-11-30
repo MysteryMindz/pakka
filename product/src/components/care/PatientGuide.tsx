@@ -87,7 +87,7 @@ export default function PatientGuide({ visitId, language, ui, draftLabel, micLab
 
   return <section className="panel guide" aria-label={t('guideTitle')} lang={language.bcp47}>
     <h2>{t('guideTitle')}</h2>
-    {guide.fictional && <p className="hint">These rooms are the fictional sample hospital.</p>}
+    {guide.fictional && <p className="hint">{ui.guideFictional ?? 'These rooms are the fictional sample hospital.'}</p>}
     {guide.message && <p className={guide.complete ? 'guide-finished' : 'waiting'} role="status"><Shown value={guide.message} /></p>}
     {guide.status === 'ready' && guide.steps.length > 0 && <>
       <ol className="guide-steps">{guide.steps.map((step, index) => <Step key={step.id} step={step} index={index} />)}</ol>

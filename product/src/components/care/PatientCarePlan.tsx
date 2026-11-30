@@ -75,7 +75,7 @@ export default function PatientCarePlan({ visitId }: { visitId: string }) {
         ? { type: 'propose', factId: 'teachback-attempt', kind: 'teachback_attempt', value, source }
         : { type: 'correct', factId: 'teachback-attempt', value, source });
       setWords('');
-      setMessage('Your words were saved for your doctor to check with you.');
+      setMessage(pack?.ui.repeatSaved ?? 'Your words were saved for your doctor to check with you.');
     } catch (error) { setMessage(error instanceof Error ? error.message : 'Could not save. Please try again.'); }
     finally { await refresh(); setBusy(false); }
   }

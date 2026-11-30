@@ -18,6 +18,7 @@ const defaults: Record<string, string> = {
   schemeDocuments: 'Bring', schemeSource: 'Source', schemeLastChecked: 'Last checked',
   schemeDeskWillCheck: 'The registration desk will check this on the official portal. This is not a decision.', schemeDeskChecked: 'The desk checked:',
   schemeNotThisVisit: 'Not for this visit', schemeChange: 'Change my answers',
+  schemeFictional: 'These schemes are the fictional sample list, not real scheme rules.',
 };
 
 export default function SchemeHelp({ visitId, language, ui, draftLabel, infoFor }: {
@@ -73,7 +74,7 @@ export default function SchemeHelp({ visitId, language, ui, draftLabel, infoFor 
   const asking = help.status === 'not_started' || editing;
   return <section className="panel scheme-help" aria-label={t('schemeTitle')} lang={language.bcp47}>
     <h2>{t('schemeTitle')}</h2>
-    {help.fictional && <p className="hint">These schemes are the fictional sample list, not real scheme rules.</p>}
+    {help.fictional && <p className="hint">{t('schemeFictional')}</p>}
     {asking ? <>
       <p>{t('schemeIntro')}</p>
       <Choice field="ayushmanCard" label={t('schemeAyushmanCard')} />
