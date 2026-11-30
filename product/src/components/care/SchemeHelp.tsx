@@ -34,7 +34,8 @@ export default function SchemeHelp({ visitId, language, ui, draftLabel, infoFor 
     try {
       const next = await getSchemeHelp(visitId, language.code);
       setHelp(next);
-      setAnswers(current => Object.keys(current).length ? current : { ayushmanCard: next.answers.ayushmanCard, rationCard: next.answers.rationCard, state: next.answers.state });
+      setAnswers(current => Object.keys(current).length ? current
+        : { ayushmanCard: next.answers.ayushmanCard, rationCard: next.answers.rationCard, state: next.answers.state ?? next.suggestedState ?? undefined });
     } catch { /* the feature may not be available for this visit; stay hidden */ }
   }, [visitId, language.code]);
   useEffect(() => { void refresh(); }, [refresh]);
@@ -44,7 +45,7 @@ export default function SchemeHelp({ visitId, language, ui, draftLabel, infoFor 
     if (!answers.ayushmanCard || !answers.rationCard || !answers.state || busy) return;
     unlockAudio();
     setBusy(true); setMessage(null);
-    try { const next = await saveSchemeAnswers(visitId, answers as Required<typeof answers>); setHelp(next); setEditing(false); }
+    try { const next = await saveSchemeAnswers(visitId, answers as Required<typeof answers>, language.code); setHelp(next); setEditing(false); }
     catch (error) { setMessage(error instanceof Error ? error.message : 'Could not save your answers.'); }
     finally { setBusy(false); }
   }

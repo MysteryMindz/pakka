@@ -24,7 +24,7 @@ export default function DeskSchemeChecks() {
     try { setItems((await deskSchemeList(status)).items); } catch { setItems([]); }
   }, [allowed, status]);
   useEffect(() => { void refresh(); }, [refresh]);
-  useLive(['worklist'], () => void refresh(), { enabled: allowed });
+  useLive(['schemes'], () => void refresh(), { enabled: allowed });
 
   if (!allowed) return null;
 
@@ -32,7 +32,7 @@ export default function DeskSchemeChecks() {
     if (!form || busy) return;
     setBusy(true); setMessage(null);
     try { await deskCheck(form.id, form.outcome, form.note.trim()); setForm(null); setMessage('Recorded. The patient sees it as the desk’s check.'); await refresh(); }
-    catch (error) { setMessage(error instanceof Error ? error.message : 'Could not record the check.'); }
+    catch (error) { setMessage(error instanceof Error && 'status' in error && (error as { status: number }).status === 409 ? 'The patient has not answered the questions yet.' : error instanceof Error ? error.message : 'Could not record the check.'); }
     finally { setBusy(false); }
   }
 

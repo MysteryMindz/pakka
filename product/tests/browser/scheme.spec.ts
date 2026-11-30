@@ -12,7 +12,8 @@ test('a patient answers the scheme questions, sees what might apply with sources
   await expect(help).toBeVisible();
   await help.getByRole('group', { name: /Ayushman card/ }).getByLabel('Yes').check();
   await help.getByRole('group', { name: /ration card/ }).getByLabel('Not sure').check();
-  await help.getByLabel('Which state is your home in?').selectOption('OD');
+  // Pre-filled from the registered place (Ganjam Odisha), still editable.
+  await expect(help.getByLabel('Which state is your home in?')).toHaveValue('OD');
   await help.getByRole('button', { name: 'Show schemes' }).click();
 
   await expect(help.getByRole('note')).toContainText('This is not a decision');
