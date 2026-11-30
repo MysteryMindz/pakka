@@ -41,10 +41,19 @@ afterEach(() => {
 });
 
 describe('demo data at startup', () => {
-  it('does nothing unless the demo logins are on', () => {
+  it('does nothing unless the demo logins or a bootstrap admin are configured', () => {
     expect(seedDemoData({})).toBeNull();
     expect(seedDemoData({ PAKKA_BOOTSTRAP_DEMO_STAFF: '0' })).toBeNull();
     expect(registrationService().listForDay(indiaDay())).toHaveLength(0);
+  });
+
+  it('with only a bootstrap admin, fills every screen and the admin stands in for the missing logins', () => {
+    for (const user of authStore().listUsers()) authStore().updateUser(user.id, { disabled: true });
+    authStore().createUser({ username: 'admin', name: 'Admin', role: 'admin', password: 'correct horse battery', mustChangePassword: false });
+    expect(seedDemoData({ PAKKA_BOOTSTRAP_ADMIN_USERNAME: 'admin' })).toEqual({ patients: 4, alerts: 1, implant: true, formSections: 2 });
+    expect(registrationService().listForDay(indiaDay())).toHaveLength(4);
+    expect(registrationService().listSafetyAlerts()).toHaveLength(1);
+    expect(formStore().current('SYN-IPD-002', 'admission')!.confirmedSections).toEqual(['about', 'contact']);
   });
 
   it('fills every screen from the patients\' own words, in three languages', () => {

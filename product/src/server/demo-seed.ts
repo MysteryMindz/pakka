@@ -1,5 +1,6 @@
-// Demo data for a synthetic judge demo, so no screen starts empty. Runs at startup only when the demo logins are on
-// (PAKKA_BOOTSTRAP_DEMO_STAFF=1) and only in synthetic mode. Every value goes through the same parsers and checks as
+// Demo data for a synthetic judge demo, so no screen starts empty. Runs at startup only in synthetic mode, on a hosted
+// demo: when the demo logins are on (PAKKA_BOOTSTRAP_DEMO_STAFF=1) or a first admin is configured
+// (PAKKA_BOOTSTRAP_ADMIN_USERNAME), so an admin alone sees the whole demo. Every value goes through the same parsers and checks as
 // a live patient's words, and nothing is written twice: each part runs only while its own data is missing.
 import { randomUUID } from 'node:crypto';
 import { consentTexts } from '../domain/consent';
@@ -49,8 +50,10 @@ const DEMO_FORM: Record<string, Record<string, string>> = {
 
 export interface DemoSeedResult { patients: number; alerts: number; implant: boolean; formSections: number; }
 
+/** The demo login for a role; without the demo logins, an admin acts in its place. */
 function staffUser(role: 'nurse' | 'doctor' | 'desk'): SessionUser | null {
-  const user = authStore().listUsers().find(item => item.role === role && !item.disabled);
+  const users = authStore().listUsers().filter(item => !item.disabled);
+  const user = users.find(item => item.role === role) ?? users.find(item => item.role === 'admin');
   return user ? { kind: 'staff', id: user.id, username: user.username, name: user.name, role: user.role, mustChangePassword: false } : null;
 }
 
@@ -122,7 +125,8 @@ function seedAdmissionForm(): number {
 
 /** Fills an empty synthetic demo. Returns what it added (all zero when everything was already there). */
 export function seedDemoData(env: Record<string, string | undefined> = process.env): DemoSeedResult | null {
-  if (env.PAKKA_BOOTSTRAP_DEMO_STAFF?.trim() !== '1' || dataMode() !== 'synthetic') return null;
+  const hostedDemo = env.PAKKA_BOOTSTRAP_DEMO_STAFF?.trim() === '1' || Boolean(env.PAKKA_BOOTSTRAP_ADMIN_USERNAME?.trim());
+  if (!hostedDemo || dataMode() !== 'synthetic') return null;
   const outpatients = seedOutpatients(indiaDay());
   return { ...outpatients, implant: seedImplantAnswer(), formSections: seedAdmissionForm() };
 }

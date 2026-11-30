@@ -595,9 +595,11 @@ PAKKA_NEW_PASSWORD='...' npm run create-user -- --username admin --name "Asha Ad
   admin; the password is never logged. **Without a persistent disk, the database resets on every restart**, and the admin is
   created again.
 - **Demo logins for judges** (synthetic mode only): also set `PAKKA_BOOTSTRAP_DEMO_STAFF=1`, and the `doctor`, `nurse` and
-  `desk` logins are created at every start with the same password. Existing accounts are never changed. The same switch
-  adds the demo data above at startup (today's patients, one alert, the claim answer and the half-filled form). Each part
-  is added only while it is missing, through the same parsers and checks as a live patient's words.
+  `desk` logins are created at every start with the same password. Existing accounts are never changed.
+- **Demo data** (synthetic mode only): whenever the demo logins or a bootstrap admin are set, startup adds the demo data
+  above (today's patients, one alert, the claim answer and the half-filled form), so even an admin alone sees every screen
+  filled. Where a demo login is missing, the admin stands in for it. Each part is added only while it is missing, through
+  the same parsers and checks as a live patient's words.
 - **Forgotten password?** The desk resets a patient's (shown once; their old sessions end), and an admin resets a staff member's.
 
 ---

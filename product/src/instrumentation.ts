@@ -6,7 +6,7 @@ export async function register(): Promise<void> {
     const { bootstrapAdmin, bootstrapDemoStaff } = await import('./server/bootstrap-admin');
     bootstrapAdmin();
     bootstrapDemoStaff();
-    // With the demo logins on: today's patients, one urgent alert and the claim and form cases, so no screen starts empty.
+    // On a hosted synthetic demo (demo logins or a bootstrap admin): today's patients, one urgent alert and the claim and form cases, so no screen starts empty.
     try {
       const { seedDemoData } = await import('./server/demo-seed');
       const added = seedDemoData();
