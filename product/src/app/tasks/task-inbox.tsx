@@ -4,11 +4,13 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { parseTaskCommand, type TaskRecipient } from '@/domain/task-routing';
 import { useLive } from '@/lib/client/use-live';
 import { useStaffUser } from '@/components/StaffGate';
+import MicButton from '@/components/MicButton';
+import type { LanguageInfo } from '@/lib/client/api';
 import styles from './task-inbox.module.css';
 
 type Task = { id: string; encounterId: string; sender: { id: string; name: string; role: string }; recipient: { id: string; name: string; role: string }; title: string; message: string; transcript: string; source: 'manual' | 'workflow'; priority: 'normal' | 'urgent'; status: 'sent' | 'acknowledged' | 'completed' | 'cancelled'; createdAt: string; };
-type Recognition = { lang: string; interimResults: boolean; start: () => void; stop: () => void; onresult: ((event: { results: ArrayLike<{ 0: { transcript: string } }> }) => void) | null; onerror: (() => void) | null; onend: (() => void) | null; };
-type RecognitionConstructor = new () => Recognition;
+// Staff requests are in English; the shared mic button ends listening after a pause, so nobody has to click the box.
+const english: Pick<LanguageInfo, 'code' | 'bcp47' | 'speech'> = { code: 'en', bcp47: 'en-IN', speech: { serverStt: false, serverTts: false } };
 
 function formatDate(value: string) { return new Date(value).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }); }
 
@@ -24,7 +26,6 @@ export default function TaskInbox({ initialVisit }: { initialVisit?: string }) {
   const [listError, setListError] = useState('');
   const [sendError, setSendError] = useState('');
   const [sending, setSending] = useState(false);
-  const [listening, setListening] = useState(false);
   const [speechMessage, setSpeechMessage] = useState('');
 
   const load = useCallback(async () => {
@@ -44,17 +45,6 @@ export default function TaskInbox({ initialVisit }: { initialVisit?: string }) {
   const previewMessage = parsed.status === 'ready' ? parsed.message : command.trim();
   const previewTitle = parsed.status === 'ready' ? parsed.title : 'Staff task';
   const previewCase = (parsed.status === 'ready' && parsed.encounterId) || caseId.trim();
-
-  function startVoice() {
-    const speechWindow = window as unknown as { SpeechRecognition?: RecognitionConstructor; webkitSpeechRecognition?: RecognitionConstructor };
-    const Constructor = speechWindow.SpeechRecognition ?? speechWindow.webkitSpeechRecognition;
-    if (!Constructor) { setSpeechMessage('Voice input is not available in this browser. Type the request instead.'); return; }
-    const recognition = new Constructor(); recognition.lang = 'en-IN'; recognition.interimResults = false;
-    recognition.onresult = event => { const text = Array.from(event.results).map(result => result[0].transcript).join(' '); setCommand(text); setSpeechMessage('Transcript captured. Review it before sending.'); };
-    recognition.onerror = () => { setListening(false); setSpeechMessage('Voice input failed. Type the request instead.'); };
-    recognition.onend = () => setListening(false);
-    setSpeechMessage('Listening…'); setListening(true); recognition.start();
-  }
 
   async function sendTask() {
     setSendError('');
@@ -102,7 +92,10 @@ export default function TaskInbox({ initialVisit }: { initialVisit?: string }) {
         </label>
       </div>
       <div className={styles.actions}>
-        <button className={styles.secondary} type="button" onClick={startVoice} disabled={listening}>{listening ? 'Listening…' : '🎙 Speak request'}</button>
+        <MicButton language={english} disabled={sending}
+          labels={{ speak: 'Speak request', stop: 'Stop', listening: 'Listening…', micUnavailable: 'Voice input is not available in this browser. Type the request instead.', notHeard: 'Not heard. Try again or type the request.' }}
+          onTranscript={text => { setCommand(text); setSpeechMessage('Transcript captured. Review it before sending.'); }}
+          onUnavailable={setSpeechMessage} onNotice={setSpeechMessage} />
       </div>
       {speechMessage && <p className={styles.small} role="status">{speechMessage}</p>}
       {(parsed.status !== 'ready' || !chosen) && command.trim() && <p className={styles.error} role="alert">{parsed.message}</p>}
