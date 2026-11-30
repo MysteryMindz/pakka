@@ -10,18 +10,23 @@ const statusLabel: Record<WorklistVisit['status'], string> = { waiting: 'Waiting
 const vitalsLabel = { urgent: 'URGENT', outside_range: 'Outside range', normal: 'Usual range', not_checked: 'Taken (no ranges)' } as const;
 
 function today(): string {
-  const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  // Registration and the worklist API use the hospital's India calendar day.
+  // A doctor's browser can be set to another time zone (including UTC in CI).
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit'
+  }).format(new Date());
 }
 
 export default function Worklist() {
-  const [day, setDay] = useState(today);
+  // null = the hospital's "today", decided by the server (the response says which day), never by this computer's clock.
+  const [day, setDay] = useState<string | null>(null);
+  const [shownDay, setShownDay] = useState<string>(today);
   const [visits, setVisits] = useState<WorklistVisit[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState('');
 
   const refresh = useCallback(async () => {
-    try { setVisits((await doctorVisits(day)).visits); setError(null); }
+    try { const result = await doctorVisits(day ?? undefined); setVisits(result.visits); setShownDay(result.day); setError(null); }
     catch (caught) {
       const target = authRedirect(caught);
       if (target) window.location.assign(target);
@@ -40,7 +45,8 @@ export default function Worklist() {
 
   return <section className="panel" aria-label="Patients for the day">
     <div className="toolbar">
-      <label>Day <input type="date" value={day} onChange={event => setDay(event.target.value || today())} /></label>
+      <label>Day <input type="date" value={day ?? shownDay} onChange={event => setDay(event.target.value || null)} /></label>
+      {day !== null && <button type="button" className="secondary-button" onClick={() => setDay(null)}>Today</button>}
       <label>Find <input type="search" placeholder="Token, name or problem" value={filter} onChange={event => setFilter(event.target.value)} /></label>
     </div>
     {error && <p role="alert" className="turn-error">{error}</p>}
