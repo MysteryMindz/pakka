@@ -1,22 +1,37 @@
 import { isClaimValueAdapterId, type ClaimValueAdapterId } from './claim-extractors';
 
+/**
+ * The only fact kinds a claim rule may use. The domain treats each as clinical: only a doctor confirms it, and any
+ * change marks the prepared claim pack out of date (see commands.ts). Rules cannot invent a kind that escapes this.
+ */
+export const claimFactKinds = ['implant_detail', 'procedure_detail', 'delivery_detail'] as const;
+export type ClaimFactKind = typeof claimFactKinds[number];
+export const isClaimFactKind = (kind: string): kind is ClaimFactKind => (claimFactKinds as readonly string[]).includes(kind);
+
 export interface ClaimClinicalFactRule {
   id: string;
-  kind: string;
+  kind: ClaimFactKind;
   label: string;
+  /** Short noun for buttons, e.g. "implant detail" ("Confirm implant detail"). */
+  name: string;
   question: string;
+  /** An example of explicit wording the extractor accepts, shown to the doctor. */
+  example: string | null;
   extractor: ClaimValueAdapterId;
   validator: ClaimValueAdapterId;
 }
 export interface ClaimDocumentReviewFieldRule {
   id: string;
   label: string;
+  placeholder: string | null;
   validator: ClaimValueAdapterId;
   compareToFactId: string | null;
 }
 export interface ClaimDocumentRule {
   id: string;
   label: string;
+  /** Short noun for controls, e.g. "stent label" ("Attach synthetic stent label", "Upload stent label"). */
+  name: string;
   acceptedMimeTypes: string[];
   missingText: string;
   reviewText: string;
@@ -48,11 +63,12 @@ const id = (value: unknown, label: string): string => {
   if (!/^[a-z0-9][a-z0-9-]*$/.test(result)) throw new Error(`${label} must use lower-case letters, digits and dashes`);
   return result;
 };
-const factKind = (value: unknown, label: string): string => {
+const factKind = (value: unknown, label: string): ClaimFactKind => {
   const result = text(value, label, 100);
-  if (!/^[a-z][a-z0-9_]*$/.test(result)) throw new Error(`${label} must use lower-case letters, digits and underscores`);
+  if (!isClaimFactKind(result)) throw new Error(`${label} must be one of ${claimFactKinds.join(', ')}`);
   return result;
 };
+const optionalText = (value: unknown, label: string, max = 200): string | null => value === undefined || value === null ? null : text(value, label, max);
 const adapter = (value: unknown, label: string): ClaimValueAdapterId => {
   if (!isClaimValueAdapterId(value)) throw new Error(`${label} names an unknown reviewed extractor`);
   return value;
@@ -74,7 +90,8 @@ export function parseClaimRule(value: unknown): ClaimRule {
   const clinicalFacts = raw.clinicalFacts.map((entry, index): ClaimClinicalFactRule => {
     const fact = object(entry, `clinicalFacts[${index}]`);
     return { id: id(fact.id, `clinicalFacts[${index}].id`), kind: factKind(fact.kind, `clinicalFacts[${index}].kind`),
-      label: text(fact.label, `clinicalFacts[${index}].label`), question: text(fact.question, `clinicalFacts[${index}].question`),
+      label: text(fact.label, `clinicalFacts[${index}].label`), name: optionalText(fact.name, `clinicalFacts[${index}].name`, 60) ?? text(fact.label, 'label').toLowerCase(),
+      question: text(fact.question, `clinicalFacts[${index}].question`), example: optionalText(fact.example, `clinicalFacts[${index}].example`),
       extractor: adapter(fact.extractor, `clinicalFacts[${index}].extractor`), validator: adapter(fact.validator, `clinicalFacts[${index}].validator`) };
   });
   unique(clinicalFacts.map(fact => fact.id), 'clinical fact');
@@ -91,10 +108,12 @@ export function parseClaimRule(value: unknown): ClaimRule {
       const compareToFactId = field.compareToFactId === null || field.compareToFactId === undefined ? null : id(field.compareToFactId, `documents[${index}].reviewFields[${fieldIndex}].compareToFactId`);
       if (compareToFactId && !factIds.has(compareToFactId)) throw new Error(`documents[${index}] review field refers to an unknown clinical fact`);
       return { id: id(field.id, `documents[${index}].reviewFields[${fieldIndex}].id`), label: text(field.label, `documents[${index}].reviewFields[${fieldIndex}].label`),
+        placeholder: optionalText(field.placeholder, `documents[${index}].reviewFields[${fieldIndex}].placeholder`, 80),
         validator: adapter(field.validator, `documents[${index}].reviewFields[${fieldIndex}].validator`), compareToFactId };
     });
     unique(reviewFields.map(field => field.id), `documents[${index}] review field`);
-    return { id: id(document.id, `documents[${index}].id`), label: text(document.label, `documents[${index}].label`), acceptedMimeTypes,
+    return { id: id(document.id, `documents[${index}].id`), label: text(document.label, `documents[${index}].label`),
+      name: optionalText(document.name, `documents[${index}].name`, 60) ?? text(document.label, 'label').toLowerCase(), acceptedMimeTypes,
       missingText: text(document.missingText, `documents[${index}].missingText`), reviewText: text(document.reviewText, `documents[${index}].reviewText`), reviewFields };
   });
   unique(documents.map(document => document.id), 'document');

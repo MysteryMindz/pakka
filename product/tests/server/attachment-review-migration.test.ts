@@ -19,7 +19,7 @@ describe('attachment field-review migration', () => {
     dirs.push(dir);
     const path = join(dir, 'visits.db');
     let service = new VisitService(path);
-    service.create(createEncounter('SYN-IPD', 'inpatient'));
+    service.create(createEncounter('SYN-IPD', 'inpatient'), { claimPackageId: 'angioplasty-one-stent-demo' });
     service.uploadAttachment({ encounterId: 'SYN-IPD', expectedRevision: 0, actionId: 'upload', actorRole: 'mitra',
       id: 'stent-label', name: 'label.png', mime: 'image/png', bytes: png });
     service.reviewAttachment({ encounterId: 'SYN-IPD', expectedRevision: 1, actionId: 'review', actorRole: 'mitra',

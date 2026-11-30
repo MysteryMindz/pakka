@@ -5,6 +5,7 @@ import { PDFDocument } from 'pdf-lib';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createEncounter } from '../../src/domain/model';
 import { buildClaimPackLines } from '../../src/server/exports';
+import { demoAngioplastyRule } from '../../src/domain/claims';
 import { VisitService } from '../../src/server/visit-service';
 
 const dirs: string[] = [];
@@ -14,7 +15,7 @@ afterEach(() => { for (const dir of dirs.splice(0)) { const target = resolve(dir
 
 function setup() {
   const service = new VisitService(databasePath());
-  service.create(createEncounter('SYN-IPD', 'inpatient'));
+  service.create(createEncounter('SYN-IPD', 'inpatient'), { claimPackageId: 'angioplasty-one-stent-demo' });
   return service;
 }
 function prepare(service: VisitService, labelSize = '3 × 18 mm') {
@@ -50,9 +51,9 @@ describe('versioned synthetic claim pack', () => {
       const first = await service.exportPreparedPack('SYN-IPD');
       expect(Buffer.from(first.bytes).subarray(0, 5).toString()).toBe('%PDF-');
       expect((await PDFDocument.load(first.bytes)).getSubject()).toContain('revision 5');
-      expect(buildClaimPackLines(service.get('SYN-IPD')!)).toContain('Clinician acknowledgment: Demo Doctor / DEMO-123 (synthetic, identity unverified)');
-      expect(buildClaimPackLines(service.get('SYN-IPD')!)).toContain('Automated checks, clinician-acknowledged (synthetic demo only)');
-      expect(buildClaimPackLines(service.get('SYN-IPD')!).join(' ')).not.toContain('AI-assisted');
+      expect(buildClaimPackLines(service.get('SYN-IPD')!, demoAngioplastyRule)).toContain('Clinician acknowledgment: Demo Doctor / DEMO-123 (synthetic, identity unverified)');
+      expect(buildClaimPackLines(service.get('SYN-IPD')!, demoAngioplastyRule)).toContain('Automated checks, clinician-acknowledged (synthetic demo only)');
+      expect(buildClaimPackLines(service.get('SYN-IPD')!, demoAngioplastyRule).join(' ')).not.toContain('AI-assisted');
 
       service.execute({ encounterId: 'SYN-IPD', expectedRevision: 5, actionId: 'p2', actorRole: 'doctor',
         command: { type: 'correct', factId: 'implant-size', value: '3 × 28 mm',

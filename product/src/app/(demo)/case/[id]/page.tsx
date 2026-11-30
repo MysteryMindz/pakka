@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { DEMO_ID, demoService } from '@/server/demo';
+import { demoService, isDemoCase } from '@/server/demo';
 import ResetDemoButton from './reset-button';
 import Forbidden from '@/components/Forbidden';
 import StaffGate from '@/components/StaffGate';
@@ -10,7 +10,7 @@ export const dynamic = 'force-dynamic';
 
 export default async function CasePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  if (id !== DEMO_ID) return <main className="shell"><h1>Case not found</h1><Link href="/">Back to Pakka</Link></main>;
+  if (!isDemoCase(id)) return <main className="shell"><h1>Case not found</h1><Link href="/">Back to Pakka</Link></main>;
   // Guard before reading the record: this page renders patient data on the server.
   if (!(await guardPage(['desk', 'admin', 'doctor'], `/case/${id}`)).allowed) return <Forbidden />;
   const snapshot = demoService().get(id);
@@ -28,7 +28,7 @@ export default async function CasePage({ params }: { params: Promise<{ id: strin
           <ul>{snapshot.encounter.facts.map((fact, index) => <li key={`${fact.id}-${fact.revision}-${index}`}>{fact.kind}: {fact.kind === 'clinical_instruction' && readInstruction(fact.value) ? formatInstruction(readInstruction(fact.value)!) : fact.value} · {fact.status} · source {fact.source.id}</li>)}</ul>
         ) : <p>No voice or staff facts have been added yet.</p>}
       </section>
-      <ResetDemoButton />
+      <ResetDemoButton id={id} />
       </StaffGate>
       <p className="note"><Link href={`/doctor/${id}`}>Doctor review</Link> · <Link href={`/patient/${id}`}>Patient playback</Link> · <Link href={`/desk/${id}`}>Ayushman desk</Link> · <Link href="/">Back to overview</Link> · This is synthetic data. No government claim is being submitted.</p>
     </main>
