@@ -7,7 +7,7 @@ const items = (implant: ClaimItemStatus, document: ClaimItemStatus): ClaimItem[]
   { id: 'stent-label', label: 'Actual stent label document', status: document, detail: '' }
 ];
 const states = (implant: ClaimItemStatus, document: ClaimItemStatus, pack: 'not_created' | 'current' | 'stale' = 'not_created') =>
-  claimProgress(items(implant, document), 'implant-size', 'stent-label', pack);
+  claimProgress(items(implant, document), { clinicalFacts: [{ id: 'implant-size' }], documents: [{ id: 'stent-label' }] } as never, pack);
 
 describe('shared claim-case progress', () => {
   it('starts with the doctor answering and nothing done', () => {

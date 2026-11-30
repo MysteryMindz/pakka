@@ -7,7 +7,7 @@ test('doctor reviews a dictated implant detail and it persists after refresh', a
   const admin = await pageAs(browser, 'admin', baseURL!);
   expect((await admin.request.post('/api/demo/reset')).ok()).toBe(true);
   await page.goto('/doctor/SYN-IPD-001');
-  const implant = page.getByRole('region', { name: 'Inpatient implant and claim record' });
+  const implant = page.getByRole('region', { name: 'Inpatient claim record' });
   // The desk's question and the shared checklist are on the doctor's screen; the document stays red throughout.
   await expect(implant.getByText('Question from the Ayushman desk')).toBeVisible();
   await expect(implant.getByTestId('doctor-claim-implant-size')).toContainText('Missing');
@@ -22,5 +22,5 @@ test('doctor reviews a dictated implant detail and it persists after refresh', a
   await expect(implant.getByText('Question from the Ayushman desk')).toHaveCount(0);
   await expect(implant.getByText(/Waiting on the Ayushman Mitra/)).toBeVisible();
   await page.reload();
-  await expect(page.getByRole('region', { name: 'Inpatient implant and claim record' }).getByText('Confirmed', { exact: true })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Inpatient claim record' }).getByText('Confirmed', { exact: true })).toBeVisible();
 });

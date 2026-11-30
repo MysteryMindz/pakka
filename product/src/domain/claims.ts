@@ -59,6 +59,8 @@ function fieldReview(attachment: AttachmentMeta, document: ClaimDocumentRule, fi
   return null;
 }
 
+const capitalized = (value: string) => value.charAt(0).toUpperCase() + value.slice(1);
+
 export function evaluateClaim(encounter: Encounter, attachments: AttachmentMeta[], rule: ClaimRule): { items: ClaimItem[]; ready: boolean } {
   const factValues = new Map<string, { value: string | null; status: ClaimItemStatus }>();
   const clinicalItems: ClaimItem[] = rule.clinicalFacts.map(definition => {
@@ -91,11 +93,11 @@ export function evaluateClaim(encounter: Encounter, attachments: AttachmentMeta[
     if (conflict?.definition.compareToFactId) {
       const clinical = factValues.get(conflict.definition.compareToFactId);
       return { id: document.id, label: document.label, status: 'conflict',
-        detail: `${conflict.definition.label} says ${conflict.value}; doctor says ${clinical?.value}. Ask the doctor to review the source.` };
+        detail: `${capitalized(document.name)} says ${conflict.value}; doctor says ${clinical?.value}. Ask the doctor to review the source.` };
     }
 
     const reviewed = reviewedFields.map(field => `${field.definition.label}: ${field.value}`).join('; ');
-    return { id: document.id, label: document.label, status: 'ready', detail: `Reviewed ${reviewed}` };
+    return { id: document.id, label: document.label, status: 'ready', detail: `Reviewed. ${reviewed}` };
   });
 
   const items = [...clinicalItems, ...documentItems];

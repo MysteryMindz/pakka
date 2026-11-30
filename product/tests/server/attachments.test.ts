@@ -25,7 +25,7 @@ describe('synthetic attachment storage', () => {
     const path = databasePath();
     let service = new VisitService(path);
     try {
-    service.create(createEncounter('SYN-IPD', 'inpatient'));
+    service.create(createEncounter('SYN-IPD', 'inpatient'), { claimPackageId: 'angioplasty-one-stent-demo' });
     const input = { encounterId: 'SYN-IPD', expectedRevision: 0, actionId: 'upload-1', actorRole: 'mitra' as const,
       id: 'stent-label', name: 'synthetic-sticker.png', mime: 'image/png', bytes: png };
     const first = service.uploadAttachment(input);
@@ -51,7 +51,7 @@ describe('synthetic attachment storage', () => {
   it('rejects stale, non-synthetic and non-Mitra operations', () => {
     const service = new VisitService(databasePath());
     try {
-      service.create(createEncounter('SYN-IPD', 'inpatient'));
+      service.create(createEncounter('SYN-IPD', 'inpatient'), { claimPackageId: 'angioplasty-one-stent-demo' });
       service.create(createEncounter('REAL-1', 'inpatient'));
       const input = { encounterId: 'SYN-IPD', expectedRevision: 0, actionId: 'upload-1', actorRole: 'mitra' as const,
         id: 'stent-label', name: 'synthetic-sticker.png', mime: 'image/png', bytes: png };
@@ -66,7 +66,7 @@ describe('synthetic attachment storage', () => {
   it('keeps doctor corrections writable after an attachment review', () => {
     const service = new VisitService(databasePath());
     try {
-      service.create(createEncounter('SYN-IPD', 'inpatient'));
+      service.create(createEncounter('SYN-IPD', 'inpatient'), { claimPackageId: 'angioplasty-one-stent-demo' });
       service.execute({ encounterId: 'SYN-IPD', expectedRevision: 0, actionId: 'p1', actorRole: 'doctor',
         command: { type: 'propose', factId: 'implant-size', kind: 'implant_detail', value: '3 × 18 mm',
           source: { kind: 'staff_turn', id: 't1', exactText: 'We placed a 3 by 18 mm stent.' }, actorRole: 'doctor' } });

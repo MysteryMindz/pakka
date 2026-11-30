@@ -7,25 +7,39 @@
   "source": "Illustrative demo checklist, not an official PM-JAY rule",
   "claimTargetDays": 7,
   "claimTargetSource": "Illustrative demo reminder carried over from the first prototype, not an official PM-JAY timeline. Load the official rule before real use.",
-  "clinicalFacts": [{
-    "id": "implant-size",
-    "kind": "implant_detail",
-    "label": "Doctor-confirmed stent size",
-    "question": "Which stent size was placed?",
-    "extractor": "implant_size_v1",
-    "validator": "implant_size_v1"
-  }],
-  "documents": [{
-    "id": "stent-label",
-    "label": "Actual stent label document",
-    "acceptedMimeTypes": ["image/png", "image/jpeg", "application/pdf"],
-    "missingText": "Upload the real synthetic label file.",
-    "reviewText": "File attached; inspect and record the size printed on it.",
-    "reviewFields": [{
+  "clinicalFacts": [
+    {
       "id": "implant-size",
-      "label": "Label",
-      "validator": "implant_size_v1",
-      "compareToFactId": "implant-size"
-    }]
-  }]
+      "kind": "implant_detail",
+      "label": "Doctor-confirmed stent size",
+      "name": "implant detail",
+      "question": "Which stent size was placed?",
+      "example": "We placed a 3 by 18 mm stent.",
+      "extractor": "implant_size_v1",
+      "validator": "implant_size_v1"
+    }
+  ],
+  "documents": [
+    {
+      "id": "stent-label",
+      "label": "Actual stent label document",
+      "name": "stent label",
+      "acceptedMimeTypes": [
+        "image/png",
+        "image/jpeg",
+        "application/pdf"
+      ],
+      "missingText": "Upload the real synthetic label file.",
+      "reviewText": "File attached; inspect and record the size printed on it.",
+      "reviewFields": [
+        {
+          "id": "implant-size",
+          "label": "Size printed on label",
+          "placeholder": "3 by 18 mm",
+          "validator": "implant_size_v1",
+          "compareToFactId": "implant-size"
+        }
+      ]
+    }
+  ]
 }

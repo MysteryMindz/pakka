@@ -11,6 +11,7 @@ const session = (user: ReturnType<AuthStore['createUser']>): SessionUser => ({ k
 
 function snapshot(encounter: Encounter, attachment: VisitSnapshot['attachments'][number] | null = null, claimPack: 'not_created' | 'current' = 'not_created'): VisitSnapshot {
   return { encounter, attachments: attachment ? [attachment] : [], acknowledgment: null,
+    claimPackage: { ruleId: 'angioplasty-one-stent-demo', ruleVersion: 'synthetic-1', selectedBy: { name: 'Synthetic demo seed', role: 'system' }, at: '2026-11-30T00:00:00Z' },
     outputs: { patient_playback: { status: 'not_created', sourceRevision: null }, teachback: { status: 'not_created', sourceRevision: null }, claim_pack: { status: claimPack, sourceRevision: claimPack === 'current' ? encounter.revision : null } }, events: [] };
 }
 
@@ -56,7 +57,7 @@ describe('claim workflow automation', () => {
     const closed = tasks.list(doctor, 'inbox')[0];
     expect(closed.status).toBe('completed');
     expect(tasks.events(closed.id, doctor).at(-1)?.note).toMatch(/Closed automatically/);
-    expect(open(desk).map(task => task.title)).toEqual(['Attach the required stent document']);
+    expect(open(desk).map(task => task.title)).toEqual(['Attach the required document']);
     done();
   });
 

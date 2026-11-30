@@ -1,7 +1,7 @@
 // Ayushman desk case tracker endpoints (B12, docs/api-contract-claim-case.md K1–K3).
 import type { CaseEventKind } from '../domain/claim-case';
 import { isNamedError } from './errors';
-import { demoAngioplastyRule } from '../domain/claims';
+import { ruleForCase } from './visit-service';
 import { authStore, guard } from './auth';
 import type { SessionUser } from './auth-store';
 import { ClaimCaseService } from './claim-case-service';
@@ -44,7 +44,9 @@ async function jsonBody(request: Request): Promise<Record<string, unknown> | nul
 }
 
 const person = (user: SessionUser) => ({ name: user.name, role: user.role });
-const view = (id: string) => claimCaseService().view(id, demoAngioplastyRule);
+const defaultReminder = { id: 'claim-reminder-default', version: 'synthetic-1', claimTargetDays: 7,
+  claimTargetSource: 'Illustrative reminder until a claim package is chosen, not an official PM-JAY timeline.' };
+const view = (id: string) => claimCaseService().view(id, ruleForCase(demoService().get(id)) ?? defaultReminder);
 
 /** K1 */
 export function caseResponse(request: Request, id: string): Response {

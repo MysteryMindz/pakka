@@ -7,19 +7,19 @@ import ClaimCaseTimeline from '@/components/claim/ClaimCaseTimeline';
 import { guardPage } from '@/lib/page-guard';
 import { isInpatientVisit, isVisitId } from '@/lib/visit-id';
 import { dataMode } from '@/server/config';
-import { DEMO_ID } from '@/server/demo';
+import { demoService } from '@/server/demo';
 import MitraDesk from './workbench';
 
 export default async function DeskPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   if (!isVisitId(id) || !isInpatientVisit(id)) return <main className="shell"><h1>Case not found</h1><Link href="/">Back to Pakka</Link></main>;
   if (!(await guardPage(['desk', 'admin'], `/desk/${id}`)).allowed) return <Forbidden />;
-  // Synthetic-only: the checklist runs on an illustrative demo rule (one demo inpatient case).
-  const available = dataMode() === 'synthetic' && id === DEMO_ID;
+  // Synthetic-only: checklists run on illustrative package rules, for synthetic inpatient cases that exist.
+  const available = dataMode() === 'synthetic' && id.startsWith('SYN-') && Boolean(demoService().get(id));
   return <main className="shell">
     <div className="eyebrow">{available ? 'Synthetic inpatient case' : 'Inpatient episode'} · Ayushman desk</div>
     <h1>Check before filing</h1>
-    <p className="lead">One doctor-confirmed detail and the actual stent label must agree. The hospital still files through its existing portal.</p>
+    <p className="lead">Every doctor-confirmed detail and the actual documents must agree. The hospital still files through its existing portal.</p>
     <p><Link className="home-action" href={`/tasks?visit=${encodeURIComponent(id)}`}>Send task to staff</Link> <span className="hint">A task is a handoff only; it never changes this checklist.</span></p>
     <StaffGate roles={['desk', 'admin']}>
       <CareTeamPanel visitId={id} />

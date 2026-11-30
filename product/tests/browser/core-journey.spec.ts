@@ -23,10 +23,10 @@ test('the inpatient case links doctor implant review, desk evidence, and stale-p
   page = desk;
   await page.goto('/desk/SYN-IPD-001');
   await page.getByLabel('Attach synthetic stent label').setInputFiles({ name: 'label.png', mimeType: 'image/png', buffer: png });
-  await page.getByRole('button', { name: 'Upload label' }).click();
+  await page.getByRole('button', { name: 'Upload stent label' }).click();
   await page.getByLabel('Size printed on label').fill('3 by 28 mm');
   await page.getByLabel('Demo reviewer name').fill('Demo Mitra');
-  await page.getByRole('button', { name: 'Review label' }).click();
+  await page.getByRole('button', { name: 'Review stent label' }).click();
   await expect(page.getByTestId('claim-stent-label')).toContainText('Conflict');
 
   page = doctor;

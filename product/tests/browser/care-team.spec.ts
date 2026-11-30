@@ -55,5 +55,5 @@ test('nurse assigns the treating doctor, a Mitra takes the case, and handoffs fo
   await doctor.getByRole('button', { name: 'Confirm implant detail' }).click();
   await expect(doctor.getByTestId('doctor-claim-implant-size')).toContainText('Ready');
   expect(await openTasks(doctor, 'Answer the missing clinical detail')).toHaveLength(0);
-  expect(await openTasks(desk, 'Attach the required stent document')).toHaveLength(1);
+  expect(await openTasks(desk, 'Attach the required document')).toHaveLength(1);
 });

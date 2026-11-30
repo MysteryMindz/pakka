@@ -1,4 +1,5 @@
 import { isCareKind, validateCareFact } from './care-plan';
+import { isClaimFactKind } from './claim-rules';
 import type { Encounter, Fact, OutputKind, SourceRef } from './model';
 
 export type ActorRole = 'patient' | 'doctor' | 'mitra';
@@ -21,12 +22,12 @@ export function currentFact(encounter: Encounter, factId: string): Fact | undefi
 
 function affectedOutputs(kind: string): OutputKind[] {
   if (kind === 'clinical_instruction' || isCareKind(kind)) return ['patient_playback', 'teachback'];
-  if (kind === 'implant_detail' || kind === 'claim_evidence') return ['claim_pack'];
+  if (isClaimFactKind(kind) || kind === 'claim_evidence') return ['claim_pack'];
   return [];
 }
 
 function requireDoctorForClinical(kind: string, role: ActorRole): void {
-  if ((kind === 'clinical_instruction' || kind === 'implant_detail' || isCareKind(kind)) && role !== 'doctor') {
+  if ((kind === 'clinical_instruction' || isClaimFactKind(kind) || isCareKind(kind)) && role !== 'doctor') {
     throw new Error('A doctor must propose, confirm, correct or withdraw clinical and implant facts');
   }
 }
