@@ -2,6 +2,20 @@
 
 Prepared 30 November 2026. Use synthetic data only for the public judge demo.
 
+## Live judge demo
+
+- URL: https://pakka-demo.onrender.com
+- Render service: pakka-demo, Free Docker instance (`srv-dc6i4mlg1s2s73cldt70`).
+- Blueprint: pakka-hackathon, branch `codex/submission-readiness`.
+- Verified deployed code: `47cb992` on 30 November 2026.
+- Live checks: public home screen opened; `demo.doctor` signed in and saw both synthetic sample visits; logged out afterward.
+- Staff IDs: `demo.doctor`, `demo.nurse`, `demo.desk`, `demo.admin`.
+- The generated password is in Render's Environment settings under `PAKKA_DEMO_PASSWORD`; never put it in Git or public page text.
+- This deployment uses no AI or speech API keys. Browser speech availability depends on the device.
+- Render Free can sleep and discard local data. This is shared demo state until the instance restarts, not one clean copy per judge.
+
+Render dashboard: https://dashboard.render.com/web/srv-dc6i4mlg1s2s73cldt70
+
 ## Current position
 
 The current app is integrated on main, including the phone simulator, claim tracker, schemes, translated patient labels,
