@@ -83,7 +83,7 @@ describe('hospital content editing (B13, C2–C5, C9)', () => {
     const overview = await api.overview(request('/api/admin/content', { cookie: asha })).json() as Json;
     expect(overview.fictionalBlocker).toBe(true);
     expect(overview.kinds.map((item: Json) => [item.kind, item.published.version, item.published.fictional, item.draft])).toEqual([
-      ['hospital', 0, true, null], ['departments', 0, true, null], ['rooms', 0, true, null], ['answers', 0, true, null],
+      ['hospital', 0, true, null], ['departments', 0, true, null], ['rooms', 0, true, null], ['answers', 0, true, null], ['schemes', 0, true, null],
     ]);
 
     // C4: a draft copied from the published seed; writes need the same origin; one draft at a time.
@@ -184,7 +184,7 @@ describe('hospital content editing (B13, C2–C5, C9)', () => {
     expect(problems(1)).toMatch(/fictional demo content/);
 
     // Synthetic mode: the author may publish (setting up before go-live).
-    for (const kind of ['hospital', 'rooms', 'departments'] as const) {
+    for (const kind of ['hospital', 'rooms', 'departments', 'schemes'] as const) {
       const made = await (await api.draft.POST(request(`/api/admin/content/${kind}/draft`, { method: 'POST', cookie: asha, body: {} }), params({ kind }))).json() as Json;
       expect((await api.publish(request(`/api/admin/content/${kind}/draft/publish`, { method: 'POST', cookie: asha, body: { expectedUpdatedAt: made.updatedAt } }), params({ kind }))).status).toBe(200);
     }
