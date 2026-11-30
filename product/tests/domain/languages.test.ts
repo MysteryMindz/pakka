@@ -29,6 +29,16 @@ describe('language packs', () => {
     expect(() => validatePack('en', { ...en, reviewedBy: null })).toThrow(/reviewedBy/);
     expect(() => validatePack('en', { ...en, readbackTemplate: '{name} only' })).toThrow(/readbackTemplate/);
   });
+
+  it('rejects a translation that drops a placeholder the screen fills in', () => {
+    const dropped = structuredClone(en) as { ui: Record<string, string> };
+    dropped.ui.tokenEstimate = 'Estimated wait: a few minutes';
+    expect(() => validatePack('en', dropped)).toThrow(/ui\.tokenEstimate slot \{minutes\}/);
+    for (const code of ['en', 'hi', 'ta'] as const) {
+      expect(packFor(code).ui.tokenGoNow).toContain('{room}');
+      expect(packFor(code).ui.myVisitsToken).toContain('{token}');
+    }
+  });
 });
 
 describe('language detection and the switch rule', () => {
