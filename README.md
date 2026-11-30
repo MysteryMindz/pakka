@@ -79,7 +79,7 @@ Patients need no login: scan the 🎤 QR code above. Everything is fictional, an
 | 🔌 **App on a port** | **<http://localhost:3000>** (`ports: - "3000:3000"`) shows Pakka's home page, not a default server page |
 | 🔑 **Starts without secret keys** | Yes. Without keys, Pakka uses its built-in rules and the browser's speech; `GET /api/config` shows which optional providers are on |
 | 📄 **`.env.example`, no `.env` needed** | [`product/.env.example`](product/.env.example) with empty placeholders; the app starts without any `.env` file |
-| ✍️ **Our own code** | Built during the hackathon: voice registration, voice forms, claim desk, tasks, care team, AI fallback (see [project structure](#-project-structure)) |
+| ✍️ **Our own code** | Built during the hackathon: voice registration, voice forms, claim desk, tasks, care team, the Pakka assistant, AI fallback (see [project structure](#-project-structure)) |
 | 🎬 **Demo video (≤ 3 min)** | _Link coming soon_ |
 | 🌐 **Live link (optional)** | **[pakka-demo.onrender.com](https://pakka-demo.onrender.com/)** |
 
@@ -227,7 +227,9 @@ stickers and discharge papers across wards. Mistakes in a dose, an allergy or a 
 
 1. The patient taps 🎤 **once**; browsers allow the microphone only after a tap.
 2. Pakka **reads each question aloud**, waits until it has finished speaking, then **listens by itself**.
-3. Recording **stops on a pause** (about 1.5 seconds of quiet), so nobody taps Stop.
+3. Listening **stops on a pause** (about 1.5 seconds of quiet), so nobody taps Stop. With the browser's recogniser, the words
+   appear on the 🎤 button **as they are heard**, and a pause or Stop hands over what was heard. It no longer waits on
+   "Listening…" while there is room noise.
 4. The words appear with **"Sending in 3…"**. **Stop, or typing in the box, cancels it**, so a mishearing can still be caught.
 5. **Confirmations always need a tap:** "Yes, correct", "That is right, next" and consent are never automatic.
 
@@ -253,6 +255,21 @@ flowchart LR
 - **Draft text is always labelled.** **Clinical playback is only ever in a _reviewed_ language**; medicine names and numbers
   are inserted verbatim, never translated.
 - **The patient can switch language mid-way** ("Hindi mein bolo"), and filled answers are kept.
+
+**How Pakka reads answers in Indian languages.** The rules work even without an AI key, and every AI proposal must be backed by them:
+
+| Answer | Example | Read as |
+| --- | --- | --- |
+| Numbers in words, digits in any script | *"forty five"* · *"45"* · *"௪௫"* | 45 |
+| **Tamil compound numbers** | *"நாற்பத்தைந்து"* · *"நாற்பத்தி ஐந்து வயது"* · *"முப்பத்திரண்டு"* | 45 · 45 · 32 |
+| **Everyday spoken Tamil** | *"மூணு நாளா"* · *"ரெண்டு வாரமா"* · *"ஆம்பள"* · *"பொம்பளை"* | 3 days · 2 weeks · male · female |
+| **Tamil suffixes on a duration** | *"மூன்று நாட்களாக"* · *"இரண்டு மாதமாக"* · *"2 மாசமா"* | 3 days · 2 months · 2 months |
+| A name after a lead-in | *"My name is Ramesh"* · *"मेरा नाम रमेश है"* · *"நான் முருகன்"* | Ramesh · रमेश · முருகன் |
+| Doubt | *"maybe 45"* · *"शायद 45"* · *"சுமார் 45"* | **Refused and asked again** |
+
+Tamil compound numbers come from a short list of tens stems in the language pack (`words.numberStems`, for example
+`"நாற்பத்த்": 40`), not from hard-coded words. Two answers are still refused on purpose, in every language: a mobile number
+spoken with other words ("my number is …"), and a duration with no number ("since yesterday").
 
 ---
 
@@ -577,6 +594,8 @@ Copy `product/.env.example` to **`product/.env.local`** and fill in only what yo
 | `PAKKA_COOKIE_SECURE` | *(empty)* | `1` when behind HTTPS. **Required in real mode** |
 | `PAKKA_PUBLIC_URL` | *(empty)* | The https address printed as the QR code on the entrance poster (`/admin/poster`) |
 | `PAKKA_DB_PATH` · `PAKKA_BACKUP_DIR` | `product/data/pakka.db` · `product/data/backups` | Database file and backup folder |
+| `PAKKA_LIVE_INTERVAL_MS` | `2000` | How often live screens check for changes (20 to 60000 ms) |
+| `PORT` | `3000` | The port the server listens on |
 | `PAKKA_BOOTSTRAP_ADMIN_USERNAME` · `_PASSWORD` · `_NAME` | *(empty)* | First admin on a host without a shell |
 | `PAKKA_BOOTSTRAP_DEMO_STAFF` | *(empty)* | `1`: also create `doctor`, `nurse` and `desk` demo logins (synthetic mode only) |
 | `PAKKA_AI_PROVIDER` | *(empty)* | `claude`, `sarvam` or `groq`: which configured provider to try first |
@@ -637,7 +656,7 @@ Keep it in a secret manager. **If the key is lost, the encrypted data and backup
 
 | What | Command (from `product/`) | Covers |
 | --- | --- | --- |
-| **Unit, service and API tests** | `npm test` | Parsing, forms and doubt handling, dose guard, claim rules and digest, routing, AI fallback, auth, encryption, every API contract |
+| **Unit, service and API tests** | `npm test` | Parsing (including Tamil compound numbers and suffixes), forms and doubt handling, dose guard, claim rules and digest, routing, AI fallback, auth, encryption, every API contract |
 | **Type check** | `npm run typecheck` | The whole codebase |
 | **Production build** | `npm run build` | |
 | **Browser tests** | `npm run test:e2e` | Real Chrome: every role's journey, hands-free voice, the voice admission form, Hindi and Tamil, the safety rules, live updates, phone layouts |
@@ -700,7 +719,7 @@ Frontend and backend were built against written contracts. **Each contract is th
 | [`api-contract-live.md`](docs/api-contract-live.md) | Live updates (`/api/events`) |
 | [`api-contract-schemes.md`](docs/api-contract-schemes.md) · [`api-contract-phone.md`](docs/api-contract-phone.md) | Scheme help · phone registration simulator |
 
-**More:** the [build plan](docs/round2-build-plan.md), the [product plan](plan.md), the
+**More:** the [Round 2 final plan and status](docs/round2-final-plan.md), the [build plan](docs/round2-build-plan.md), the [product plan](plan.md), the
 [system design](docs/superpowers/specs/2026-11-28-pakka-system-design.md), the [developer README](product/README.md) and the
 [core runbook](product/docs/core-runbook.md).
 
