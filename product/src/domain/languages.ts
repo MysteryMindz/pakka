@@ -55,6 +55,10 @@ export const uiKeys = [
   'guideTitle', 'guideDone', 'guideWhereNow', 'guideSay', 'guideSend', 'guideCurrent', 'guideFinished', 'guideFloor',
   'guideHelpDesk', 'guidePlanChanged',
   'askTitle', 'askLabel', 'askGet', 'askFromHospital', 'askPerson', 'askDirections',
+  // Scheme help (B8): the patient panel's labels and its three questions.
+  'schemeTitle', 'schemeIntro', 'schemeAyushmanCard', 'schemeRationCard', 'schemeState', 'schemeYes', 'schemeNo', 'schemeNotSure',
+  'schemeCheck', 'schemeMightApply', 'schemeAskDesk', 'schemeNone', 'schemeDocuments', 'schemeSource', 'schemeLastChecked',
+  'schemeDeskWillCheck', 'schemeDeskChecked',
   // The printed QR poster at the entrance (B13): all three languages appear on one sheet.
   'posterTitle', 'posterScan', 'posterHelp',
 ] as const;

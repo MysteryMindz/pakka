@@ -7,11 +7,11 @@ import { DatabaseSync } from 'node:sqlite';
 import { defaultDatabasePath } from './auth-store';
 import { indiaDay } from './registration-service';
 
-export type Topic = 'queue' | 'alerts' | 'worklist' | 'content' | `visit:${string}`;
+export type Topic = 'queue' | 'alerts' | 'worklist' | 'content' | 'schemes' | `visit:${string}`;
 const VISIT_TOPIC = /^visit:([A-Za-z0-9-]{3,100})$/;
 
 export function parseTopic(value: string): Topic | null {
-  if (value === 'queue' || value === 'alerts' || value === 'worklist' || value === 'content') return value;
+  if (value === 'queue' || value === 'alerts' || value === 'worklist' || value === 'content' || value === 'schemes') return value;
   return VISIT_TOPIC.test(value) ? value as Topic : null;
 }
 export const visitOfTopic = (topic: Topic): string | null => VISIT_TOPIC.exec(topic)?.[1] ?? null;
@@ -47,6 +47,11 @@ export class LiveVersions {
     if (topic === 'queue') parts.push(...queue());
     else if (topic === 'alerts') parts.push(this.read('SELECT COUNT(*) AS n, COALESCE(SUM(revision), 0) AS r, MAX(created_at) AS m FROM safety_alerts'));
     else if (topic === 'content') parts.push(this.read("SELECT kind, version, status FROM content_versions WHERE status = 'published' ORDER BY kind"));
+    else if (topic === 'schemes') {
+      // The desk's scheme-help list (B8): today's answers and checks.
+      parts.push(this.read(`SELECT s.encounter_id, s.answered_at, s.desk_status, s.desk_checked_at FROM scheme_help s
+        JOIN registrations g ON g.encounter_id = s.encounter_id WHERE g.day = ? ORDER BY s.encounter_id`, day));
+    }
     else if (topic === 'worklist') {
       parts.push(...queue(),
         this.read(`SELECT e.id, e.revision FROM encounters e JOIN registrations g ON g.encounter_id = e.id WHERE g.day = ? ORDER BY e.id`, day),
@@ -67,7 +72,8 @@ export class LiveVersions {
         // The patient's place in the queue moves when others in the same department are called.
         this.read(`SELECT q.revision FROM queue_versions q JOIN registrations g ON g.day = q.day AND g.department_code = q.department_code
           WHERE g.encounter_id = ?`, id),
-        this.read("SELECT kind, version FROM content_versions WHERE status = 'published' AND kind = 'rooms'"),
+        this.read("SELECT kind, version FROM content_versions WHERE status = 'published' AND kind IN ('rooms', 'schemes') ORDER BY kind"),
+        this.read('SELECT answered_at, desk_status, desk_checked_at FROM scheme_help WHERE encounter_id = ?', id),
       );
     }
     return createHash('sha256').update(`${topic}\u0000${parts.join('\u0000')}`).digest('hex').slice(0, 16);

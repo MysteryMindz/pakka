@@ -4,7 +4,7 @@
 import { languageCodes, type LanguageCode } from './languages';
 import { normalizeText, tokens } from './text';
 
-export const contentKinds = ['hospital', 'departments', 'rooms', 'answers'] as const;
+export const contentKinds = ['hospital', 'departments', 'rooms', 'answers', 'schemes'] as const;
 export type ContentKind = typeof contentKinds[number];
 
 export interface LocalEntry { text: string; status: 'draft' | 'reviewed'; reviewedBy: string | null; }
@@ -26,11 +26,26 @@ export interface Department {
 }
 export interface HospitalAnswerEntry { id: string; questions: LocalList; answer: LocalText; roomId?: string; }
 
+/** Scheme help (B8, docs/api-contract-schemes.md): the hospital's own list, each with its official source. */
+export const schemeQuestions = ['ayushmanCard', 'rationCard', 'age70'] as const;
+export type SchemeQuestion = typeof schemeQuestions[number];
+export const visitTypes = ['opd', 'admission'] as const;
+export type VisitType = typeof visitTypes[number];
+export interface Scheme {
+  id: string; name: LocalText; summary: LocalText; documents: LocalText;
+  appliesTo: VisitType[];
+  match: { anyOf: { question: SchemeQuestion; is: 'yes' | 'no' }[] };
+  states: string[];
+  source: { title: string; url: string };
+  lastCheckedOn: string;
+}
+
 export interface ContentData {
   hospital: HospitalDetails;
   rooms: Room[];
   departments: Department[];
   answers: HospitalAnswerEntry[];
+  schemes: Scheme[];
 }
 
 export interface Issue { path: string; message: string; }
@@ -47,13 +62,14 @@ const LIST_KINDS: Record<Exclude<ContentKind, 'hospital'>, readonly string[]> = 
   rooms: ['id', 'name', 'floor', 'directions', 'services'],
   departments: ['code', 'name', 'roomId', 'avgMinutesPerPatient', 'doctorsOnDuty', 'keywords', 'ageRule', 'fallback'],
   answers: ['id', 'questions', 'answer', 'roomId'],
+  schemes: ['id', 'name', 'summary', 'documents', 'appliesTo', 'match', 'states', 'source', 'lastCheckedOn'],
 };
 const HOSPITAL_FIELDS = ['name', 'address', 'helpDesk', 'emergencyEntrance', 'openingHours', 'phone'];
 const TEXT_FIELDS: Record<ContentKind, string[]> = {
   hospital: ['name', 'address', 'helpDesk', 'emergencyEntrance', 'openingHours'],
-  rooms: ['name', 'directions'], departments: ['name'], answers: ['answer'],
+  rooms: ['name', 'directions'], departments: ['name'], answers: ['answer'], schemes: ['name', 'summary', 'documents'],
 };
-const LIST_FIELDS: Record<ContentKind, string[]> = { hospital: [], rooms: [], departments: ['keywords'], answers: ['questions'] };
+const LIST_FIELDS: Record<ContentKind, string[]> = { hospital: [], rooms: [], departments: ['keywords'], answers: ['questions'], schemes: [] };
 
 function shapeText(value: unknown, path: string): void {
   if (!isObject(value)) throw new ContentShapeError(path, 'expected text per language');
@@ -85,6 +101,20 @@ export function checkShape(kind: ContentKind, data: unknown): void {
     if (kind === 'rooms' && item.services !== undefined
       && (!Array.isArray(item.services) || !item.services.every(service => (roomServices as readonly unknown[]).includes(service)))) {
       throw new ContentShapeError(`${path}.services`, `expected a list of ${roomServices.join(', ')}`);
+    }
+    if (kind === 'schemes') {
+      const strings = (value: unknown) => Array.isArray(value) && value.every(entry => typeof entry === 'string');
+      if (item.appliesTo !== undefined && !strings(item.appliesTo)) throw new ContentShapeError(`${path}.appliesTo`, 'expected a list');
+      if (item.states !== undefined && !strings(item.states)) throw new ContentShapeError(`${path}.states`, 'expected a list of state codes');
+      const match = item.match as Record<string, unknown> | undefined;
+      if (match !== undefined && (!isObject(match) || Object.keys(match).some(key => key !== 'anyOf') || !Array.isArray(match.anyOf)
+        || !match.anyOf.every(rule => isObject(rule) && Object.keys(rule).every(key => key === 'question' || key === 'is')))) {
+        throw new ContentShapeError(`${path}.match`, 'expected { anyOf: [ { question, is } ] }');
+      }
+      const source = item.source as Record<string, unknown> | undefined;
+      if (source !== undefined && (!isObject(source) || Object.keys(source).some(key => key !== 'title' && key !== 'url'))) {
+        throw new ContentShapeError(`${path}.source`, 'expected { title, url }');
+      }
     }
   };
   if (kind === 'hospital') { record(data, HOSPITAL_FIELDS, ''); return; }
@@ -127,7 +157,51 @@ function integerIn(value: unknown, min: number, max: number): boolean {
   return Number.isInteger(value) && (value as number) >= min && (value as number) <= max;
 }
 
-export function validate(kind: ContentKind, data: unknown): Validation {
+const STATE_CODE = /^[A-Z]{2}$/;
+const PROMISE = /\b(eligible|eligibility guaranteed|approved|guaranteed|assured)\b/i;
+const SCHEME_STALE_DAYS = 90;
+
+function validateScheme(item: Record<string, unknown>, index: number, issues: Validation, now: Date): void {
+  const at = (field: string) => `${index}.${field}`;
+  if (typeof item.id !== 'string' || !ID.test(item.id)) issues.errors.push({ path: at('id'), message: 'Use 2 to 40 lower-case letters, digits or dashes.' });
+  checkText(item.name, at('name'), 120, issues);
+  checkText(item.summary, at('summary'), 600, issues);
+  checkText(item.documents, at('documents'), 300, issues);
+  const applies = (item.appliesTo ?? []) as unknown[];
+  if (!applies.every(value => (visitTypes as readonly unknown[]).includes(value)) || new Set(applies).size !== applies.length) {
+    issues.errors.push({ path: at('appliesTo'), message: 'Choose opd and/or admission (none = both).' });
+  }
+  const rules = ((item.match as { anyOf?: unknown[] } | undefined)?.anyOf ?? []) as Record<string, unknown>[];
+  if (!rules.length) issues.errors.push({ path: at('match'), message: 'Add at least one answer that makes this scheme worth checking.' });
+  rules.forEach((rule, ruleIndex) => {
+    if (!(schemeQuestions as readonly unknown[]).includes(rule.question) || (rule.is !== 'yes' && rule.is !== 'no')) {
+      issues.errors.push({ path: `${at('match')}.anyOf.${ruleIndex}`, message: `question is one of ${schemeQuestions.join(', ')}; is is yes or no.` });
+    }
+  });
+  const states = (item.states ?? []) as unknown[];
+  if (!states.every(state => typeof state === 'string' && STATE_CODE.test(state))) issues.errors.push({ path: at('states'), message: 'Two-letter state codes, like OD or TN (none = all states).' });
+  const source = item.source as { title?: unknown; url?: unknown } | undefined;
+  if (typeof source?.title !== 'string' || !source.title.trim() || source.title.length > 120) issues.errors.push({ path: at('source.title'), message: 'Name the official source (1 to 120 characters).' });
+  let url: URL | null = null;
+  try { url = typeof source?.url === 'string' ? new URL(source.url) : null; } catch { url = null; }
+  if (!url || url.protocol !== 'https:') issues.errors.push({ path: at('source.url'), message: 'Link the official source with an https:// address.' });
+  const checked = typeof item.lastCheckedOn === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(item.lastCheckedOn) ? Date.parse(`${item.lastCheckedOn}T00:00:00Z`) : NaN;
+  if (Number.isNaN(checked)) issues.errors.push({ path: at('lastCheckedOn'), message: 'Say when someone last checked this against the official source (YYYY-MM-DD).' });
+  else if (checked > now.getTime() + 24 * 60 * 60 * 1000) issues.errors.push({ path: at('lastCheckedOn'), message: 'The last check cannot be in the future.' });
+  else if (now.getTime() - checked > SCHEME_STALE_DAYS * 24 * 60 * 60 * 1000) {
+    issues.warnings.push({ path: at('lastCheckedOn'), message: `Last checked more than ${SCHEME_STALE_DAYS} days ago: check the official source again.` });
+  }
+  for (const field of ['name', 'summary', 'documents']) {
+    const text = item[field] as LocalText | undefined;
+    for (const code of languageCodes) {
+      if (text?.[code] && PROMISE.test(text[code]!.text)) {
+        issues.warnings.push({ path: `${at(field)}.${code}.text`, message: 'Avoid promising words (eligible, approved, guaranteed): only the official portal decides.' });
+      }
+    }
+  }
+}
+
+export function validate(kind: ContentKind, data: unknown, now = new Date()): Validation {
   const issues: Validation = { errors: [], warnings: [] };
   if (kind === 'hospital') {
     const hospital = data as Partial<HospitalDetails>;
@@ -136,7 +210,7 @@ export function validate(kind: ContentKind, data: unknown): Validation {
     return issues;
   }
   const list = data as Record<string, unknown>[];
-  if (!list.length && kind !== 'answers') issues.errors.push({ path: '', message: `At least one ${kind === 'rooms' ? 'room' : 'department'} is required.` });
+  if (!list.length && kind !== 'answers' && kind !== 'schemes') issues.errors.push({ path: '', message: `At least one ${kind === 'rooms' ? 'room' : 'department'} is required.` });
   const seen = new Set<string>();
   list.forEach((item, index) => {
     const key = String(kind === 'departments' ? item.code : item.id);
@@ -162,6 +236,8 @@ export function validate(kind: ContentKind, data: unknown): Validation {
       if (typeof item.fallback !== 'boolean') issues.errors.push({ path: `${index}.fallback`, message: 'Fallback is true or false.' });
       checkText(item.name, `${index}.name`, 80, issues);
       checkList(item.keywords, `${index}.keywords`, issues, item.fallback !== true && !rule);
+    } else if (kind === 'schemes') {
+      validateScheme(item, index, issues, now);
     } else {
       if (typeof item.id !== 'string' || !ID.test(item.id)) issues.errors.push({ path: `${index}.id`, message: 'Use 2 to 40 lower-case letters, digits or dashes.' });
       if (item.roomId !== undefined && (typeof item.roomId !== 'string' || !ID.test(item.roomId))) issues.errors.push({ path: `${index}.roomId`, message: 'Choose a room, or none.' });

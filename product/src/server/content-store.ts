@@ -47,7 +47,7 @@ function historyEntry(row: Row): HistoryEntry {
 
 const emptyData:{ [K in ContentKind]: ContentData[K] } = {
   hospital: { name: { en: null }, address: { en: null }, helpDesk: { en: null }, emergencyEntrance: { en: null }, openingHours: { en: null } },
-  rooms: [], departments: [], answers: [],
+  rooms: [], departments: [], answers: [], schemes: [],
 };
 
 export class ContentStore {
@@ -59,7 +59,7 @@ export class ContentStore {
     this.db.exec(`
       PRAGMA busy_timeout = 5000;
       CREATE TABLE IF NOT EXISTS content_versions (
-        kind TEXT NOT NULL CHECK (kind IN ('hospital', 'departments', 'rooms', 'answers')),
+        kind TEXT NOT NULL CHECK (kind IN ('hospital', 'departments', 'rooms', 'answers', 'schemes')),
         version INTEGER NOT NULL,
         status TEXT NOT NULL CHECK (status IN ('draft', 'published', 'archived')),
         data TEXT NOT NULL,
@@ -69,6 +69,28 @@ export class ContentStore {
         PRIMARY KEY (kind, version)
       );
     `);
+    this.allowSchemesKind();
+  }
+
+  /** Databases made before scheme help (B8) only allow four kinds; rebuild the table with the same rows. */
+  private allowSchemesKind(): void {
+    const row = this.db.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'content_versions'").get() as { sql: string } | undefined;
+    if (!row || row.sql.includes("'schemes'")) return;
+    this.db.exec(`BEGIN IMMEDIATE;
+      ALTER TABLE content_versions RENAME TO content_versions_old;
+      CREATE TABLE content_versions (
+        kind TEXT NOT NULL CHECK (kind IN ('hospital', 'departments', 'rooms', 'answers', 'schemes')),
+        version INTEGER NOT NULL,
+        status TEXT NOT NULL CHECK (status IN ('draft', 'published', 'archived')),
+        data TEXT NOT NULL,
+        created_by TEXT NOT NULL, created_by_name TEXT NOT NULL, created_at TEXT NOT NULL,
+        updated_by TEXT NOT NULL, updated_by_name TEXT NOT NULL, updated_at TEXT NOT NULL,
+        published_by TEXT, published_by_name TEXT, published_at TEXT, note TEXT,
+        PRIMARY KEY (kind, version)
+      );
+      INSERT INTO content_versions SELECT * FROM content_versions_old;
+      DROP TABLE content_versions_old;
+      COMMIT;`);
   }
 
   close(): void { this.db.close(); }
