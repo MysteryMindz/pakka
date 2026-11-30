@@ -5,7 +5,7 @@
 // falls back to refreshing every 30 seconds. `expired` means the login ended: go to sign-in, don't reconnect.
 import { useEffect, useRef } from 'react';
 
-export type LiveTopic = 'queue' | 'content' | 'alerts' | 'worklist' | 'schemes' | `visit:${string}`;
+export type LiveTopic = 'queue' | 'content' | 'alerts' | 'worklist' | 'schemes' | 'tasks' | `visit:${string}`;
 
 export function useLive(topics: LiveTopic[], onChange: () => void, options: { fallbackMs?: number; enabled?: boolean } = {}) {
   const callback = useRef(onChange);

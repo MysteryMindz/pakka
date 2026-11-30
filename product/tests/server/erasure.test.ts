@@ -94,6 +94,27 @@ describe('erasure (A10)', () => {
     expect(erasure.eraseVisit(id, 'admin u_1', 'again')).toMatchObject({ erased: false });
   });
 
+  it('also removes the visit\'s care team, its staff tasks and their history', async () => {
+    const { id } = await fullVisit();
+    const { CareTeamStore } = await import('../../src/server/care-team-store');
+    const { TaskStore } = await import('../../src/server/task-store');
+    const team = new CareTeamStore(path);
+    const tasks = new TaskStore(path);
+    const nurse = { kind: 'staff' as const, id: 'n1', username: 'n1', name: 'Nurse One', role: 'nurse' as const, mustChangePassword: false };
+    team.assign(id, 'doctor', { id: 'd1', name: 'Dr One' }, nurse);
+    tasks.create({ actionId: randomUUID(), encounterId: id, sender: nurse, recipient: { id: 'd1', name: 'Dr One', role: 'doctor' }, title: 'Check', message: 'Please review', transcript: 'Please review' });
+    const db = new DatabaseSync(path);
+    const count = (sql: string) => (db.prepare(sql).get(id) as { n: number }).n;
+    const events = 'SELECT COUNT(*) AS n FROM staff_task_events WHERE task_id IN (SELECT id FROM staff_tasks WHERE encounter_id = ?)';
+    expect([count('SELECT COUNT(*) AS n FROM case_assignments WHERE encounter_id = ?'), count('SELECT COUNT(*) AS n FROM staff_tasks WHERE encounter_id = ?'), count(events)]).toEqual([1, 1, 1]);
+    const allEvents = (db.prepare('SELECT COUNT(*) AS n FROM staff_task_events').get() as { n: number }).n;
+    erasure.eraseVisit(id, 'admin u_1', 'Patient asked for erasure');
+    expect(count('SELECT COUNT(*) AS n FROM case_assignments WHERE encounter_id = ?')).toBe(0);
+    expect(count('SELECT COUNT(*) AS n FROM staff_tasks WHERE encounter_id = ?')).toBe(0);
+    expect((db.prepare('SELECT COUNT(*) AS n FROM staff_task_events').get() as { n: number }).n).toBe(allEvents - 1);
+    db.close(); team.close(); tasks.close();
+  });
+
   it('keeps a returning patient\'s account while they still have another visit', async () => {
     const first = await fullVisit();
     const second = await fullVisit();

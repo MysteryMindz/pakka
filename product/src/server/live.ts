@@ -7,11 +7,11 @@ import { DatabaseSync } from 'node:sqlite';
 import { defaultDatabasePath } from './auth-store';
 import { indiaDay } from './registration-service';
 
-export type Topic = 'queue' | 'alerts' | 'worklist' | 'content' | 'schemes' | `visit:${string}`;
+export type Topic = 'queue' | 'alerts' | 'worklist' | 'content' | 'schemes' | 'tasks' | `visit:${string}`;
 const VISIT_TOPIC = /^visit:([A-Za-z0-9-]{3,100})$/;
 
 export function parseTopic(value: string): Topic | null {
-  if (value === 'queue' || value === 'alerts' || value === 'worklist' || value === 'content' || value === 'schemes') return value;
+  if (value === 'queue' || value === 'alerts' || value === 'worklist' || value === 'content' || value === 'schemes' || value === 'tasks') return value;
   return VISIT_TOPIC.test(value) ? value as Topic : null;
 }
 export const visitOfTopic = (topic: Topic): string | null => VISIT_TOPIC.exec(topic)?.[1] ?? null;
@@ -52,6 +52,7 @@ export class LiveVersions {
       parts.push(this.read(`SELECT s.encounter_id, s.answered_at, s.desk_status, s.desk_checked_at FROM scheme_help s
         JOIN registrations g ON g.encounter_id = s.encounter_id WHERE g.day = ? ORDER BY s.encounter_id`, day));
     }
+    else if (topic === 'tasks') parts.push(this.read('SELECT status, COUNT(*) AS n, MAX(created_at) AS m FROM staff_tasks GROUP BY status ORDER BY status'));
     else if (topic === 'worklist') {
       parts.push(...queue(),
         this.read(`SELECT e.id, e.revision FROM encounters e JOIN registrations g ON g.encounter_id = e.id WHERE g.day = ? ORDER BY e.id`, day),

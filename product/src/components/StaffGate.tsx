@@ -16,6 +16,7 @@ const nav: { href: (user: SessionUser) => string; label: string; roles: Role[] }
   { href: () => '/doctor', label: 'My patients', roles: ['doctor', 'admin'] },
   { href: () => '/nurse', label: 'Queue and alerts', roles: ['nurse', 'desk', 'admin'] },
   { href: () => '/admin', label: 'Accounts and audit', roles: ['admin'] },
+  { href: () => '/tasks', label: 'Tasks', roles: ['doctor', 'nurse', 'desk', 'admin'] },
   { href: user => homeFor(user), label: 'navMyVisit', roles: ['patient'] },
 ];
 

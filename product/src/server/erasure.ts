@@ -27,6 +27,8 @@ const VISIT_TABLES: { table: string; column: string }[] = [
   { table: 'scheme_help', column: 'encounter_id' },
   { table: 'safety_alerts', column: 'encounter_id' },
   { table: 'registrations', column: 'encounter_id' },
+  { table: 'case_assignments', column: 'encounter_id' },
+  { table: 'staff_tasks', column: 'encounter_id' },
   { table: 'patient_visits', column: 'visit_id' },
   { table: 'encounters', column: 'id' },
 ];
@@ -76,6 +78,10 @@ export class Erasure {
       // Phone registration (B7): the call's saved inputs, then the call itself (below, by visit id).
       if (present.has('phone_inputs') && present.has('phone_calls')) {
         removedRows += Number(this.db.prepare('DELETE FROM phone_inputs WHERE call_id IN (SELECT id FROM phone_calls WHERE encounter_id = ?)').run(visitId).changes);
+      }
+      // Staff tasks about this visit: their history first (it is linked by task, not by visit), then the tasks below.
+      if (present.has('staff_task_events') && present.has('staff_tasks')) {
+        removedRows += Number(this.db.prepare('DELETE FROM staff_task_events WHERE task_id IN (SELECT id FROM staff_tasks WHERE encounter_id = ?)').run(visitId).changes);
       }
       const owner = present.has('patient_visits')
         ? (this.db.prepare('SELECT user_id FROM patient_visits WHERE visit_id = ?').get(visitId) as { user_id: string } | undefined)?.user_id
