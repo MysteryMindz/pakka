@@ -79,7 +79,7 @@ Patients need no login: scan the 🎤 QR code above. Everything is fictional, an
 | 🔌 **App on a port** | **<http://localhost:3000>** (`ports: - "3000:3000"`) shows Pakka's home page, not a default server page |
 | 🔑 **Starts without secret keys** | Yes. Without keys, Pakka uses its built-in rules and the browser's speech; `GET /api/config` shows which optional providers are on |
 | 📄 **`.env.example`, no `.env` needed** | [`product/.env.example`](product/.env.example) with empty placeholders; the app starts without any `.env` file |
-| ✍️ **Our own code** | Built during the hackathon: voice registration, voice forms, claim desk, tasks, care team, AI fallback (see [project structure](#-project-structure)) |
+| ✍️ **Our own code** | Built during the hackathon: voice registration, voice forms, claim desk, tasks, care team, the Pakka assistant, AI fallback (see [project structure](#-project-structure)) |
 | 🎬 **Demo video (≤ 3 min)** | _Link coming soon_ |
 | 🌐 **Live link (optional)** | **[pakka-demo.onrender.com](https://pakka-demo.onrender.com/)** |
 
@@ -105,6 +105,7 @@ No feature needs a key to start. Every AI answer is only a proposal checked agai
 - [🗣️ Voice: hands-free, in three languages](#️-voice-hands-free-in-three-languages)
 - [📝 Hospital forms filled by voice](#-hospital-forms-filled-by-voice)
 - [🏥 Ayushman claim desk](#-ayushman-claim-desk)
+- [✦ Pakka assistant: a voice agent for staff](#-pakka-assistant-a-voice-agent-for-staff)
 - [🤝 Staff tasks and the care team](#-staff-tasks-and-the-care-team)
 - [🛡️ Safety rules built into every screen](#️-safety-rules-built-into-every-screen)
 - [👥 Who uses it and where](#-who-uses-it-and-where)
@@ -135,6 +136,7 @@ No feature needs a key to start. Every AI answer is only a proposal checked agai
 | 3 | Sign in as **`nurse`** and open `/forms/admission/SYN-IPD-002`. Tap **Start speaking**. | The **voice admission form**: next of kin, medicines, allergies and spoken consent. Say *"I think I'm allergic to penicillin"* and the field stays **empty and amber** until Pakka asks again. |
 | 4 | Sign in as **`desk`** and open `/desk/SYN-IPD-001`. | The **claim checklist** for an illustrative angioplasty package: each item **red** (missing), **amber** (needs review) or **green** (doctor-confirmed). |
 | 5 | Sign in as **`doctor`** and open `/tasks`. Say *"Send the missing stent detail for SYN-IPD-001 to the nurse"*. | A **task** with the exact recipient and message, shown **before** it is sent. |
+| 6 | Click **✦ Pakka assistant** on any staff screen and say *"What is missing on IPD-001?"*, then *"Send the stent question to the nurse"*. | An answer from the record, and a task card ready to send with one tap. |
 
 ---
 
@@ -155,6 +157,7 @@ stickers and discharge papers across wards. Mistakes in a dose, an allergy or a 
 | 🔁 | **Teach-back** | The patient repeats the plan. The doctor sees *"Difference for doctor review: frequency"*, never "understood". |
 | 🧭 | **Your steps today** | Lab, then pharmacy, then the next visit, with **rooms, floors and directions** in the patient's language. |
 | 🏥 | **Ayushman claim desk** | **Package-specific checklists** (illustrative angioplasty, cataract and delivery rules): what the doctor confirmed, which documents are uploaded and reviewed, and what is still missing. Includes a **signed claim pack** whose record digest is checked again before export. |
+| ✦ | **Pakka assistant (voice agent for staff)** | Say *"What is missing on IPD-001?"*, *"Open the admission form for IPD-002"*, *"Send the stent question to Nurse Ravi, urgent"* or *"Assign this case to me"*. It answers from the case record and opens pages by itself; **anything that changes a record is a prepared card you tap once**. Works in Hindi and Hinglish too. |
 | 🤝 | **Staff tasks and automation** | *"Send this to Nurse Ravi"* becomes a task with the **exact recipient shown first**. The claim workflow **routes its next step automatically** to the assigned doctor or Mitra. |
 | 🩺 | **Vitals by voice** | *"BP 150 by 95, pulse 112, SpO2 89"*: readings are checked and labelled against usual adult ranges (**never a diagnosis**), and an **urgent reading alerts the nurse**. |
 | 💰 | **Help with treatment costs** | Three questions show which schemes **might apply**, with sources. **The desk checks the official portal; Pakka never decides eligibility.** |
@@ -224,7 +227,9 @@ stickers and discharge papers across wards. Mistakes in a dose, an allergy or a 
 
 1. The patient taps 🎤 **once**; browsers allow the microphone only after a tap.
 2. Pakka **reads each question aloud**, waits until it has finished speaking, then **listens by itself**.
-3. Recording **stops on a pause** (about 1.5 seconds of quiet), so nobody taps Stop.
+3. Listening **stops on a pause** (about 1.5 seconds of quiet), so nobody taps Stop. With the browser's recogniser, the words
+   appear on the 🎤 button **as they are heard**, and a pause or Stop hands over what was heard. It no longer waits on
+   "Listening…" while there is room noise.
 4. The words appear with **"Sending in 3…"**. **Stop, or typing in the box, cancels it**, so a mishearing can still be caught.
 5. **Confirmations always need a tap:** "Yes, correct", "That is right, next" and consent are never automatic.
 
@@ -250,6 +255,21 @@ flowchart LR
 - **Draft text is always labelled.** **Clinical playback is only ever in a _reviewed_ language**; medicine names and numbers
   are inserted verbatim, never translated.
 - **The patient can switch language mid-way** ("Hindi mein bolo"), and filled answers are kept.
+
+**How Pakka reads answers in Indian languages.** The rules work even without an AI key, and every AI proposal must be backed by them:
+
+| Answer | Example | Read as |
+| --- | --- | --- |
+| Numbers in words, digits in any script | *"forty five"* · *"45"* · *"௪௫"* | 45 |
+| **Tamil compound numbers** | *"நாற்பத்தைந்து"* · *"நாற்பத்தி ஐந்து வயது"* · *"முப்பத்திரண்டு"* | 45 · 45 · 32 |
+| **Everyday spoken Tamil** | *"மூணு நாளா"* · *"ரெண்டு வாரமா"* · *"ஆம்பள"* · *"பொம்பளை"* | 3 days · 2 weeks · male · female |
+| **Tamil suffixes on a duration** | *"மூன்று நாட்களாக"* · *"இரண்டு மாதமாக"* · *"2 மாசமா"* | 3 days · 2 months · 2 months |
+| A name after a lead-in | *"My name is Ramesh"* · *"मेरा नाम रमेश है"* · *"நான் முருகன்"* | Ramesh · रमेश · முருகன் |
+| Doubt | *"maybe 45"* · *"शायद 45"* · *"சுமார் 45"* | **Refused and asked again** |
+
+Tamil compound numbers come from a short list of tens stems in the language pack (`words.numberStems`, for example
+`"நாற்பத்த்": 40`), not from hard-coded words. Two answers are still refused on purpose, in every language: a mobile number
+spoken with other words ("my number is …"), and a duration with no number ("since yesterday").
 
 ---
 
@@ -300,6 +320,26 @@ package's rule (`product/seed/rules/`: angioplasty, cataract surgery, normal del
   government submission: the hospital still files through its own portal.
 
 ---
+
+## ✦ Pakka assistant: a voice agent for staff
+
+A **✦ Pakka assistant** button sits on every staff screen. Speak (🎤) or type what you want:
+
+| You say | The assistant |
+| --- | --- |
+| *"What is missing on IPD-001?"* | Answers from the record: open checklist items, admission form status, care team |
+| *"Open the admission form for IPD-002"* · *"admission form kholo IPD-002 ka"* | **Opens the page straight away** |
+| *"Send the missing stent detail for IPD-001 to Nurse Ravi, urgent"* | Prepares the task (recipient, message, priority): **tap "Send task"** |
+| *"Assign this case to me"* | Prepares the care-team change: **tap "Assign"** |
+
+- **It prepares; you decide.** Opening a page happens by itself, while sending a task or assigning a case takes one tap. Both go
+  through the same APIs and permission checks as the buttons.
+- **It can never** confirm a clinical fact, sign off a claim, witness consent, fill a patient's answers, give medical advice or
+  predict approval. It offers to open the page where you do that yourself.
+- **Every proposed action is checked** on the server: a real case, a real active staff member, and a page and change your
+  role may make. Anything else is dropped, and the assistant says so.
+- **AI: Sarvam, then Groq, then rules.** Without any AI key, rules still handle "what is missing", "open …", "send … to …" and
+  "assign to me". With real patient data, nothing about a case is sent to an AI: only the rules run.
 
 ## 🤝 Staff tasks and the care team
 
@@ -554,6 +594,8 @@ Copy `product/.env.example` to **`product/.env.local`** and fill in only what yo
 | `PAKKA_COOKIE_SECURE` | *(empty)* | `1` when behind HTTPS. **Required in real mode** |
 | `PAKKA_PUBLIC_URL` | *(empty)* | The https address printed as the QR code on the entrance poster (`/admin/poster`) |
 | `PAKKA_DB_PATH` · `PAKKA_BACKUP_DIR` | `product/data/pakka.db` · `product/data/backups` | Database file and backup folder |
+| `PAKKA_LIVE_INTERVAL_MS` | `2000` | How often live screens check for changes (20 to 60000 ms) |
+| `PORT` | `3000` | The port the server listens on |
 | `PAKKA_BOOTSTRAP_ADMIN_USERNAME` · `_PASSWORD` · `_NAME` | *(empty)* | First admin on a host without a shell |
 | `PAKKA_BOOTSTRAP_DEMO_STAFF` | *(empty)* | `1`: also create `doctor`, `nurse` and `desk` demo logins (synthetic mode only) |
 | `PAKKA_AI_PROVIDER` | *(empty)* | `claude`, `sarvam` or `groq`: which configured provider to try first |
@@ -614,7 +656,7 @@ Keep it in a secret manager. **If the key is lost, the encrypted data and backup
 
 | What | Command (from `product/`) | Covers |
 | --- | --- | --- |
-| **Unit, service and API tests** | `npm test` | Parsing, forms and doubt handling, dose guard, claim rules and digest, routing, AI fallback, auth, encryption, every API contract |
+| **Unit, service and API tests** | `npm test` | Parsing (including Tamil compound numbers and suffixes), forms and doubt handling, dose guard, claim rules and digest, routing, AI fallback, auth, encryption, every API contract |
 | **Type check** | `npm run typecheck` | The whole codebase |
 | **Production build** | `npm run build` | |
 | **Browser tests** | `npm run test:e2e` | Real Chrome: every role's journey, hands-free voice, the voice admission form, Hindi and Tamil, the safety rules, live updates, phone layouts |
@@ -677,7 +719,7 @@ Frontend and backend were built against written contracts. **Each contract is th
 | [`api-contract-live.md`](docs/api-contract-live.md) | Live updates (`/api/events`) |
 | [`api-contract-schemes.md`](docs/api-contract-schemes.md) · [`api-contract-phone.md`](docs/api-contract-phone.md) | Scheme help · phone registration simulator |
 
-**More:** the [build plan](docs/round2-build-plan.md), the [product plan](plan.md), the
+**More:** the [Round 2 final plan and status](docs/round2-final-plan.md), the [build plan](docs/round2-build-plan.md), the [product plan](plan.md), the
 [system design](docs/superpowers/specs/2026-11-28-pakka-system-design.md), the [developer README](product/README.md) and the
 [core runbook](product/docs/core-runbook.md).
 
@@ -698,9 +740,9 @@ original instructions are in [LEGACY.md](LEGACY.md).
 | --- | --- | --- |
 | Voice registration in 3 languages, hands-free, consent, patient accounts | The hospital, rooms and departments (**fictional seed content**) | A real phone line and SMS gateway |
 | Voice admission form, doubt handling, witnessed spoken consent | Claim packages and rules (**illustrative**, labelled) | Connection to the PM-JAY portal and ABHA |
-| Doctor dictation, dose check, publish, stale on correction | Schemes (**fictional sample**, labelled) | A personal assistant that prepares actions for staff |
+| Doctor dictation, dose check, publish, stale on correction | Schemes (**fictional sample**, labelled) | A patient assistant that answers questions while filling forms |
 | Claim checklist, document review, sign-off digest, claim pack | The phone call (**browser simulator**, no SMS) | Vitals from devices |
-| Tasks, automatic handoffs, care team | Hindi and Tamil text (**drafts** until reviewed) | Data-key rotation |
+| Tasks, automatic handoffs, care team, **Pakka assistant** | Hindi and Tamil text (**drafts** until reviewed) | Data-key rotation |
 | Vitals, urgent alerts, summary, live updates, AI fallback | | |
 | Logins, roles, audit, encryption, backups, erasure | | |
 

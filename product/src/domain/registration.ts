@@ -96,8 +96,12 @@ function spokenPhone(text: string, pack: LanguagePack): string | null {
 
 function durationUnitIn(text: string, pack: LanguagePack): DurationUnit | null {
   const words = tokens(text);
-  const matches = durationUnits.filter(unit => pack.words.durationUnits[unit].some(unitWord =>
-    words.some(word => word === unitWord || (unitWord.length >= 2 && word.startsWith(unitWord)))));
+  // A suffix replaces a final virama with a vowel sign (Tamil நாட்கள் → நாட்களாக, மாதம் → மாதமாக),
+  // so the prefix match drops the virama first.
+  const matches = durationUnits.filter(unit => pack.words.durationUnits[unit].some(unitWord => {
+    const stem = unitWord.replace(/[्்]$/u, '');
+    return words.some(word => word === unitWord || (stem.length >= 2 && word.startsWith(stem)));
+  }));
   return matches.length === 1 ? matches[0] : null;
 }
 

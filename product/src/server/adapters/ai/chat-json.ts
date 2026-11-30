@@ -104,6 +104,10 @@ export abstract class ChatJsonProvider implements AiProvider {
     return parsed.data.fields.filter(item => allowed.has(item.fieldId));
   }
 
+  async assistJson(system: string, data: unknown): Promise<unknown | null> {
+    return this.complete(system, data, 'assistant');
+  }
+
   async translate(input: TranslateInput): Promise<string | null> {
     const reply = await this.complete(TRANSLATE_JSON,
       { from: languageInfo[input.from].name, to: languageInfo[input.to].name, sentence: input.text }, 'translation');

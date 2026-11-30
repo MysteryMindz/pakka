@@ -30,6 +30,10 @@ export class FallbackAiProvider implements AiProvider {
     return this.first(provider => provider.translate(input));
   }
 
+  assistJson(system: string, data: unknown): Promise<unknown | null> {
+    return this.first(provider => provider.assistJson?.(system, data));
+  }
+
   proposeFormFields(input: ProposeFormInput): Promise<FormFieldProposal[] | null> {
     return this.first(provider => provider.proposeFormFields?.(input));
   }
