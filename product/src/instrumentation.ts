@@ -3,8 +3,9 @@ export async function register(): Promise<void> {
   if (process.env.NEXT_RUNTIME === 'nodejs') {
     const { checkStartup } = await import('./server/startup');
     checkStartup();
-    const { bootstrapAdmin } = await import('./server/bootstrap-admin');
+    const { bootstrapAdmin, bootstrapDemoStaff } = await import('./server/bootstrap-admin');
     bootstrapAdmin();
+    bootstrapDemoStaff();
     const { startHousekeeping } = await import('./server/housekeeping');
     await startHousekeeping();
   }
