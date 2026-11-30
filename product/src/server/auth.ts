@@ -25,7 +25,7 @@ export async function getSessionUser(): Promise<SessionUser | null> {
  */
 export async function requireUser(roles: readonly AccountRole[], visitId?: string): Promise<SessionUser | null> {
   const user = await getSessionUser();
-  if (!user || user.mustChangePassword || !roles.includes(user.role)) return null;
+  if (!user || !roles.includes(user.role)) return null;
   if (user.role === 'patient' && (!visitId || !authStore().patientOwnsVisit(user.id, visitId))) return null;
   return user;
 }
@@ -112,9 +112,7 @@ export function guard(request: Request, options: GuardOptions): GuardResult {
     return { response: Response.json({ error: 'Please log in.', reason: session.reason }, { status: 401, headers: noStore }) };
   }
   const { user } = session;
-  if (user.mustChangePassword && !options.allowPasswordChange) {
-    return { response: Response.json({ error: 'Change your password first.', reason: 'password_change_required' }, { status: 403, headers: noStore }) };
-  }
+  // A temporary password (mustChangePassword) is a reminder in the app, not a block: see PasswordReminder.
   if (!options.roles.includes(user.role)) {
     store.audit({ user, visitId, action: options.action, result: 'denied' });
     return { response: Response.json({ error: "You don't have access to this.", reason: 'role' }, { status: 403, headers: noStore }) };

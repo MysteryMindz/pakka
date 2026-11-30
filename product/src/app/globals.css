@@ -520,3 +520,10 @@ input.poster-address { display: block; width: 100%; margin: 10px 0 8px; padding:
 .confirm-fact { padding: 10px 0; border-bottom: 1px solid #e1e8e2; }
 .confirm-fact:last-child { border-bottom: 0; }
 .confirm-fact p { margin: 4px 0; }
+
+/* Temporary-password reminder: top-right, below the header; never blocks the page */
+.password-reminder { position: fixed; top: 64px; right: 16px; z-index: 50; width: min(340px, calc(100% - 32px)); padding: 14px 16px; border: 1px solid #e3c878; border-left: 5px solid #bd8b29; border-radius: 12px; background: #fff8df; color: #5c4100; box-shadow: 0 12px 30px rgba(33, 74, 61, .18); }
+.password-reminder p { margin: 0 0 10px; font-weight: 600; line-height: 1.4; }
+.password-reminder-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.password-reminder-actions .home-action { margin-top: 0; padding: 10px 14px; }
+.password-reminder-actions .secondary-button { margin: 0; min-height: 44px; padding: 10px 14px; }

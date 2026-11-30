@@ -118,16 +118,17 @@ describe('role checks on staff endpoints', () => {
     expect(JSON.stringify(listed)).not.toMatch(/scrypt|password_hash/);
   });
 
-  it('holds a new account to the change-password screen until the password is changed', async () => {
+  it('lets a new account work straight away, flags the temporary password for a reminder, and clears it after a change', async () => {
     const structure = await import('../../src/app/api/visits/[id]/care-plan/structure/route');
     const password = await import('../../src/app/api/auth/password/route');
+    const meRoute = await import('../../src/app/api/auth/me/route');
     store.createUser({ username: 'dr.new', name: 'Dr New', role: 'doctor', password: PASSWORD });
     const cookie = await login('dr.new');
-    const blocked = await structure.POST(request('/api/visits/SYN-OPD-auth/care-plan/structure', { method: 'POST', body: notes, cookie }), params('SYN-OPD-auth'));
-    expect(blocked.status).toBe(403);
-    expect(await blocked.json()).toMatchObject({ reason: 'password_change_required' });
-    expect((await password.POST(request('/api/auth/password', { method: 'POST', cookie, body: { currentPassword: PASSWORD, newPassword: 'my own new secret' } }))).status).toBe(204);
+    // A temporary password is a reminder in the app, never a block.
     expect((await structure.POST(request('/api/visits/SYN-OPD-auth/care-plan/structure', { method: 'POST', body: notes, cookie }), params('SYN-OPD-auth'))).status).toBe(200);
+    expect(await (await meRoute.GET(request('/api/auth/me', { cookie }))).json()).toMatchObject({ user: { mustChangePassword: true } });
+    expect((await password.POST(request('/api/auth/password', { method: 'POST', cookie, body: { currentPassword: PASSWORD, newPassword: 'my own new secret' } }))).status).toBe(204);
+    expect(await (await meRoute.GET(request('/api/auth/me', { cookie }))).json()).toMatchObject({ user: { mustChangePassword: false } });
   });
 
   it('cannot be switched off any more, and refuses real data mode until every protection exists', async () => {
