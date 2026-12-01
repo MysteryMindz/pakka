@@ -90,6 +90,7 @@ Patients need no login: scan the 🎤 QR code above. Everything is fictional, an
 | **1** | **Anyone** | **The home page** | **Read "What is Pakka" and "Why Pakka". Use the ☰ menu on a small screen.** | **What Pakka does, with real screens from the demo** |
 | **2** | **Patient** | **Scan the 🎤 QR code, or open `/h/demo-ggh/register`** | **Pick English, हिन्दी or தமிழ், accept the consent, tap 🎤 once, then just answer each question aloud** | **Pakka reads each question, listens by itself and fills the form. You check everything, then get a token, a patient ID and a password** |
 | **3** | **Patient** | **`/login` with the ID and password from step 2** | **Open "My visit"** | **Your token, your care plan with 🔊 Listen buttons, medicine reminders, and any request to see your records** |
+| **3½** | **Doctor, nurse, desk or admin** | **Sign in → "Today" (the first menu item)** | **Read what needs you now, then work down the lists** | **Everything done and still to do for your role, in one place; each line opens the screen where you do it** |
 | **4** | **Nurse / desk** | **Sign in → "Queue and alerts"** | **Find the new token. Open it to record vitals: say "BP 150 by 95, pulse 112"** | **The patient in the queue; readings checked; an urgent reading alerts the doctor and is read aloud** |
 | **5** | **Any staff** | **The ✦ Pakka assistant button, or press Alt+P** | **Speak a request: "What is missing on IPD-001?", "read my tasks", "BP 150 by 95 for IPD-002 and tell the doctor"** | **An answer from the record, or cards ready to do. Pakka reads each card back: say "haan" or tap to confirm, "no" to cancel** |
 | **6** | **Doctor** | **Sign in → "My patients" → open a token** | **Read the summary, dictate the care plan (or type it), tick every medicine and number, then Publish** | **The patient hears the plan on their phone. Nothing is saved until you confirm it** |
@@ -215,6 +216,8 @@ stickers and discharge papers across wards. Mistakes in a dose, an allergy or a 
 | 📞 | **Follow-up calls** | A simulated call a few days later asks three questions in the patient's language. Danger words alert the nurse at once; a summary task reaches the treating doctor. |
 | 🪪 | **ABHA health records (simulated)** | Link the patient's ABHA (or create one with an Aadhaar OTP; **Aadhaar is never stored**). A doctor asks; the **patient says yes or no by voice** on their phone; records from other hospitals show **only for the hours they chose**, and they can withdraw. |
 | 🖨️ | **Printing** | Care plan, visit summary, vitals chart, filled admission form, token slip, claim checklist, shift handover and audit log, each with who printed it and when. Say *"IPD-001 ka care plan print karo"*. **Every print is audited.** |
+| 📋 | **"Today" dashboard for every staff role** | One page per role with **what needs you now** (urgent alerts, urgent tasks) and **done vs remaining**: patients seen, care plans to publish, vitals taken, forms and consents, tokens called, claim items open, desk reviews, tasks. Updates by itself. |
+| 🔤 | **English first for staff** | Hindi and Tamil names and complaints show **in English first**, the patient's own words underneath, on the worklist, summary, rounds, alerts and dashboard. AI translation when available; otherwise Pakka spells names in English letters (सुनीता शर्मा → Sunita Sharma) and translates common symptoms from a word list, labelled, with no AI needed. |
 | 📊 | **Voice log and impact** | Every request: what was heard, what Pakka prepared, and whether it was confirmed **by voice or by tap**, with **measured** times. |
 | 💊 | **Medicine reminders and form help** | Patients hear *"time for your medicine"* and answer *"le li"*; while filling a form they can ask *"next of kin ka matlab kya hai?"* and get an explanation, never a filled answer. |
 | 🤝 | **Staff tasks and automation** | *"Send this to the nurse"* becomes a task with the **exact recipient shown first**. The claim workflow **routes its next step automatically** to the assigned doctor or Mitra. |
@@ -593,10 +596,10 @@ hour. Staff see their own; an admin sees the hospital's. Heard words are encrypt
 | --- | --- | --- |
 | 🧑 **Patient** (no login) | `/h/demo-ggh/register` · `/h/demo-ggh/ask` · `/phone` · `/board` | Register by voice, ask the hospital, try the phone line, watch the token board |
 | 🧑 **Patient** (signed in) | `/patient` · `/patient/[id]` · `/token/[id]` · `/forms/admission/[id]` | Care plan, Listen, teach-back, steps today, questions, token, **admission form** |
-| 👩‍⚕️ **Doctor** | `/doctor` · `/doctor/rounds` · `/doctor/[id]` · `/tasks` · `/voice` | Worklist (a patient's own words, plus **"Said in Hindi/Tamil"** and an automatic **English** version when an AI key is set), summary, **dictation → dose check → confirm → publish**, claim details and sign-off, tasks |
-| 👩‍🔬 **Nurse** | `/nurse` · `/nurse/visit/[id]` · `/forms/admission/[id]` · `/voice` | **Danger-phrase and urgent-vitals alerts** (read aloud), queue, **vitals by voice**, help with forms, **witness consent**, ABHA link and records, follow-up calls |
-| 🗂️ **Ayushman desk** | `/desk/[id]` · `/nurse` · `/tasks` | **Claim package and checklist**, document review, care team, assisted registration, patient sign-in help, scheme checks |
-| 🛠️ **Admin** | `/admin` · `/admin/poster` | Staff accounts, **hospital content**, access audit, **erase a visit**, **entrance QR poster** |
+| 👩‍⚕️ **Doctor** | `/dashboard` · `/doctor` · `/doctor/rounds` · `/doctor/[id]` · `/tasks` · `/voice` | Worklist (a patient's own words, plus **"Said in Hindi/Tamil"** and an automatic **English** version when an AI key is set), summary, **dictation → dose check → confirm → publish**, claim details and sign-off, tasks |
+| 👩‍🔬 **Nurse** | `/dashboard` · `/nurse` · `/nurse/visit/[id]` · `/forms/admission/[id]` · `/voice` | **Danger-phrase and urgent-vitals alerts** (read aloud), queue, **vitals by voice**, help with forms, **witness consent**, ABHA link and records, follow-up calls |
+| 🗂️ **Ayushman desk** | `/dashboard` · `/desk/[id]` · `/nurse` · `/tasks` | **Claim package and checklist**, document review, care team, assisted registration, patient sign-in help, scheme checks |
+| 🛠️ **Admin** | `/dashboard` · `/admin` · `/admin/poster` | Staff accounts, **hospital content**, access audit, **erase a visit**, **entrance QR poster** |
 
 ---
 

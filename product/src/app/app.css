@@ -244,3 +244,46 @@
 .print-menu a { display: block; padding: 9px 12px; border-radius: 8px; color: var(--forest); font-weight: 600; text-decoration: none; }
 .print-menu a:hover { background: #F3ECDD; }
 .print-row { display: flex; justify-content: flex-end; margin: 0 0 8px; }
+/* English first for staff, the patient's own words underneath. */
+.staff-primary { font-weight: 600; }
+.said-original { color: #55635A; }
+
+/* "Today" dashboard for staff. */
+.today { display: grid; gap: 20px; }
+.today-summary { margin: 0; font-size: 1.05rem; }
+.today-urgent { color: #A32D2D; }
+.today-ok { color: #0C5D3C; }
+.today-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
+.today-tile { display: grid; gap: 6px; padding: 16px; border-radius: 16px; background: #fff; border: 1px solid #E8DCC4; color: var(--forest); text-decoration: none; transition: transform .2s, box-shadow .2s; }
+.today-tile:hover { transform: translateY(-2px); box-shadow: 0 10px 24px rgba(31, 61, 43, .1); }
+.today-tile.is-urgent { border-color: #A32D2D; background: #FFF4F2; }
+.today-tile.is-done { border-color: #9FC3A8; }
+.today-tile-value { font-size: 2rem; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+.today-tile-value small { font-size: 1rem; font-weight: 700; color: #55635A; }
+.today-tile-label { font-weight: 700; }
+.today-tile-note { font-size: .82rem; color: #55635A; }
+.today-bar { display: block; height: 6px; border-radius: 6px; background: #EFE6D3; overflow: hidden; }
+.today-bar i { display: block; height: 100%; border-radius: 6px; background: var(--forest); transition: width .6s cubic-bezier(.2, .8, .2, 1); }
+.today-tile.is-done .today-bar i { background: #0C5D3C; }
+.today-now { padding: 16px 18px; border-radius: 16px; background: #FFF4F2; border: 1.5px solid #A32D2D; }
+.today-now h2 { margin: 0 0 8px; font-size: 1.05rem; color: #A32D2D; }
+.today-now ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+.today-now a { display: grid; gap: 2px; padding: 8px 10px; border-radius: 10px; background: #fff; color: inherit; text-decoration: none; }
+.today-now a span { color: #55635A; font-size: .92rem; }
+.today-sections { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 14px; align-items: start; }
+.today-section { padding: 16px 18px; border-radius: 16px; background: #fff; border: 1px solid #E8DCC4; }
+.today-section h2 { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 10px; font-size: 1.05rem; }
+.today-count { min-width: 28px; padding: 2px 8px; border-radius: 999px; background: #F3ECDD; font-size: .85rem; text-align: center; }
+.today-empty { margin: 0; color: #0C5D3C; font-weight: 600; }
+.today-section ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+.today-section li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 10px; border-radius: 10px; border: 1px solid #EFE6D3; }
+.today-section li.is-urgent { border-color: #A32D2D; background: #FFF8F6; }
+.today-section li.is-done { background: #F2F8F3; }
+.today-section li a { display: grid; gap: 2px; min-width: 0; color: inherit; text-decoration: none; }
+.today-section li a:hover .today-row-text { text-decoration: underline; }
+.today-row-text { font-weight: 600; }
+.today-row-detail { color: #55635A; font-size: .88rem; overflow-wrap: anywhere; }
+.today-chip { flex: none; padding: 2px 8px; border-radius: 999px; background: #F3ECDD; font-size: .75rem; font-weight: 700; }
+.is-urgent > .today-chip { background: #A32D2D; color: #fff; }
+.is-done > .today-chip { background: #D7EFE1; color: #0C5D3C; }
+@media (max-width: 600px) { .today-sections { grid-template-columns: 1fr; } }

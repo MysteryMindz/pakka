@@ -133,8 +133,9 @@ export default function Rounds() {
     <article className={`rounds-card${running ? ' is-live' : ''}`} key={row.encounterId}>
       <header>
         <p className="eyebrow">Token {row.token} · {row.department} · {STATUS[row.status]}</p>
-        <h2>{row.name ?? 'Patient'}{row.english?.name && row.english.name !== row.name ? <small> ({row.english.name})</small> : null}</h2>
-        <p>{[row.age && `${row.age} years`, row.sex].filter(Boolean).join(' · ')}{row.problem ? ` — ${row.problem}` : ''}</p>
+        <h2>{row.english?.name ?? row.name ?? 'Patient'}{row.english?.name && row.english.name !== row.name ? <small> ({row.name})</small> : null}</h2>
+        <p>{[row.age && `${row.age} years`, row.sex].filter(Boolean).join(' · ')}{row.english?.problem ?? row.problem ? ` — ${row.english?.problem ?? row.problem}` : ''}
+          {row.english?.problem && row.problem !== row.english.problem ? <small className="said-original"> (said: {row.problem})</small> : null}</p>
       </header>
       {summary ? <ul className="rounds-lines">{summary.lines.slice(0, 6).map((line, at) => <li key={at} className={line.flag ? `flag-${line.flag}` : ''}>{line.text}</li>)}</ul>
         : <p className="hint">{running ? 'Reading the record…' : 'Start rounds to hear this patient’s summary.'}</p>}

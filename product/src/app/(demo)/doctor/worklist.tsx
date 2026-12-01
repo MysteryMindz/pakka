@@ -56,9 +56,14 @@ export default function Worklist() {
         <thead><tr><th>Token</th><th>Patient</th><th>Problem</th><th>Room</th><th>Vitals</th><th>Status</th><th>Care plan</th></tr></thead>
         <tbody>{shown.map(visit => <tr key={visit.encounterId} className={`visit ${visit.status}`}>
           <td><Link href={`/doctor/${encodeURIComponent(visit.encounterId)}`}><strong>{visit.token}</strong></Link></td>
-          <td>{visit.name}{visit.english?.name && <><br /><small className="hint" title="Automatic English version; the line above is what the patient said">{visit.english.name}</small></>}<br /><small>{visit.age} · {visit.sex}</small>{visit.intake?.answeredBy === 'representative' && <><br /><small className="hint">Answers by {visit.intake.representative?.name ?? 'a representative'}</small></>}</td>
-          <td>{visit.problem}{visit.english?.problem && <><br /><small className="hint" title="Automatic English version; the line above is what the patient said">English (auto): {visit.english.problem}</small></>}
-            {visit.language && <><br /><small className="hint">Said in {languageInfo[visit.language as keyof typeof languageInfo]?.name ?? visit.language}{visit.english?.problem ? '' : ' · ask the desk or an interpreter if you need help'}</small></>}</td>
+          {/* English first for staff; the patient's own words stay underneath (they are the record). */}
+          <td><span className="staff-primary">{visit.english?.name ?? visit.name}</span>
+            {visit.english?.name && visit.english.name !== visit.name && <><br /><small className="said-original" lang={visit.language ?? undefined}>{visit.name}</small></>}
+            <br /><small>{visit.age} · {visit.sex}</small>{visit.intake?.answeredBy === 'representative' && <><br /><small className="hint">Answers by {visit.intake.representative?.name ?? 'a representative'}</small></>}</td>
+          <td><span className="staff-primary">{visit.english?.problem ?? visit.problem}</span>
+            {visit.english?.problem && <><br /><small className="said-original" lang={visit.language ?? undefined}>Said in {languageInfo[visit.language as keyof typeof languageInfo]?.name ?? visit.language}: {visit.problem}</small>
+              <br /><small className="hint" title="The patient's own words above are the record">{visit.english.method === 'ai' ? 'English by AI' : visit.english.complete ? 'English from Pakka’s word list' : 'Partly translated: check the patient’s words or ask'}</small></>}
+            {visit.language && !visit.english?.problem && <><br /><small className="hint">Said in {languageInfo[visit.language as keyof typeof languageInfo]?.name ?? visit.language} · ask the desk or an interpreter if you need help</small></>}</td>
           <td>{visit.department}<br /><small>{visit.room}</small></td>
           <td>{!visit.vitals ? <small className="hint">Not taken</small> : <span className={`vital-flag ${visit.vitals.flag === 'outside_range' ? 'high' : visit.vitals.flag}`}>{vitalsLabel[visit.vitals.flag]}</span>}</td>
           <td><span className={`status ${visit.status}`}>{statusLabel[visit.status]}</span></td>

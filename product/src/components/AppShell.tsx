@@ -15,12 +15,13 @@ export interface ShellUser { name: string; role: Role; latestVisit: string | nul
 
 interface NavItem { href: string; label: string; icon: IconName; match: string[]; group?: 'public' }
 
-const appPaths = ['/doctor', '/nurse', '/admin', '/tasks', '/patient', '/token', '/account', '/desk', '/case', '/voice'];
+const appPaths = ['/doctor', '/nurse', '/admin', '/tasks', '/patient', '/token', '/account', '/desk', '/case', '/voice', '/dashboard'];
 const DEMO_CASE = '/desk/SYN-IPD-001';
 
 function navFor(user: ShellUser, synthetic: boolean, t: (key: string) => string): NavItem[] {
   const tasks: NavItem = { href: '/tasks', label: 'Tasks', icon: 'inbox', match: ['/tasks'] };
   const voice: NavItem = { href: '/voice', label: 'Voice log', icon: 'mic', match: ['/voice'] };
+  const today: NavItem = { href: '/dashboard', label: 'Today', icon: 'clipboard', match: ['/dashboard'] };
   const rounds: NavItem = { href: '/doctor/rounds', label: 'Voice rounds', icon: 'mic', match: ['/doctor/rounds'] };
   const claimDesk: NavItem[] = synthetic ? [{ href: DEMO_CASE, label: 'Claim desk', icon: 'clipboard', match: ['/desk', '/case'] }] : [];
   const kiosk: NavItem[] = [
@@ -28,10 +29,11 @@ function navFor(user: ShellUser, synthetic: boolean, t: (key: string) => string)
     { href: '/board', label: 'Token board', icon: 'hash', match: [], group: 'public' },
   ];
   switch (user.role) {
-    case 'doctor': return [{ href: '/doctor', label: 'My patients', icon: 'users', match: ['/doctor'] }, rounds, tasks, voice];
-    case 'nurse': return [{ href: '/nurse', label: 'Queue and alerts', icon: 'queue', match: ['/nurse'] }, tasks, voice, ...kiosk];
-    case 'desk': return [{ href: '/nurse', label: 'Queue and registration', icon: 'queue', match: ['/nurse'] }, ...claimDesk, tasks, voice, ...kiosk];
+    case 'doctor': return [today, { href: '/doctor', label: 'My patients', icon: 'users', match: ['/doctor'] }, rounds, tasks, voice];
+    case 'nurse': return [today, { href: '/nurse', label: 'Queue and alerts', icon: 'queue', match: ['/nurse'] }, tasks, voice, ...kiosk];
+    case 'desk': return [today, { href: '/nurse', label: 'Queue and registration', icon: 'queue', match: ['/nurse'] }, ...claimDesk, tasks, voice, ...kiosk];
     case 'admin': return [
+      today,
       { href: '/admin', label: 'Accounts and audit', icon: 'shield', match: ['/admin'] },
       { href: '/admin/poster', label: 'Entrance QR poster', icon: 'qr', match: ['/admin/poster'] },
       { href: '/doctor', label: 'Doctor worklist', icon: 'users', match: ['/doctor'] },

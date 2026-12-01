@@ -27,20 +27,28 @@ describe('worklist English for the doctor', () => {
     (globalThis as Global).pakkaAi = { name: 'sarvam', translate };
     const rows = [row('सुनीता शर्मा', 'बुखार और खांसी'), row('முருகன்', 'இருமல்'), row('Ravi Kumar', 'fever and cough')];
     const shown = await withEnglish(rows);
-    expect(shown[0].english).toEqual({ name: 'Sunita Sharma', problem: 'fever and cough' });
-    expect(shown[1].english).toEqual({ name: null, problem: 'cough' }); // an untranslated name is left out, not guessed
+    expect(shown[0].english).toEqual({ name: 'Sunita Sharma', problem: 'fever and cough', method: 'ai', complete: true });
+    // The AI could not translate the name: it is spelled in English letters by rule (labelled as such), never invented.
+    expect(shown[1].english).toEqual({ name: 'Murugan', problem: 'cough', method: 'ai', complete: true });
     expect(shown[2]).toEqual(rows[2]);
     const calls = translate.mock.calls.length;
     await withEnglish(rows);
     expect(translate.mock.calls.length).toBe(calls + 1); // cached texts are not asked again; only the name that failed is
   });
 
-  it('never sends real patients’ words to a provider', async () => {
+  it('never sends real patients’ words to a provider, and still gives staff English from Pakka’s own rules', async () => {
     mode.value = 'real';
     const translate = vi.fn(async () => 'x');
     (globalThis as Global).pakkaAi = { name: 'sarvam', translate };
     const rows = [row('सुनीता शर्मा', 'बुखार और खांसी')];
-    expect(await withEnglish(rows)).toEqual(rows);
+    const [shown] = await withEnglish(rows);
     expect(translate).not.toHaveBeenCalled();
+    expect(shown.english).toEqual({ name: 'Sunita Sharma', problem: 'fever and cough', method: 'rules', complete: true });
+    expect(shown.name).toBe('सुनीता शर्मा'); // the patient's own words stay as the record
+  });
+
+  it('gives English without any AI configured', async () => {
+    const [shown] = await withEnglish([row('முருகன்', 'காய்ச்சல் மற்றும் தலைவலி')]);
+    expect(shown.english).toEqual({ name: 'Murugan', problem: 'fever and headache', method: 'rules', complete: true });
   });
 });

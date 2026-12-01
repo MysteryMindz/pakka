@@ -26,7 +26,9 @@ export interface WorklistRow {
   /** The language the name or problem is written in, when it is not English (the doctor may not read it). */
   language: LanguageCode | null;
   /** An automatic English version, when a provider could translate it (worklist-english.ts). */
-  english?: { name: string | null; problem: string | null };
+  english?: { name: string | null; problem: string | null;
+    /** How the English was made: an AI translation, or Pakka's own spelling and word list (no AI needed). */
+    method?: 'ai' | 'rules'; complete?: boolean };
 }
 
 export function doctorWorklist(registrations: RegistrationService, visits: VisitService, day: string, vitals?: VitalsService): WorklistRow[] {
