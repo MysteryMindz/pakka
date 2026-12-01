@@ -60,6 +60,14 @@ describe('the staff assistant without AI (rules)', () => {
     expect((await runAssistant(nurse, 'Open the claim desk for IPD-001', null)).actions).toEqual([]);
   });
 
+  it('opens pages from Hinglish and Hindi command words without an AI', async () => {
+    for (const words of ['admission form kholo IPD-002 ka', 'IPD-002 ka admission form dikhao', 'IPD-002 का admission form खोलो']) {
+      expect((await runAssistant(nurse, words, null)).actions, words).toEqual([expect.objectContaining({ kind: 'open', path: '/forms/admission/SYN-IPD-002' })]);
+    }
+    expect((await runAssistant(desk, 'IPD-002 ka admission form bharo', null)).reply).toContain('can’t fill them in');
+    expect((await runAssistant(nurse, 'tasks kholo', null)).actions).toEqual([expect.objectContaining({ kind: 'open', path: '/tasks' })]);
+  });
+
   it('prepares "assign this case to me" only for a role that may take it', async () => {
     const mine = await runAssistant(desk, 'Assign this case to me', '/desk/SYN-IPD-001');
     expect(mine.actions).toEqual([expect.objectContaining({ kind: 'assign', role: 'desk', user: { id: desk.id, name: 'Anu Mitra' } })]);

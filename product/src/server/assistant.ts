@@ -181,8 +181,10 @@ function byRules(text: string, user: SessionUser, visitId: string | null, staff:
     return { reply: 'Tap to take this case.', actions: [{ kind: 'assign', visitId, role, userId: user.id }] };
   }
   // "Fill the admission form": it opens the form. The patient's own answers are never filled in for them.
-  const filling = /\b(?:fill|complete|continue|start)\b/i.test(text);
-  if (filling || /\b(open|go to|show|take me)\b/i.test(text)) {
+  // English, Hinglish and Hindi command words, so "admission form kholo IPD-002 ka" works without an AI key too.
+  // (Devanagari needs no \b: JavaScript word boundaries only see Latin letters.)
+  const filling = /\b(?:fill|complete|continue|start|bharo|bhariye|bhar do)\b|भरो|भरिए/i.test(text);
+  if (filling || /\b(open|go to|show|take me|kholo|kholiye|khol do|dikhao|dikhaiye|dikha do|le chalo)\b|खोलो|खोलिए|दिखाओ|दिखाइए/i.test(text)) {
     const page = pagesFor(user.role as Role, visitId).find(item => item.words.test(text));
     if (page) return { reply: filling && page.key === 'admission_form'
       ? 'Opening the admission form. The patient speaks their own answers there; I can’t fill them in.' : `Opening ${page.label}.`, actions: [{ kind: 'open', path: page.path }] };

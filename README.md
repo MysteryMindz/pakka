@@ -356,7 +356,8 @@ A **✦ Pakka assistant** button sits on every staff screen. Speak (🎤) or typ
 | *"Can you edit a task?"* | Explains how tasks work: a sent task can't be edited; the sender cancels it (with a reason) and sends a new one; the recipient acknowledges and completes it |
 | *"What can you do?"* · other questions about the case | Answers from what Pakka can do and from the case record, and says when it doesn't know (with an AI key; without one, it lists what it can do) |
 
-It understands **English, Hindi and Hinglish**, typed or spoken. Speech goes through **Sarvam** when a key is set
+It understands **English, Hindi and Hinglish**, typed or spoken. Even **without an AI key**, the built-in rules know
+Hindi and Hinglish command words: *kholo*, *dikhao*, *le chalo*, खोलो, दिखाओ to open a page, and *bharo* / भरो for a form. Speech goes through **Sarvam** when a key is set
 (Indian-language speech-to-text), otherwise the browser's own recognition.
 
 ### Pages it opens, by role
