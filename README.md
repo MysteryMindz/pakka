@@ -81,6 +81,34 @@ Patients need no login: scan the 🎤 QR code above. Everything is fictional, an
 
 ---
 
+## 📖 How to use Pakka, step by step
+
+**New to Pakka? Follow these steps in order. Use Chrome, allow the microphone when asked, and remember: everything is fictional.**
+
+| **Step** | **Who** | **Where to go** | **What to do** | **What you will see** |
+| :---: | --- | --- | --- | --- |
+| **1** | **Anyone** | **The home page** | **Read "What is Pakka" and "Why Pakka". Use the ☰ menu on a small screen.** | **What Pakka does, with real screens from the demo** |
+| **2** | **Patient** | **Scan the 🎤 QR code, or open `/h/demo-ggh/register`** | **Pick English, हिन्दी or தமிழ், accept the consent, tap 🎤 once, then just answer each question aloud** | **Pakka reads each question, listens by itself and fills the form. You check everything, then get a token, a patient ID and a password** |
+| **3** | **Patient** | **`/login` with the ID and password from step 2** | **Open "My visit"** | **Your token, your care plan with 🔊 Listen buttons, medicine reminders, and any request to see your records** |
+| **4** | **Nurse / desk** | **Sign in → "Queue and alerts"** | **Find the new token. Open it to record vitals: say "BP 150 by 95, pulse 112"** | **The patient in the queue; readings checked; an urgent reading alerts the doctor and is read aloud** |
+| **5** | **Any staff** | **The ✦ Pakka assistant button, or press Alt+P** | **Speak a request: "What is missing on IPD-001?", "read my tasks", "BP 150 by 95 for IPD-002 and tell the doctor"** | **An answer from the record, or cards ready to do. Pakka reads each card back: say "haan" or tap to confirm, "no" to cancel** |
+| **6** | **Doctor** | **Sign in → "My patients" → open a token** | **Read the summary, dictate the care plan (or type it), tick every medicine and number, then Publish** | **The patient hears the plan on their phone. Nothing is saved until you confirm it** |
+| **7** | **Doctor** | **"Voice rounds"** | **Press Start rounds and say "next", "repeat", "open" or "stop"** | **Each of today's patients read aloud, hands-free** |
+| **8** | **Nurse / desk** | **A patient's visit page → "ABHA health records"** | **Link the patient's ABHA, or create one with Aadhaar `2341 2341 2346` and OTP `123456` (demo)** | **The ABHA linked. Aadhaar is never stored** |
+| **9** | **Doctor, then patient** | **Doctor: the same panel → "Ask the patient". Patient: their visit page, or "🔊 Ask the patient here"** | **The patient says "haan" (yes) or "nahi" (no)** | **Only after a yes, the doctor sees past records from other hospitals (fictional), for the hours chosen. The patient can withdraw** |
+| **10** | **Ayushman desk** | **Sign in → "Claim desk" (`/desk/SYN-IPD-001`)** | **Check what is red (missing), amber (needs review) and green (confirmed)** | **Exactly what the claim still needs. Nothing is ever "approved" by Pakka** |
+| **11** | **Any staff** | **The 🖨 Print menu on a case page, or say "IPD-001 ka care plan print karo"** | **Check the printout, then press Print** | **A clean A4 page with who printed it and when. Every print is recorded** |
+| **12** | **Desk + anyone** | **`/board` (token board)** | **Turn on announcements, then ask the assistant "call next GM"** | **The next token is called aloud in English, Hindi and Tamil** |
+| **13** | **Any staff** | **"Voice log"** | **Look at today's requests** | **What Pakka heard, what it prepared, and whether it was confirmed by voice or tap** |
+
+**Three rules to remember:**
+
+1. **Pakka prepares; a person decides.** Nothing that changes a record happens without your tap or your spoken "haan".
+2. **Nothing is guessed.** If an answer is unclear, Pakka leaves it empty and asks again.
+3. **While you speak, your words appear at the bottom of the screen.** Check them before they are sent.
+
+---
+
 ## 🏁 Hackathon submission
 
 | Requirement | How Pakka meets it |
@@ -109,6 +137,7 @@ No feature needs a key to start. Every AI answer is only a proposal checked agai
 
 ## 📑 Contents
 
+- [📖 How to use Pakka, step by step](#-how-to-use-pakka-step-by-step)
 - [🏁 Hackathon submission](#-hackathon-submission)
 - [⚡ Try it in two minutes](#-try-it-in-two-minutes)
 - [✨ What Pakka does](#-what-pakka-does)
