@@ -42,7 +42,9 @@ export default function TaskInbox({ initialVisit }: { initialVisit?: string }) {
 
   const parsed = useMemo(() => parseTaskCommand(command, recipients), [command, recipients]);
   // The fields below are the source of truth: the words fill them, and the sender can still change any of them.
-  const chosen = recipients.find(item => item.id === selectedRecipient);
+  // Re-evaluated when the staff list arrives too: a person can start typing (or dictating) while that request is pending.
+  const chosen = recipients.find(item => item.id === selectedRecipient)
+    ?? (parsed.status === 'ready' ? parsed.recipient : undefined);
   const previewMessage = command.trim() ? parsed.message : '';
   const previewTitle = parsed.title;
   const previewCase = caseId.trim();
@@ -52,7 +54,7 @@ export default function TaskInbox({ initialVisit }: { initialVisit?: string }) {
     setCommand(text);
     const words = parseTaskCommand(text, recipients);
     if (words.encounterId) setCaseId(words.encounterId);
-    if (words.status === 'ready') setSelectedRecipient(words.recipient.id);
+    setSelectedRecipient(''); // the words name the recipient (see `chosen`); a changed request never keeps an old addressee
     if (words.priority === 'urgent') setPriority('urgent');
   }
 
@@ -93,7 +95,7 @@ export default function TaskInbox({ initialVisit }: { initialVisit?: string }) {
           <input className={styles.input} value={caseId} onChange={event => setCaseId(event.target.value)} placeholder="SYN-IPD-001" />
         </label>
         <label className={styles.label}>Exact recipient
-          <select className={styles.select} value={selectedRecipient} onChange={event => setSelectedRecipient(event.target.value)}>
+          <select className={styles.select} value={chosen?.id ?? ''} onChange={event => setSelectedRecipient(event.target.value)}>
             <option value="">Choose if needed</option>{recipients.map(person => <option key={person.id} value={person.id}>{person.name} · {person.role}</option>)}
           </select>
         </label>
