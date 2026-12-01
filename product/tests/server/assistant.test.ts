@@ -8,18 +8,19 @@ import { runAssistant, visitFrom } from '../../src/server/assistant';
 import { AuthStore, type SessionUser } from '../../src/server/auth-store';
 import { CareTeamStore } from '../../src/server/care-team-store';
 import { FormStore } from '../../src/server/form-store';
+import { RegistrationService } from '../../src/server/registration-service';
 import { VisitService } from '../../src/server/visit-service';
 
 type Global = Record<string, unknown>;
 const PASSWORD = 'correct horse battery';
 let path: string;
-let auth: AuthStore; let visits: VisitService; let forms: FormStore; let team: CareTeamStore;
+let auth: AuthStore; let visits: VisitService; let forms: FormStore; let team: CareTeamStore; let registration: RegistrationService;
 let doctor: SessionUser; let nurse: SessionUser; let desk: SessionUser;
 
 beforeEach(() => {
   vi.stubEnv('PAKKA_DATA_MODE', '');
   path = join(tmpdir(), `pakka-assistant-${randomUUID()}.db`);
-  auth = new AuthStore(path); visits = new VisitService(path); forms = new FormStore(path); team = new CareTeamStore(path);
+  auth = new AuthStore(path); visits = new VisitService(path); forms = new FormStore(path); team = new CareTeamStore(path); registration = new RegistrationService(path);
   visits.create(createEncounter('SYN-IPD-001', 'inpatient'), { claimPackageId: 'angioplasty-one-stent-demo' });
   visits.create(createEncounter('SYN-IPD-002', 'inpatient'));
   const make = (username: string, name: string, role: 'doctor' | 'nurse' | 'desk') => {
@@ -27,12 +28,12 @@ beforeEach(() => {
     return auth.login(username, PASSWORD, 'test').user;
   };
   doctor = make('doctor', 'Dr Meera', 'doctor'); nurse = make('nurse', 'Nurse Ravi', 'nurse'); desk = make('desk', 'Anu Mitra', 'desk');
-  Object.assign(globalThis as Global, { pakkaAuthStore: auth, pakkaDemoService: visits, pakkaFormStore: forms, pakkaCareTeamStore: team, pakkaAi: null });
+  Object.assign(globalThis as Global, { pakkaAuthStore: auth, pakkaDemoService: visits, pakkaFormStore: forms, pakkaCareTeamStore: team, pakkaRegistrationService: registration, pakkaAi: null });
 }, 60_000);
 afterEach(() => {
   vi.unstubAllEnvs();
-  for (const key of ['pakkaAuthStore', 'pakkaDemoService', 'pakkaFormStore', 'pakkaCareTeamStore', 'pakkaAi']) delete (globalThis as Global)[key];
-  auth.close(); visits.close(); forms.close(); team.close();
+  for (const key of ['pakkaAuthStore', 'pakkaDemoService', 'pakkaFormStore', 'pakkaCareTeamStore', 'pakkaRegistrationService', 'pakkaAi']) delete (globalThis as Global)[key];
+  auth.close(); visits.close(); forms.close(); team.close(); registration.close();
   rmSync(path, { force: true });
 });
 
@@ -66,6 +67,19 @@ describe('the staff assistant without AI (rules)', () => {
     }
     expect((await runAssistant(desk, 'IPD-002 ka admission form bharo', null)).reply).toContain('can’t fill them in');
     expect((await runAssistant(nurse, 'tasks kholo', null)).actions).toEqual([expect.objectContaining({ kind: 'open', path: '/tasks' })]);
+  });
+
+  it('finds the patient from today’s token, as staff read it off the worklist', async () => {
+    const patient = registration.register({ actionId: randomUUID(), syntheticAcknowledged: true,
+      answers: { name: 'Ravi Kumar', age: '61', sex: 'male', mobile: '9841023456', location: 'Tambaram', problem: 'fever and cough', duration: '2 days' } });
+    const [code, number] = patient.token.split('-');
+    for (const said of [patient.token, `${code} ${Number(number)}`, `${code.toLowerCase()}${Number(number)}`]) {
+      expect(visitFrom(`What is missing on ${said}?`, null), said).toBe(patient.encounterId);
+    }
+    const vitals = await runAssistant(nurse, `BP 150 by 95, pulse 112, SpO2 89 for ${patient.token}`, null);
+    expect(vitals.actions).toEqual([expect.objectContaining({ kind: 'vitals', visitId: patient.encounterId, urgent: true })]);
+    const task = await runAssistant(doctor, `Send the fever history for ${patient.token} to the nurse`, null);
+    expect(task.actions).toEqual([expect.objectContaining({ kind: 'task', visitId: patient.encounterId })]);
   });
 
   it('prepares "assign this case to me" only for a role that may take it', async () => {

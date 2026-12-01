@@ -28,6 +28,8 @@ const DEFAULT_MESSAGE = 'Please review the linked case and respond with the requ
 /** Role and title words: never read as a person's first name ("Desk Anu" is not named by "claim desk"). */
 const TITLES = 'nurse|doctor|dr\\.?|sister|mitra|desk|admin';
 const TITLE_WORDS = new Set(['nurse', 'doctor', 'dr', 'dr.', 'sister', 'mitra', 'desk', 'admin', 'demo']);
+/** Capitalised words that can follow a title without being a name ("Nurse, Urgent", "the Nurse About IPD-001"). */
+const NOT_A_NAME = new Set(['urgent', 'urgently', 'asap', 'about', 'for', 'to', 'the', 'please', 'now', 'today', 'regarding', 'and', 'on', 'in', 'with', 'immediately', 'also', 'that', 'this', 'ipd', 'opd', 'syn', 'case']);
 const URGENT = /,?\s*\b(?:it'?s\s+|this\s+is\s+)?(?:urgent(?:ly)?|asap|as soon as possible)\b[.!]?/gi;
 const SAYS_URGENT = new RegExp(URGENT.source, 'i');
 
@@ -48,7 +50,9 @@ export function visitIdIn(text: string): string | null {
 export function withoutVisitId(text: string): string {
   return clean(text
     .replace(/\s*\b(?:for|on|of|in)?\s*\b(?:SYN[\s-]*)?(?:OPD|IPD)[\s-]*[A-Za-z0-9-]*\d[A-Za-z0-9-]*\b\s*:?/gi, ' ')
-    .replace(/\s*\b(?:for|on|of|in)?\s*\bcase\s*(?:number\s*)?\d{1,3}\b\s*:?/gi, ' '))
+    .replace(/\s*\b(?:for|on|of|in)?\s*\bcase\s*(?:number\s*)?\d{1,3}\b\s*:?/gi, ' ')
+    // A registration token is a case too ("BP 150 by 95 for GM-003").
+    .replace(/\s*\b(?:for|on|of|in)?\s*\b[A-Z]{2,3}-\d{3}\b\s*:?/g, ' '))
     .replace(/\s+([,.!?])/g, '$1').replace(/^[,:\s]+|[,:\s]+$/g, '');
 }
 
@@ -75,7 +79,7 @@ const distinct = (items: Mention[]) => [...new Map(items.map(item => [item.recip
 /** "…to the nurse", "ask Dr Meera", "tell Nurse Ravi": the person the task is for, not one the message mentions. */
 const addressedBefore = new RegExp(`\\b(?:to|ask|tell|remind|ping|message)\\s+(?:(?:the|our)\\s+)?(?:(?:${TITLES})\\s+)?$`, 'i');
 const routingBefore = new RegExp(`\\s*(?:\\b(?:to|for)\\s+)?(?:\\b(?:the|our)\\s+)?(?:\\b(?:${TITLES})\\s+)?$`, 'i');
-const askBefore = new RegExp(`^\\s*(?:please\\s+)?(?:ask|tell|remind|request)\\s+(?:(?:the|our)\\s+)?(?:(?:${TITLES})\\s+)?$`, 'i');
+const askBefore = new RegExp(`^\\s*(?:(?:can|could|would|will)\\s+you\\s+)?(?:please\\s+)?(?:ask|tell|remind|request)\\s+(?:(?:the|our)\\s+)?(?:(?:${TITLES})\\s+)?$`, 'i');
 
 function taskMessage(text: string, mention: Mention | null): string {
   let message = text.replace(URGENT, '');
@@ -88,7 +92,7 @@ function taskMessage(text: string, mention: Mention | null): string {
       : `${before.replace(routingBefore, '')} ${after}`;
     message = message.replace(URGENT, '');
   }
-  message = message.replace(/^\s*(?:please\s+)?(?:send|forward|route|share|pass)\s+(?:on\s+)?(?:this|that|it|the\s+request|the\s+task)?\s*/i, '');
+  message = message.replace(/^\s*(?:(?:can|could|would|will)\s+you\s+)?(?:please\s+)?(?:send|forward|route|share|pass)\s+(?:on\s+)?(?:this|that|it|the\s+request|the\s+task)?\s*/i, '');
   // "Create a task for the nurse to check the label" → "Check the label".
   const created = /^\s*(?:please\s+)?(?:create|make|write|add|raise)\s+(?:(?:a|an|new)\s+)*(?:task|reminder)\b\s*(?:for|to)?\s*[:,-]?\s*(?:to\s+)?/i;
   message = message.replace(created, '');
@@ -120,5 +124,13 @@ export function parseTaskCommand(command: string, recipients: TaskRecipient[]): 
   const choice = people.length === 1 ? addressed[0] ?? found[0] : distinct(addressed).length === 1 ? addressed[0] : null;
   if (!people.length) return { status: 'missing_recipient', problem: 'Name the exact employee who should receive this task.', ...fill(null) };
   if (!choice) return { status: 'ambiguous_recipient', problem: 'More than one employee matches. Choose the exact recipient.', matches: people, ...fill(null) };
+  // "to Nurse Ravi" with no Ravi on the staff list: "nurse" is a title there, not the login named "nurse". Sending it to
+  // whoever that login is would be a guess, so name the mismatch and let the sender choose.
+  const said = text.slice(choice.start, choice.end).toLocaleLowerCase('en-IN');
+  const namedAfter = text.slice(choice.end).match(/^\s+(\p{Lu}\p{Ll}+)/u)?.[1];
+  if (TITLE_WORDS.has(said) && namedAfter && !NOT_A_NAME.has(namedAfter.toLocaleLowerCase('en-IN'))
+    && !choice.recipient.name.toLocaleLowerCase('en-IN').split(' ').includes(namedAfter.toLocaleLowerCase('en-IN'))) {
+    return { status: 'missing_recipient', problem: `No staff member is named “${namedAfter}”. Did you mean ${choice.recipient.name}? Choose the exact recipient.`, ...fill(null) };
+  }
   return { status: 'ready', recipient: choice.recipient, ...fill(choice) };
 }

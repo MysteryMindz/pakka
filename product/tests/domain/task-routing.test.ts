@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseTaskCommand, visitIdIn, type TaskRecipient } from '../../src/domain/task-routing';
+import { parseTaskCommand, visitIdIn, withoutVisitId, type TaskRecipient } from '../../src/domain/task-routing';
 
 const people: TaskRecipient[] = [
   { id: 'u-ravi', username: 'nurse.ravi', name: 'Nurse Ravi', role: 'nurse' },
@@ -72,5 +72,28 @@ describe('case ids in words', () => {
     expect(visitIdIn('open case 2')).toBe('IPD-002');
     expect(visitIdIn('SYN-OPD-6db314b2-5acf-4e7d-8777-e23fffde93a3')).toBe('SYN-OPD-6db314b2-5acf-4e7d-8777-e23fffde93a3');
     expect(visitIdIn('no case here')).toBeNull();
+  });
+});
+
+describe('names nobody has, polite openings and tokens', () => {
+  it('does not send "to Nurse Kavya" to the demo nurse login when no Kavya exists, and says so', () => {
+    const result = parseTaskCommand('Send the missing stent detail for IPD-001 to Nurse Kavya, urgent', others('d'));
+    expect(result).toMatchObject({ status: 'missing_recipient', problem: 'No staff member is named “Kavya”. Did you mean Demo nurse? Choose the exact recipient.' });
+    // A word after the title that is not a name still routes to the login.
+    expect(parseTaskCommand('Send the stent detail for IPD-001 to the nurse, Urgent', others('d'))).toMatchObject({ status: 'ready', recipient: demo[1] });
+    expect(parseTaskCommand('Send the stent detail to the Nurse About IPD-001', others('d'))).toMatchObject({ status: 'ready', recipient: demo[1] });
+    // A real person's title and name still match that person.
+    expect(parseTaskCommand('Send the stent detail for IPD-001 to Nurse Ravi', people)).toMatchObject({ status: 'ready', recipient: people[0] });
+  });
+
+  it('leaves "can you" out of the message the recipient reads', () => {
+    expect(parseTaskCommand('Can you send the missing stent detail for IPD-001 to the nurse', others('d')))
+      .toMatchObject({ status: 'ready', message: 'The missing stent detail for IPD-001' });
+    expect(parseTaskCommand('could you ask the nurse to check the stent label on IPD-001', others('d')))
+      .toMatchObject({ status: 'ready', message: 'Check the stent label on IPD-001' });
+  });
+
+  it('reads a registration token as the case, not as vital-sign numbers', () => {
+    expect(withoutVisitId('BP 150 by 95, pulse 112 for GM-003')).toBe('BP 150 by 95, pulse 112');
   });
 });

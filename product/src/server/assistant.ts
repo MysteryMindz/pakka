@@ -19,6 +19,8 @@ import { demoService } from './demo';
 import { ruleForCase } from './visit-service';
 import { formStore } from './form-store';
 import { aiProvider } from './providers';
+import { registrationService } from './registration-demo';
+import { indiaDay } from './registration-service';
 
 export type AssistantAction =
   | { kind: 'open'; path: string; label: string }
@@ -48,9 +50,20 @@ const PAGES: { key: string; path: string; label: string; roles: readonly Role[];
 ];
 
 /** "SYN-IPD-002", "IPD-002", "IPD 2" or "case 2" (synthetic demo cases), else the case on the current page. */
+/** Today's registration token ("GM-003", "GM 3", "gm3"), as staff read it off the worklist and the token board. */
+function visitFromToken(text: string): string | null {
+  for (const { record } of registrationService().listForDay(indiaDay())) {
+    const [code, number] = record.token.split('-');
+    if (new RegExp(`\\b${code}[\\s-]*0*${Number(number)}\\b`, 'i').test(text)) return record.encounterId;
+  }
+  return null;
+}
+
 export function visitFrom(text: string, currentPath: string | null): string | null {
   const said = visitIdIn(text);
   if (said) return visitIdForMode(said, dataMode());
+  const token = visitFromToken(text);
+  if (token) return token;
   return currentPath?.match(/\/((?:SYN-)?(?:OPD|IPD)-[A-Za-z0-9-]+)/)?.[1] ?? null;
 }
 

@@ -169,8 +169,8 @@ stickers and discharge papers across wards. Mistakes in a dose, an allergy or a 
 | 🔁 | **Teach-back** | The patient repeats the plan. The doctor sees *"Difference for doctor review: frequency"*, never "understood". |
 | 🧭 | **Your steps today** | Lab, then pharmacy, then the next visit, with **rooms, floors and directions** in the patient's language. |
 | 🏥 | **Ayushman claim desk** | **Package-specific checklists** (illustrative angioplasty, cataract and delivery rules): what the doctor confirmed, which documents are uploaded and reviewed, and what is still missing. Includes a **signed claim pack** whose record digest is checked again before export. |
-| ✦ | **Pakka assistant (voice agent for staff)** | Say *"What is missing on IPD-001?"*, *"Open the admission form for IPD-002"*, *"Send the stent question to Nurse Ravi, urgent"* or *"Assign this case to me"*. It answers from the case record and opens pages by itself; **anything that changes a record is a prepared card you tap once**. Works in Hindi and Hinglish too. |
-| 🤝 | **Staff tasks and automation** | *"Send this to Nurse Ravi"* becomes a task with the **exact recipient shown first**. The claim workflow **routes its next step automatically** to the assigned doctor or Mitra. |
+| ✦ | **Pakka assistant (voice agent for staff)** | Say *"What is missing on IPD-001?"*, *"Open the admission form for IPD-002"*, *"Send the stent question for IPD-001 to the nurse, urgent"* or *"Assign this case to me"*. It answers from the case record and opens pages by itself; **anything that changes a record is a prepared card you tap once**. Works in Hindi and Hinglish too. |
+| 🤝 | **Staff tasks and automation** | *"Send this to the nurse"* becomes a task with the **exact recipient shown first**. The claim workflow **routes its next step automatically** to the assigned doctor or Mitra. |
 | 🩺 | **Vitals by voice** | *"BP 150 by 95, pulse 112, SpO2 89"*: readings are checked and labelled against usual adult ranges (**never a diagnosis**), and an **urgent reading alerts the nurse**. |
 | 💰 | **Help with treatment costs** | Three questions show which schemes **might apply**, with sources. **The desk checks the official portal; Pakka never decides eligibility.** |
 | 📱 | **Entrance QR poster** | Admins print a poster whose QR code opens voice registration on the patient's own phone, with text in all three languages. |
@@ -348,7 +348,9 @@ A **✦ Pakka assistant** button sits on every staff screen. Speak (🎤) or typ
 | --- | --- |
 | *"What is missing on IPD-001?"* · *"IPD-001 mein kya missing hai?"* · *"What is the claim status?"* (on a case) | **Answers from the record:** open checklist items, admission form status, treating doctor and Ayushman Mitra |
 | *"Open the admission form for IPD-002"* · *"admission form kholo IPD-002 ka"* · *"Take me to the tasks"* | **Opens the page straight away** (see the pages below) |
-| *"Send the missing stent detail for IPD-001 to Nurse Ravi, urgent"* · *"Create a task for the nurse to check the stent label on IPD 1"* | **Prepares a task** (exact recipient, message, case, priority): **tap "Send task"** |
+| *"Send the missing stent detail for IPD-001 to the nurse, urgent"* · *"Create a task for the nurse to check the stent label on IPD 1"* | **Prepares a task** (exact recipient, message, case, priority): **tap "Send task"** |
+| *"What is missing on GM-003?"* · *"BP 150 by 95 for GM-003"* | Knows **today's tokens** from the worklist and token board, as well as case ids like `IPD-001` |
+| *"Send this for IPD-001 to Nurse Kavya"* (no Kavya on staff) | Says **"No staff member is named Kavya. Did you mean Demo nurse?"** rather than guessing who gets it |
 | *"Send the stent question to the nurse"* (no case named) | Asks **"Which case is this for?"**. Every task belongs to a case. On a patient's page, that patient is the case |
 | *"BP 150 by 95, pulse 112, SpO2 89 for IPD-002"* (nurse or doctor) | **Reads the vitals** with the same checks as the nurse screen: **tap "Save vitals"**. Urgent readings alert the nurse and doctor |
 | *"Assign this case to me"* · *"I will take this case"* · *"Assign IPD-001 to Dr Meera"* | **Prepares the care-team change:** **tap "Assign"** |
@@ -392,7 +394,7 @@ Hindi and Hinglish command words: *kholo*, *dikhao*, *le chalo*, खोलो, �
 
 ## 🤝 Staff tasks and the care team
 
-- **Tasks (`/tasks`):** say or type *"Send the missing stent detail to Nurse Ravi"*. Pakka shows the **exact recipient,
+- **Tasks (`/tasks`):** say or type *"Send the missing stent detail for IPD-001 to the nurse"*. Pakka shows the **exact recipient,
   message and case before sending**. A task is a handoff only and **never changes a clinical record**.
 - **Automatic next steps:** when the claim workflow needs someone, a doctor to confirm a detail or the desk to review a
   document, it creates the task by itself. Steps that are no longer needed are closed.
