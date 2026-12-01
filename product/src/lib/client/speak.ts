@@ -2,11 +2,12 @@
 // Audio is never the only channel: callers always show the same text on screen.
 import { fetchTts, type LanguageInfo } from './api';
 
-export type SpeakResult = 'server' | 'browser' | 'text-only' | 'blocked';
+export type SpeakResult = 'server' | 'browser' | 'text-only' | 'blocked' | 'cancelled';
 
 let unlocked = false;
 let current: HTMLAudioElement | null = null;
 let currentUrl: string | null = null;
+let generation = 0;
 
 /** Call from a tap handler. Browsers only allow sound after the user has interacted with the page. */
 export function unlockAudio(): void {
@@ -24,6 +25,7 @@ export function unlockAudio(): void {
 export const audioUnlocked = () => unlocked;
 
 export function stopSpeaking(): void {
+  generation += 1; // also invalidates audio/voices that are still downloading
   if (typeof window === 'undefined') return;
   current?.pause();
   current = null;
@@ -75,17 +77,25 @@ export async function speak(text: string, language: Pick<LanguageInfo, 'code' | 
   if (typeof window === 'undefined' || !text.trim()) return 'text-only';
   if (!unlocked) return 'blocked';
   stopSpeaking();
+  let requestGeneration = generation;
   if (language.speech.serverTts) {
     const audio = await fetchTts(text, language.code);
+    if (requestGeneration !== generation) return 'cancelled';
     if (audio) {
       currentUrl = URL.createObjectURL(audio);
       current = new Audio(currentUrl);
-      try { await current.play(); return 'server'; } catch { stopSpeaking(); }
+      try { await current.play(); return requestGeneration === generation ? 'server' : 'cancelled'; }
+      catch {
+        if (requestGeneration !== generation) return 'cancelled';
+        stopSpeaking(); requestGeneration = generation;
+      }
     }
   }
   const voice = await browserVoiceFor(language.bcp47);
+  if (requestGeneration !== generation) return 'cancelled';
   if (!voice) return 'text-only';
-  return await playBrowser(text, voice, language.bcp47) ? 'browser' : 'text-only';
+  const played = await playBrowser(text, voice, language.bcp47);
+  return requestGeneration !== generation ? 'cancelled' : played ? 'browser' : 'text-only';
 }
 
 /**

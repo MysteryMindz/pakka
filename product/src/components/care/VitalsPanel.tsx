@@ -7,6 +7,7 @@ import { useCallback, useEffect, useState } from 'react';
 import MicButton from '@/components/MicButton';
 import { ApiError, type LanguageInfo } from '@/lib/client/api';
 import { useLive } from '@/lib/client/use-live';
+import { useStaffUser } from '@/components/StaffGate';
 import { getVitals, parseVitals, saveVitals, vitalLabel, VitalsRefused, withdrawVitals, type Parse, type Reading, type Vitals } from '@/lib/client/vitals-api';
 
 const english: Pick<LanguageInfo, 'code' | 'bcp47' | 'speech'> = { code: 'en', bcp47: 'en-IN', speech: { serverStt: false, serverTts: false } };
@@ -17,7 +18,9 @@ function Flag({ reading }: { reading: Pick<Reading, 'flag' | 'flagText'> }) {
   return <span className={`vital-flag ${reading.flag}`} title={reading.flagText ?? undefined}>{reading.flag === 'urgent' ? 'URGENT: tell the doctor now' : reading.flag}</span>;
 }
 
-export default function VitalsPanel({ visitId, canRecord }: { visitId: string; canRecord: boolean }) {
+export default function VitalsPanel({ visitId, canRecord: recordRequested }: { visitId: string; canRecord: boolean }) {
+  const user = useStaffUser();
+  const canRecord = recordRequested && Boolean(user && ['doctor', 'nurse'].includes(user.role));
   const [vitals, setVitals] = useState<Vitals | null>(null);
   const [words, setWords] = useState('');
   const [checked, setChecked] = useState<{ words: string; parse: Parse } | null>(null);

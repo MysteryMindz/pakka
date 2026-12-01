@@ -118,7 +118,7 @@ function readValue(kind: VitalKind, rest: string): Parsed {
   }
   const unitSaid = Boolean(UNIT_WORDS[kind]?.test(text));
   if (kind === 'bp') {
-    const pairs = [...text.matchAll(/(\d{2,3})\s*(?:\/|\bby\b|\bover\b|\bupon\b|\bon\b|बाय|ஓவர்)\s*(\d{2,3})/giu)];
+    const pairs = [...text.matchAll(/(\d{2,3})\s*(?:\/|[x×]|\bby\b|\bover\b|\bupon\b|\bon\b|बाय|ஓவர்)\s*(\d{2,3})/giu)];
     const numbers = text.match(/\d+(?:\.\d+)?/g) ?? [];
     if (pairs.length !== 1 || numbers.length !== 2) return { problem: 'Say the blood pressure as two numbers, like "130 by 80".' };
     const [top, bottom] = [Number(pairs[0][1]), Number(pairs[0][2])];

@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { parseTaskCommand, type TaskRecipient } from '@/domain/task-routing';
 import { useLive } from '@/lib/client/use-live';
 import { useStaffUser } from '@/components/StaffGate';
@@ -27,6 +27,9 @@ export default function TaskInbox({ initialVisit }: { initialVisit?: string }) {
   const [sendError, setSendError] = useState('');
   const [sending, setSending] = useState(false);
   const [speechMessage, setSpeechMessage] = useState('');
+  const sendingRef = useRef(false);
+  const pendingAction = useRef<{ signature: string; id: string } | null>(null);
+  const priorityFromWords = useRef(false);
 
   const load = useCallback(async () => {
     try {
@@ -42,7 +45,7 @@ export default function TaskInbox({ initialVisit }: { initialVisit?: string }) {
 
   const parsed = useMemo(() => parseTaskCommand(command, recipients), [command, recipients]);
   // The fields below are the source of truth: the words fill them, and the sender can still change any of them.
-  // Re-evaluated when the staff list arrives too: a person can start typing (or dictating) while that request is pending.
+  // Re-evaluate after the staff list arrives too: a person can start typing while that request is pending.
   const chosen = recipients.find(item => item.id === selectedRecipient)
     ?? (parsed.status === 'ready' ? parsed.recipient : undefined);
   const previewMessage = command.trim() ? parsed.message : '';
@@ -54,33 +57,42 @@ export default function TaskInbox({ initialVisit }: { initialVisit?: string }) {
     setCommand(text);
     const words = parseTaskCommand(text, recipients);
     if (words.encounterId) setCaseId(words.encounterId);
-    setSelectedRecipient(''); // the words name the recipient (see `chosen`); a changed request never keeps an old addressee
-    if (words.priority === 'urgent') setPriority('urgent');
+    setSelectedRecipient(''); // a changed request must never retain a previous addressee silently
+    // Urgency the words set follows the words; urgency the sender chose in the field is never silently lowered.
+    if (words.priority === 'urgent') { setPriority('urgent'); priorityFromWords.current = true; }
+    else if (priorityFromWords.current) { setPriority('normal'); priorityFromWords.current = false; }
+    setSendError('');
   }
 
   async function sendTask() {
+    if (sendingRef.current) return;
     setSendError('');
     if (!chosen) { setSendError('Choose an exact staff recipient. Pakka will not guess one.'); return; }
     if (!previewCase) { setSendError('Link the task to an existing visit, for example SYN-IPD-001.'); return; }
     if (!previewMessage) { setSendError('Add a message for the recipient.'); return; }
-    setSending(true);
+    sendingRef.current = true; setSending(true);
+    const signature = JSON.stringify([command, previewCase, chosen.id, previewMessage, priority]);
+    if (pendingAction.current?.signature !== signature) pendingAction.current = { signature, id: crypto.randomUUID() };
     try {
       const response = await fetch('/api/tasks', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({
-        actionId: crypto.randomUUID(), confirmed: true, encounterId: previewCase, recipientId: chosen.id, title: previewTitle, message: previewMessage, transcript: command, priority,
+        actionId: pendingAction.current.id, confirmed: true, encounterId: previewCase, recipientId: chosen.id, title: previewTitle, message: previewMessage, transcript: command, priority,
       }) });
       const body = await response.json() as { task?: Task; error?: string };
       if (!response.ok) throw new Error(body.error ?? 'Could not send the task.');
-      setCommand(''); setCaseId(initialVisit ?? ''); setSelectedRecipient(''); setPriority('normal'); setSpeechMessage('Task sent and added to the recipient’s inbox.'); await load();
+      pendingAction.current = null;
+      setCommand(''); setCaseId(initialVisit ?? ''); setSelectedRecipient(''); setPriority('normal'); priorityFromWords.current = false; setSpeechMessage('Task sent and added to the recipient’s inbox.'); await load();
     } catch (error) { setSendError(error instanceof Error ? error.message : 'Could not send the task.'); }
-    finally { setSending(false); }
+    finally { sendingRef.current = false; setSending(false); }
   }
 
   async function updateTask(id: string, status: 'acknowledged' | 'completed' | 'cancelled') {
     const reason = status === 'cancelled' ? window.prompt('Why is this task being cancelled?') ?? '' : undefined;
     if (status === 'cancelled' && (!reason || !reason.trim())) return;
-    const response = await fetch(`/api/tasks/${encodeURIComponent(id)}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ status, reason }) });
-    if (!response.ok) { const body = await response.json().catch(() => ({})) as { error?: string }; setListError(body.error ?? 'Could not update the task.'); return; }
-    await load();
+    try {
+      const response = await fetch(`/api/tasks/${encodeURIComponent(id)}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ status, reason }) });
+      if (!response.ok) { const body = await response.json().catch(() => ({})) as { error?: string }; throw new Error(body.error ?? 'Could not update the task.'); }
+      await load();
+    } catch (error) { setListError(error instanceof Error ? error.message : 'Could not update the task. Try again.'); }
   }
 
   return <div className={styles.workspace}>
@@ -100,7 +112,7 @@ export default function TaskInbox({ initialVisit }: { initialVisit?: string }) {
           </select>
         </label>
         <label className={styles.label}>Priority
-          <select className={styles.select} value={priority} onChange={event => setPriority(event.target.value as 'normal' | 'urgent')}><option value="normal">Normal</option><option value="urgent">Urgent</option></select>
+          <select className={styles.select} value={priority} onChange={event => { priorityFromWords.current = false; setPriority(event.target.value as 'normal' | 'urgent'); }}><option value="normal">Normal</option><option value="urgent">Urgent</option></select>
         </label>
       </div>
       <div className={styles.actions}>

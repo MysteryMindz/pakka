@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 import { authFile } from './auth';
 
 // Hospital content (docs/api-contract-content.md): an admin edits a draft, publishes it, and patients see it.

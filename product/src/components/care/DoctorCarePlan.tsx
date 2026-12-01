@@ -8,6 +8,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { ApiError } from '@/lib/client/api';
 import { getCarePlan, publishPlayback, sendCommand, structureNotes, type CarePlanView, type DoseGuardEntry, type PlanItem, type ProposedItem } from '@/lib/client/care-api';
 import { kindLabels, statusText, teachResultClass } from './labels';
+import { useStaffUser } from '@/components/StaffGate';
 
 /** The doctor's sentence with every dose-guard detail marked, using the server's offsets. */
 function MarkedWords({ text, entries }: { text: string; entries: DoseGuardEntry[] }) {
@@ -44,6 +45,7 @@ function renumber(item: ProposedItem, taken: Set<string>): ProposedItem {
 }
 
 export default function DoctorCarePlan({ visitId }: { visitId: string }) {
+  const canEdit = useStaffUser()?.role === 'doctor';
   const [view, setView] = useState<CarePlanView | null>(null);
   const [notes, setNotes] = useState('');
   const [drafts, setDrafts] = useState<Draft[]>([]);
@@ -134,10 +136,15 @@ export default function DoctorCarePlan({ visitId }: { visitId: string }) {
     let revision = view.revision;
     try {
       for (const draft of drafts) {
+        const saved = view.items.find(item => item.factId === draft.factId);
+        const sameWords = saved?.exactText === draft.exactText && saved.kind === draft.kind;
+        // A response can fail after a proposal was stored. Retry that exact reviewed item, not a duplicate proposal.
+        if (sameWords && saved.status === 'confirmed') continue;
+        if (saved && !sameWords && draft.mode !== 'correct') throw new Error('This care item changed. Review the saved plan and re-structure these words before confirming.');
         const source = { kind: 'staff_turn' as const, id: crypto.randomUUID(), exactText: draft.exactText };
-        revision = await sendCommand(visitId, revision, 'doctor', draft.mode === 'correct'
-          ? { type: 'correct', factId: draft.factId, value: draft.value, source }
-          : { type: 'propose', factId: draft.factId, kind: draft.kind, value: draft.value, source });
+        if (!sameWords) revision = await sendCommand(visitId, revision, 'doctor', draft.mode === 'correct'
+            ? { type: 'correct', factId: draft.factId, value: draft.value, source }
+            : { type: 'propose', factId: draft.factId, kind: draft.kind, value: draft.value, source });
         revision = await sendCommand(visitId, revision, 'doctor', { type: 'confirm', factId: draft.factId });
       }
       setDrafts([]); setGuard([]); setChecked(new Set()); setNotes('');
@@ -179,6 +186,8 @@ export default function DoctorCarePlan({ visitId }: { visitId: string }) {
 
   return <section className="panel care-doctor" aria-label="Care plan dictation">
     <h2>Care plan</h2>
+    {!canEdit && <p role="note" className="hint">Administrator view is read-only. Sign in as a doctor to dictate, confirm or publish clinical instructions.</p>}
+    {canEdit && <>
     <label className="field-label inline-select">Language of the notes
       <select value={notesLanguage} onChange={event => setNotesLanguage(event.target.value as 'en' | 'hi' | 'ta')}>
         <option value="en">English</option><option value="hi">हिन्दी (Hindi)</option><option value="ta">தமிழ் (Tamil)</option>
@@ -191,6 +200,7 @@ export default function DoctorCarePlan({ visitId }: { visitId: string }) {
     <div className="button-row">
       <button type="button" onClick={() => void structure()} disabled={!notes.trim() || busy}>Structure notes</button>
     </div>
+    </>}
 
     {(drafts.length > 0 || unparsed.length > 0) && <section className="fact-box" aria-label="Proposed items">
       <h3>Proposed items <span className="status proposed">Not saved</span></h3>
@@ -249,7 +259,7 @@ export default function DoctorCarePlan({ visitId }: { visitId: string }) {
         <div className="care-item-head"><span className="kind-tag">{kindLabels[item.kind]}</span> <strong>{item.summary}</strong> <span className={`status ${item.status}`}>{statusText[item.status]}</span></div>
         <p className="hint">From: “{item.exactText}” · revision {item.revision}</p>
         <Missing missing={item.missing} />
-        {editing[`saved-${item.factId}`] !== undefined ? <div>
+        {canEdit && (editing[`saved-${item.factId}`] !== undefined ? <div>
           <label className="field-label" htmlFor={`saved-${item.factId}`}>Corrected words</label>
           <textarea id={`saved-${item.factId}`} rows={2} value={editing[`saved-${item.factId}`]} onChange={event => setEditing({ ...editing, [`saved-${item.factId}`]: event.target.value })} />
           <div className="button-row"><button type="button" disabled={busy} onClick={() => { const words = editing[`saved-${item.factId}`]; setEditing(current => { const next = { ...current }; delete next[`saved-${item.factId}`]; return next; }); void restructure(words, { saved: item }); }}>Re-structure correction</button>
@@ -261,10 +271,10 @@ export default function DoctorCarePlan({ visitId }: { visitId: string }) {
             ? <><button type="button" className="danger-button" disabled={busy} onClick={() => void withdraw(item)}>Yes, withdraw</button>
               <button type="button" className="ghost-button" onClick={() => setWithdrawing(null)}>Keep</button></>
             : <button type="button" className="secondary-button" disabled={busy} onClick={() => setWithdrawing(item.factId)}>Withdraw</button>}
-        </div>}
+        </div>)}
       </li>)}</ul>}
       <p className={`playback-state ${playback}`}>Patient playback: {playback === 'not_created' ? 'not created' : playback}{playback === 'stale' ? ' (the plan changed after publishing; the patient sees nothing until you publish again)' : ''}</p>
-      <button type="button" disabled={busy || !view?.items.length || (view?.blockers.length ?? 1) > 0 || playback === 'current' || drafts.length > 0} onClick={() => void publish()}>Publish for patient playback</button>
+      {canEdit && <button type="button" disabled={busy || !view?.items.length || (view?.blockers.length ?? 1) > 0 || playback === 'current' || drafts.length > 0} onClick={() => void publish()}>Publish for patient playback</button>}
       {view && view.blockers.length > 0 && view.items.length > 0 && <div className="blockers" role="note">
         <strong>Before publishing:</strong>
         <ul>{view.blockers.map(blocker => <li key={blocker}>{blocker}</li>)}</ul>

@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 import { authFile, pageAs } from './auth';
 
 test.use({ storageState: authFile('doctor') });

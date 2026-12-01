@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 import { authFile } from './auth';
 import { fakeSpeech, queueSpeech } from './fake-speech';
 import { openRegister } from './registration-helpers';

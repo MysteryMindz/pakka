@@ -4,6 +4,16 @@ import { parseVitals, readingKey } from '../../src/domain/vitals';
 const values = (text: string, age: number | null = 45) => parseVitals(text, age).readings.map(reading => [reading.kind, reading.value, reading.unit]);
 
 describe('nurse vitals parsing (B10, V1–V2)', () => {
+  it('reads x and multiplication-sign BP separators emitted by dictation, but never repairs extra numbers', () => {
+    for (const words of ['BP 130 x 70', 'BP 130×70', 'BP 130 X 70', 'BP 130 / 70']) {
+      const parsed = parseVitals(words, 45);
+      expect(parsed.problems).toEqual([]);
+      expect(parsed.readings).toMatchObject([{ kind: 'bp', value: '130/70', exactText: words }]);
+    }
+    expect(parseVitals('BP 30 130 x 70', 45).readings).toEqual([]);
+    expect(parseVitals('BP about 130 x 70', 45).problems).not.toEqual([]);
+  });
+
   it('splits one dictation into readings with their own words, in a fixed order', () => {
     const parse = parseVitals('BP 130 by 80, pulse 88, temperature 99.4, SpO2 97%, weight 62.5 kg and sugar 140.', 45);
     expect(parse.readings.map(reading => [reading.kind, reading.value, reading.unit, reading.unitSaid, reading.exactText])).toEqual([

@@ -68,6 +68,45 @@ describe('the staff assistant without AI (rules)', () => {
 });
 
 describe('the staff assistant with AI', () => {
+  it('refuses an AI action for a different case and vitals that were not in the user words', async () => {
+    (globalThis as Global).pakkaAi = { name: 'sarvam', assistJson: async () => ({ reply: 'Here is the action.', actions: [
+      { kind: 'task', visitId: 'SYN-IPD-002', recipientId: doctor.id, message: 'Review this case' },
+      { kind: 'vitals', visitId: 'SYN-IPD-001', exactText: 'BP 180 by 120' },
+    ] }) };
+    const result = await runAssistant(nurse, 'Help with this case IPD-001', null);
+    expect(result.actions).toEqual([]);
+    expect(result.reply).toContain('could not prepare');
+  });
+
+  it('uses authenticated navigation and current record facts before asking an AI that may invent uncertainty', async () => {
+    auth.createUser({ username: 'admin', name: 'Audit admin', role: 'admin', password: PASSWORD, mustChangePassword: false });
+    const admin = auth.login('admin', PASSWORD, 'test').user;
+    const assistJson = vi.fn(async () => ({ reply: 'I do not know if you are signed in.', actions: [] }));
+    (globalThis as Global).pakkaAi = { name: 'sarvam', assistJson };
+    const navigation = await runAssistant(admin, 'Go to the accounts and audit page', null);
+    expect(navigation).toMatchObject({ provider: 'rules', reply: 'Opening Accounts and audit.', actions: [{ kind: 'open', path: '/admin' }] });
+    const missing = await runAssistant(admin, 'What is missing on IPD 001?', null);
+    expect(missing.reply).toContain('items still open');
+    expect(missing.provider).toBe('rules');
+    expect(assistJson).not.toHaveBeenCalled();
+  });
+
+  it('leaves navigation and clinical questions to the AI instead of taking the case or reading the claim checklist', async () => {
+    const assistJson = vi.fn(async () => ({ reply: 'Opening the admission form.', actions: [{ kind: 'open', path: '/forms/admission/SYN-IPD-001' }] }));
+    (globalThis as Global).pakkaAi = { name: 'sarvam', assistJson };
+    const takeMe = await runAssistant(doctor, 'Take me to the admission form', '/doctor/SYN-IPD-001');
+    expect(takeMe.actions).toEqual([expect.objectContaining({ kind: 'open', path: '/forms/admission/SYN-IPD-001' })]);
+    const discharge = await runAssistant(doctor, 'Is the patient ready for discharge?', '/doctor/SYN-IPD-001');
+    expect(discharge.provider).toBe('sarvam');
+    expect(discharge.reply).not.toContain('items still open');
+    const calls = assistJson.mock.calls.length;
+    // Taking the case and asking about the claim still use the record directly.
+    expect((await runAssistant(doctor, 'I will take this case', '/doctor/SYN-IPD-001')).actions)
+      .toEqual([expect.objectContaining({ kind: 'assign', role: 'doctor', user: { id: doctor.id, name: 'Dr Meera' } })]);
+    expect((await runAssistant(doctor, 'What is the claim status?', '/doctor/SYN-IPD-001')).reply).toContain('items still open');
+    expect(assistJson).toHaveBeenCalledTimes(calls);
+  });
+
   it('keeps only actions that are real and allowed, and says when it dropped one', async () => {
     const assistJson = vi.fn(async () => ({ reply: 'Done.', actions: [
       { kind: 'open', path: '/admin' },                                                    // not a nurse page

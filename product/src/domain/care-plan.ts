@@ -63,10 +63,10 @@ function unitOf(word: string): DurationUnit | null {
 
 // Most specific first: "twice daily" must be consumed before the bare "daily" (once) pattern runs.
 const FREQUENCY: [RegExp, number][] = [
-  [/\bfour times\s+(?:a|per|every)\s+day\b|\bfour times daily\b|\bqid\b|\bqds\b/i, 4],
-  [/\b(thrice|three times)\s+(?:a|per|every)\s+day\b|\b(thrice|three times) daily\b|\btds\b|\btid\b/i, 3],
-  [/\b(twice|two times)\s+(?:a|per|every)\s+day\b|\btwice daily\b|\bbd\b|\bbid\b/i, 2],
-  [/\b(once|one time)\s+(?:a|per|every)\s+day\b|\bonce daily\b|\bod\b|\bdaily\b|\bevery day\b/i, 1],
+  [/\b(?:four|4) times\s+(?:(?:a|per|every)\s+day|daily)\b|\bqid\b|\bqds\b/i, 4],
+  [/\b(?:thrice|(?:three|3) times)\s+(?:(?:a|per|every)\s+day|daily)\b|\btds\b|\btid\b/i, 3],
+  [/\b(?:twice|(?:two|2) times)\s+(?:(?:a|per|every)\s+day|daily)\b|\bbd\b|\bbid\b/i, 2],
+  [/\b(?:once|(?:one|1) times?)\s+(?:(?:a|per|every)\s+day|daily)\b|\bod\b|\bdaily\b|\bevery day\b/i, 1],
 ];
 
 /**
@@ -125,7 +125,7 @@ export function parseMedicine(exactText: string): MedicineItem | null {
   if (dose && (dose.count <= 0 || dose.count > 10)) return null;
 
   const fillers = new Set(['and', 'a', 'an', 'of', 'the', 'then', 'for', 'x', 'to', 'be', 'taken', 'take', 'tablet', 'tab', 'orally', 'by', 'mouth', ',']);
-  const unparsed = rest.split(/[\s,]+/).filter(word => word && !fillers.has(word.toLowerCase()));
+  const unparsed = rest.split(/[\s,:]+/).filter(word => word && !fillers.has(word.toLowerCase()));
   return { type: 'medicine', name, strength, dose, timesPerDay, schedule, mealTiming, duration, unparsed, exactText: original };
 }
 

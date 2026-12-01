@@ -7,6 +7,7 @@ import { useCallback, useEffect, useState } from 'react';
 import MicButton, { type MicLabels } from '@/components/MicButton';
 import { ApiError, getConfig, type LanguageInfo } from '@/lib/client/api';
 import { speak, unlockAudio } from '@/lib/client/speak';
+import { useStaffUser } from '@/components/StaffGate';
 
 type Result =
   | { kind: 'answered'; answer: string; sourceText: string; sourceRevision: number; factIds?: string[]; saved: false; language?: string; notice?: string | null }
@@ -30,6 +31,9 @@ export default function PatientQuestions({ visitId, language, playbackLanguage, 
   micLabels: MicLabels;
   typeHere: string;
 }) {
+  const role = useStaffUser()?.role;
+  const canAsk = Boolean(role && ['patient', 'nurse', 'doctor'].includes(role));
+  const canRead = canAsk || role === 'admin';
   const t = (key: string) => ui[key] ?? defaults[key] ?? key;
   const [words, setWords] = useState('');
   const [result, setResult] = useState<Result | null>(null);
@@ -41,14 +45,18 @@ export default function PatientQuestions({ visitId, language, playbackLanguage, 
   const url = `/api/visits/${encodeURIComponent(visitId)}/care-questions`;
 
   const refresh = useCallback(async () => {
-    const response = await fetch(url, { cache: 'no-store' });
-    if (response.ok) setSaved(await response.json() as SavedQuestion[]);
-  }, [url]);
+    if (!canRead) return;
+    try {
+      const response = await fetch(url, { cache: 'no-store' });
+      if (response.ok) setSaved(await response.json() as SavedQuestion[]);
+    } catch { setMessage('Questions could not load. Please try again.'); }
+  }, [url, canRead]);
   useEffect(() => { void refresh(); }, [refresh]);
 
   // A changed or withdrawn plan invalidates an earlier answer.
   useEffect(() => {
-    setResult(previous => previous?.kind === 'answered' && (playbackRevision === null || previous.sourceRevision > playbackRevision) ? null : previous);
+    setResult(previous => previous?.kind === 'answered' && (playbackRevision === null
+      || (previous.factIds ? previous.sourceRevision !== playbackRevision : previous.sourceRevision > playbackRevision)) ? null : previous);
   }, [playbackRevision]);
 
   async function ask() {
@@ -76,11 +84,14 @@ export default function PatientQuestions({ visitId, language, playbackLanguage, 
   return <section className="panel" aria-label="My care plan questions">
     <h2>{t('askQuestion')}</h2>
     <p className="hint">{t('askHint')}</p>
+    {!canAsk && <p className="hint">Read-only: the patient, nurse or doctor asks questions in the patient's own words.</p>}
+    {canAsk && <>
     <MicButton language={language} labels={micLabels} disabled={busy}
       onTranscript={text => { setWords(text); setResult(null); }} onUnavailable={text => setMessage(text)} onNotice={text => setMessage(text)} />
     <label htmlFor="care-question" className="field-label">{typeHere}</label>
     <textarea id="care-question" rows={2} maxLength={280} value={words} onChange={event => { setWords(event.target.value); setResult(null); }} />
     <button type="button" onClick={() => void ask()} disabled={busy || words.trim().length < 3}>{t('askSend')}</button>
+    </>}
     {message && <p role="status" className="notice">{message}</p>}
     {result && <div className={`fact-box answer ${result.kind}`} aria-live="polite">
       <h3>{result.kind === 'answered' ? t('fromDoctorWords') : t('savedForDoctor')}</h3>

@@ -8,6 +8,7 @@ import type { LanguageInfo } from '@/lib/client/api';
 import { deskOutcomeText, getSchemeHelp, indianStates, saveSchemeAnswers, type SchemeHelp as Help, type SchemeResult, type Shown, type YesNo } from '@/lib/client/scheme-api';
 import { speak, unlockAudio } from '@/lib/client/speak';
 import { useLive } from '@/lib/client/use-live';
+import { useStaffUser } from '@/components/StaffGate';
 
 // English defaults until every pack has the S2 keys.
 const defaults: Record<string, string> = {
@@ -24,6 +25,7 @@ const defaults: Record<string, string> = {
 export default function SchemeHelp({ visitId, language, ui, draftLabel, infoFor }: {
   visitId: string; language: LanguageInfo; ui: Record<string, string>; draftLabel: string; infoFor: (code: string) => LanguageInfo | null;
 }) {
+  const canAnswer = useStaffUser()?.role !== 'doctor';
   const t = (key: string) => ui[key] ?? defaults[key] ?? key;
   const [help, setHelp] = useState<Help | null>(null);
   const [answers, setAnswers] = useState<{ ayushmanCard?: YesNo; rationCard?: YesNo; state?: string }>({});
@@ -71,9 +73,10 @@ export default function SchemeHelp({ visitId, language, ui, draftLabel, infoFor 
     <button type="button" className="secondary-button" onClick={() => { unlockAudio(); const target = infoFor(result.name.language); if (target) void speak(`${result.name.text}. ${result.why.text}`, target); }}>🔊</button>
   </li>;
 
-  const asking = help.status === 'not_started' || editing;
+  const asking = canAnswer && (help.status === 'not_started' || editing);
   return <section className="panel scheme-help" aria-label={t('schemeTitle')} lang={language.bcp47}>
     <h2>{t('schemeTitle')}</h2>
+    {!canAnswer && help.status === 'not_started' && <p className="hint">The patient, nurse or desk staff provides these answers. Doctors can review the recorded scheme information.</p>}
     {help.fictional && <p className="hint">{t('schemeFictional')}</p>}
     {asking ? <>
       <p>{t('schemeIntro')}</p>
@@ -85,7 +88,7 @@ export default function SchemeHelp({ visitId, language, ui, draftLabel, infoFor 
         {indianStates.map(([code, name]) => <option key={code} value={code}>{name}</option>)}
       </select>
       <button type="button" disabled={busy || !answers.ayushmanCard || !answers.rationCard || !answers.state} onClick={() => void submit()}>{t('schemeCheck')}</button>
-    </> : <>
+    </> : help.status !== 'not_started' && <>
       <p className="review-notice" role="note">{t('schemeDeskWillCheck')}</p>
       {help.desk.status === 'checked' && help.desk.outcome && <p className="desk-check" role="status"><strong>{t('schemeDeskChecked')}</strong> {deskOutcomeText[help.desk.outcome]}
         {help.desk.note && <> · “{help.desk.note}”</>}{help.desk.checkedBy && <span className="hint"> ({help.desk.checkedBy})</span>}</p>}
@@ -94,7 +97,7 @@ export default function SchemeHelp({ visitId, language, ui, draftLabel, infoFor 
       {help.notForThisVisit.length > 0 && <details><summary>{t('schemeNotThisVisit')} ({help.notForThisVisit.length})</summary>
         <ul className="scheme-cards">{help.notForThisVisit.map(result => <Card key={result.schemeId} result={result} kind="not" />)}</ul></details>}
       {!help.mightApply.length && !help.askDesk.length && <p className="waiting">{t('schemeNone')}</p>}
-      <button type="button" className="ghost-button" onClick={() => setEditing(true)}>{t('schemeChange')}</button>
+      {canAnswer && <button type="button" className="ghost-button" onClick={() => setEditing(true)}>{t('schemeChange')}</button>}
     </>}
     {message && <p role="status" className="notice">{message}</p>}
   </section>;

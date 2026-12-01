@@ -152,7 +152,7 @@ export default function VoiceForm({ template, visitId }: { template: FormTemplat
     if (!voiceOn || typing || !question || !info) return;
     let live = true;
     void speak(question, info).then(async result => {
-      if (!live || !handsFree || result === 'blocked') return;
+      if (!live || !handsFree || result === 'blocked' || result === 'cancelled') return;
       await waitUntilSilent();
       if (live) setListenToken(value => value + 1);
     });

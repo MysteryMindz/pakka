@@ -109,7 +109,7 @@ function checkAction(raw: Proposed, user: SessionUser, visitId: string | null, s
   }
   // Every case id goes through the same reading ("IPD-001" is the synthetic SYN-IPD-001).
   const target = typeof raw.visitId === 'string' && raw.visitId.trim() ? visitFrom(raw.visitId, null) : visitId;
-  if (!target || !demoService().get(target)) return null;
+  if (!visitId || target !== visitId || !demoService().get(target)) return null;
   if (raw.kind === 'vitals' && typeof raw.exactText === 'string') {
     if (!['nurse', 'doctor'].includes(user.role)) return null;
     const exactText = withoutVisitId(raw.exactText).slice(0, 500);
@@ -165,7 +165,8 @@ function byRules(text: string, user: SessionUser, visitId: string | null, staff:
     if (named.status === 'ready') return { reply: `Tap to make ${named.recipient.name} the ${named.recipient.role === 'doctor' ? 'treating doctor' : 'Ayushman Mitra'}.`,
       actions: [{ kind: 'assign', visitId, role: named.recipient.role, userId: named.recipient.id }] };
   }
-  if (/\b(assign|take)\b.*\b(me|myself|this case)\b|\bi(?:'m| am) the (treating )?doctor\b/i.test(text)) {
+  // "Take me to the form" is navigation, not taking the case: "take" counts only when "me" does not follow it.
+  if (/\bassign\b.*\b(me|myself|this case)\b|\btake\b(?!\s+me\b).*\b(me|myself|this case)\b|\bi(?:'m| am) the (treating )?doctor\b/i.test(text)) {
     const role: CareTeamRole | null = user.role === 'doctor' ? 'doctor' : user.role === 'desk' ? 'desk' : null;
     if (!role) return { reply: 'Only a doctor or the Ayushman desk can take a case for themselves.', actions: [] };
     return { reply: 'Tap to take this case.', actions: [{ kind: 'assign', visitId, role, userId: user.id }] };
@@ -206,6 +207,22 @@ export async function runAssistant(user: SessionUser, text: string, currentPath:
   const staff = staffList();
   const facts = visitId ? caseFacts(visitId) : null;
   const pages = pagesFor(user.role as Role, facts?.exists ? visitId : null);
+  const caseId = facts?.exists ? visitId : null;
+  const sourceWords = (value: string) => value.normalize('NFC').replace(/\s+/g, ' ').trim().toLowerCase();
+  const check = (items: Proposed[], fromAi = false) => items.map(item => {
+    // A syntactically valid number is not evidence that the person said it. Rules retain their own source text;
+    // AI vitals must quote a contiguous part of the actual request before the normal parser checks them.
+    if (fromAi && item.kind === 'vitals' && (typeof item.exactText !== 'string' || !sourceWords(item.exactText)
+      || !sourceWords(text).includes(sourceWords(item.exactText)))) return null;
+    return checkAction(item, user, caseId, staff);
+  }).filter((item): item is AssistantAction => item !== null);
+  // Known commands and case status come from the authenticated app, not an AI's account-status guess.
+  const rules = byRules(text, user, caseId, staff, facts);
+  const ruleActions = check(rules.actions);
+  // Only claim questions get the checklist summary: "is the patient ready for discharge?" is a clinical question.
+  if (ruleActions.length || (facts && /\b(missing|checklist|claim)\b/i.test(text))) {
+    return { reply: rules.reply, actions: ruleActions.slice(0, 3), provider: 'rules' };
+  }
   let reply: string | null = null;
   let proposed: Proposed[] = [];
   let provider = 'rules';
@@ -222,10 +239,8 @@ export async function runAssistant(user: SessionUser, text: string, currentPath:
     const parsed = ReplySchema.safeParse(await ai.assistJson(ASSISTANT_PROMPT, { request: text, CONTEXT: context }).catch(() => null));
     if (parsed.success) { reply = parsed.data.reply.trim(); proposed = parsed.data.actions as Proposed[]; provider = ai.name; }
   }
-  const caseId = facts?.exists ? visitId : null;
-  const check = (items: Proposed[]) => items.map(item => checkAction(item, user, caseId, staff)).filter((item): item is AssistantAction => item !== null);
   if (!reply) ({ reply, actions: proposed } = byRules(text, user, caseId, staff, facts));
-  let actions = check(proposed);
+  let actions = check(proposed, provider !== 'rules');
   // The AI answered but prepared nothing usable: the rules may still prepare the task, vitals or assignment asked for.
   if (!actions.length && provider !== 'rules') {
     const rules = byRules(text, user, caseId, staff, facts);

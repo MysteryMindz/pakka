@@ -107,7 +107,9 @@ function KindWorkspace({ kind, languages, realMode, onChanged }: { kind: Content
   const edit = (next: ContentData[ContentKind]) => { setData(next); setDirty(true); };
   const preview = languages.find(language => language.code === previewLanguage) ?? languages[0];
 
-  if (!state) return <p aria-busy="true">Loading…</p>;
+  if (!state) return message
+    ? <section className="panel"><p role="alert">{message}</p><button type="button" onClick={() => { setMessage(null); void load(); }}>Retry content</button></section>
+    : <p aria-busy="true">Loading…</p>;
   return <section className="panel content-workspace" aria-label={kindTitle[kind]}>
     <h2>{kindTitle[kind]}</h2>
     <p className="hint">
@@ -169,14 +171,16 @@ export default function ContentAdmin() {
     try { setOverview(await contentOverview()); setError(null); }
     catch (caught) { const target = authRedirect(caught); if (target) window.location.assign(target); else setError(errorText(caught)); }
   }, []);
-  useEffect(() => {
-    void refresh();
-    getLanguages().then(result => setLanguages(result.languages)).catch(() => undefined);
-    getConfig().then(config => setRealMode(config.dataMode === 'real')).catch(() => undefined);
-  }, [refresh]);
+  const loadSettings = useCallback(async () => {
+    try {
+      const [result, config] = await Promise.all([getLanguages(), getConfig()]);
+      setLanguages(result.languages); setRealMode(config.dataMode === 'real'); setError(null);
+    } catch (caught) { setError(errorText(caught)); }
+  }, []);
+  useEffect(() => { void refresh(); void loadSettings(); }, [refresh, loadSettings]);
 
   return <div className="content-admin">
-    {error && <p role="alert" className="turn-error">{error}</p>}
+    {error && <div><p role="alert" className="turn-error">{error}</p><button type="button" onClick={() => { void refresh(); void loadSettings(); }}>Retry settings</button></div>}
     {overview?.fictionalBlocker && <p className="review-notice" role="note">Some content is still the fictional sample. Real mode stays off until every kind below has the hospital&apos;s own published content, each approved by a second admin (not its author).</p>}
     <p className="hint">New or changed text is saved as a draft translation first. Mark it reviewed (with who checked it) in a later save, once the words are final.</p>
     <div className="content-kinds" role="tablist" aria-label="Content">
