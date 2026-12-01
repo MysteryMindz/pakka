@@ -107,6 +107,23 @@ describe('the staff assistant with AI', () => {
     expect(assistJson).toHaveBeenCalledTimes(calls);
   });
 
+  it('answers task-editing questions from Pakka, asks for the case of a task, and still makes tasks that mention changes', async () => {
+    const assistJson = vi.fn(async () => ({ reply: 'I don’t know from the context.', actions: [{ kind: 'open', path: '/tasks' }] }));
+    (globalThis as Global).pakkaAi = { name: 'sarvam', assistJson };
+    const edit = await runAssistant(doctor, 'are you able to edit task', null);
+    expect(edit).toMatchObject({ provider: 'rules', actions: [] });
+    expect(edit.reply).toContain('can’t be edited');
+    const noCase = await runAssistant(doctor, 'can you send the missing stunt detail to the nurse', null);
+    expect(noCase).toMatchObject({ provider: 'rules', actions: [] });
+    expect(noCase.reply).toMatch(/^Which case is this for\?.*for IPD-001/);
+    expect(assistJson).not.toHaveBeenCalled();
+    const change = await runAssistant(doctor, 'Create a task for the nurse to change the dressing for IPD-001', null);
+    expect(change.actions).toEqual([expect.objectContaining({ kind: 'task', visitId: 'SYN-IPD-001', recipient: expect.objectContaining({ name: 'Nurse Ravi' }) })]);
+    // A capability question the rules do not cover goes to the AI with Pakka's own description of what it can do.
+    await runAssistant(doctor, 'can you delete a patient?', null);
+    expect(JSON.stringify(assistJson.mock.calls.at(-1))).toContain('can’t be edited after it is sent');
+  });
+
   it('keeps only actions that are real and allowed, and says when it dropped one', async () => {
     const assistJson = vi.fn(async () => ({ reply: 'Done.', actions: [
       { kind: 'open', path: '/admin' },                                                    // not a nurse page

@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { authRedirect, doctorVisits, type WorklistVisit } from '@/lib/client/auth-api';
 import { useLive } from '@/lib/client/use-live';
+import { languageInfo } from '@/domain/languages';
 
 const planLabel: Record<WorklistVisit['carePlan'], string> = { none: 'No plan yet', draft: 'Draft plan', published: 'Plan shared', stale: 'Changed, not re-shared' };
 const statusLabel: Record<WorklistVisit['status'], string> = { waiting: 'Waiting', called: 'Called', seen: 'Seen' };
@@ -41,7 +42,7 @@ export default function Worklist() {
 
   useLive(['worklist'], () => void refresh());
   const needle = filter.trim().toLowerCase();
-  const shown = (visits ?? []).filter(visit => !needle || [visit.token, visit.name, visit.problem, visit.department].some(text => text.toLowerCase().includes(needle)));
+  const shown = (visits ?? []).filter(visit => !needle || [visit.token, visit.name, visit.problem, visit.department, visit.english?.name ?? '', visit.english?.problem ?? ''].some(text => text.toLowerCase().includes(needle)));
 
   return <section className="panel" aria-label="Patients for the day">
     <div className="toolbar">
@@ -55,8 +56,9 @@ export default function Worklist() {
         <thead><tr><th>Token</th><th>Patient</th><th>Problem</th><th>Room</th><th>Vitals</th><th>Status</th><th>Care plan</th></tr></thead>
         <tbody>{shown.map(visit => <tr key={visit.encounterId} className={`visit ${visit.status}`}>
           <td><Link href={`/doctor/${encodeURIComponent(visit.encounterId)}`}><strong>{visit.token}</strong></Link></td>
-          <td>{visit.name}<br /><small>{visit.age} · {visit.sex}</small>{visit.intake?.answeredBy === 'representative' && <><br /><small className="hint">Answers by {visit.intake.representative?.name ?? 'a representative'}</small></>}</td>
-          <td>{visit.problem}</td>
+          <td>{visit.name}{visit.english?.name && <><br /><small className="hint" title="Automatic English version; the line above is what the patient said">{visit.english.name}</small></>}<br /><small>{visit.age} · {visit.sex}</small>{visit.intake?.answeredBy === 'representative' && <><br /><small className="hint">Answers by {visit.intake.representative?.name ?? 'a representative'}</small></>}</td>
+          <td>{visit.problem}{visit.english?.problem && <><br /><small className="hint" title="Automatic English version; the line above is what the patient said">English (auto): {visit.english.problem}</small></>}
+            {visit.language && <><br /><small className="hint">Said in {languageInfo[visit.language as keyof typeof languageInfo]?.name ?? visit.language}{visit.english?.problem ? '' : ' · ask the desk or an interpreter if you need help'}</small></>}</td>
           <td>{visit.department}<br /><small>{visit.room}</small></td>
           <td>{!visit.vitals ? <small className="hint">Not taken</small> : <span className={`vital-flag ${visit.vitals.flag === 'outside_range' ? 'high' : visit.vitals.flag}`}>{vitalsLabel[visit.vitals.flag]}</span>}</td>
           <td><span className={`status ${visit.status}`}>{statusLabel[visit.status]}</span></td>

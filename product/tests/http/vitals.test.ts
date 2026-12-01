@@ -107,7 +107,7 @@ describe('nurse vitals over HTTP (B10, V2–V6)', () => {
     expect((await read(desk)).status).toBe(403);
 
     // V6: the doctor's worklist shows the flag.
-    const worklist = async () => (await routes.worklist(new Request(`${ORIGIN}/api/doctor/visits`, { headers: { cookie: doctor } })).json()) as Json;
+    const worklist = async () => (await (await routes.worklist(new Request(`${ORIGIN}/api/doctor/visits`, { headers: { cookie: doctor } }))).json()) as Json;
     expect((await worklist()).visits[0].vitals).toMatchObject({ flag: 'urgent' });
 
     // V5: withdrawing the first record drops its readings from latest; twice changes nothing.

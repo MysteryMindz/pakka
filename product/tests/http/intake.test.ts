@@ -84,7 +84,7 @@ describe('assisted intake (B10, I1–I2)', () => {
     // The doctor sees it on the worklist; the representative's name is encrypted at rest.
     const { GET } = await import('../../src/app/api/doctor/visits/route');
     const doctor = await login('dr.meera');
-    const rows = (await GET(new Request(`${ORIGIN}/api/doctor/visits`, { headers: { cookie: doctor } })).json() as Json).visits as Json[];
+    const rows = (await (await GET(new Request(`${ORIGIN}/api/doctor/visits`, { headers: { cookie: doctor } }))).json() as Json).visits as Json[];
     expect(rows.find(row => row.encounterId === receipt.encounterId)!.intake).toMatchObject({ answeredBy: 'representative', assistedBy: { role: 'desk' } });
     expect(readFileSync(path).toString('latin1')).not.toContain('Suresh Kumar');
   }, 60_000); // real (scrypt) logins and a file database

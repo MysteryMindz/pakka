@@ -148,7 +148,7 @@ On your own `docker compose up --build` (<http://localhost:3000>), the staff log
 | 3 | Sign in as **`nurse`** and open `/forms/admission/SYN-IPD-002`. Tap **Start speaking**. | The **voice admission form**: next of kin, medicines, allergies and spoken consent. Say *"I think I'm allergic to penicillin"* and the field stays **empty and amber** until Pakka asks again. |
 | 4 | Sign in as **`desk`** and open `/desk/SYN-IPD-001`. | The **claim checklist** for an illustrative angioplasty package: each item **red** (missing), **amber** (needs review) or **green** (doctor-confirmed). |
 | 5 | Sign in as **`doctor`** and open `/tasks`. Say *"Send the missing stent detail for SYN-IPD-001 to the nurse"*. | A **task** with the exact recipient and message, shown **before** it is sent. |
-| 6 | Click **✦ Pakka assistant** on any staff screen and say *"What is missing on IPD-001?"*, then *"Send the stent question to the nurse"*. | An answer from the record, and a task card ready to send with one tap. |
+| 6 | Click **✦ Pakka assistant** on any staff screen and say *"What is missing on IPD-001?"*, then *"Send the stent question for IPD-001 to the nurse"*. | An answer from the record, and a task card ready to send with one tap. |
 
 ---
 
@@ -342,14 +342,38 @@ package's rule (`product/seed/rules/`: angioplasty, cataract surgery, normal del
 
 A **✦ Pakka assistant** button sits on every staff screen. Speak (🎤) or type what you want:
 
+### What it can do
+
 | You say | The assistant |
 | --- | --- |
-| *"What is missing on IPD-001?"* | Answers from the record: open checklist items, admission form status, care team |
-| *"Open the admission form for IPD-002"* · *"admission form kholo IPD-002 ka"* | **Opens the page straight away** |
-| *"Send the missing stent detail for IPD-001 to Nurse Ravi, urgent"* · *"Create a task for the nurse to check the stent label on IPD 1"* | Prepares the task (recipient, message, priority): **tap "Send task"** |
-| *"BP 150 by 95, pulse 112, SpO2 89 for IPD-002"* (nurse or doctor) | Reads the vitals with the same checks as the nurse screen: **tap "Save vitals"**. Urgent readings alert the nurse and doctor |
-| *"Assign this case to me"* · *"Assign IPD-001 to Dr Meera"* | Prepares the care-team change: **tap "Assign"** |
+| *"What is missing on IPD-001?"* · *"What is the claim status?"* (on a case) | **Answers from the record:** open checklist items, admission form status, treating doctor and Ayushman Mitra |
+| *"Open the admission form for IPD-002"* · *"admission form kholo IPD-002 ka"* · *"Take me to the tasks"* | **Opens the page straight away** (see the pages below) |
+| *"Send the missing stent detail for IPD-001 to Nurse Ravi, urgent"* · *"Create a task for the nurse to check the stent label on IPD 1"* | **Prepares a task** (exact recipient, message, case, priority): **tap "Send task"** |
+| *"Send the stent question to the nurse"* (no case named) | Asks **"Which case is this for?"**. Every task belongs to a case. On a patient's page, that patient is the case |
+| *"BP 150 by 95, pulse 112, SpO2 89 for IPD-002"* (nurse or doctor) | **Reads the vitals** with the same checks as the nurse screen: **tap "Save vitals"**. Urgent readings alert the nurse and doctor |
+| *"Assign this case to me"* · *"I will take this case"* · *"Assign IPD-001 to Dr Meera"* | **Prepares the care-team change:** **tap "Assign"** |
 | *"Fill the admission form for IPD-002"* | **Opens the form.** The patient speaks their own answers there |
+| *"Can you edit a task?"* | Explains how tasks work: a sent task can't be edited; the sender cancels it (with a reason) and sends a new one; the recipient acknowledges and completes it |
+| *"What can you do?"* · other questions about the case | Answers from what Pakka can do and from the case record, and says when it doesn't know (with an AI key; without one, it lists what it can do) |
+
+It understands **English, Hindi and Hinglish**, typed or spoken. Speech goes through **Sarvam** when a key is set
+(Indian-language speech-to-text), otherwise the browser's own recognition.
+
+### Pages it opens, by role
+
+| Page | Doctor | Nurse | Desk | Admin |
+| --- | :---: | :---: | :---: | :---: |
+| Admission form for a case | ✓ | ✓ | ✓ | |
+| Claim desk for a case | | | ✓ | ✓ |
+| Doctor review for a case | ✓ | | | ✓ |
+| Nurse case and vitals | ✓ | ✓ | | ✓ |
+| Tasks (all, or for one case) | ✓ | ✓ | ✓ | ✓ |
+| My patients (doctor worklist) | ✓ | | | ✓ |
+| Queue and alerts | | ✓ | ✓ | ✓ |
+| Accounts and audit · Entrance QR poster | | | | ✓ |
+| Voice registration | ✓ | ✓ | ✓ | ✓ |
+
+### How it stays safe
 
 - **It prepares; you decide.** Opening a page happens by itself, while a task, vitals or an assignment takes one tap. Each goes
   through the same APIs and permission checks as the buttons.
@@ -359,8 +383,11 @@ A **✦ Pakka assistant** button sits on every staff screen. Speak (🎤) or typ
   predict approval. It offers to open the page where you do that yourself.
 - **Every proposed action is checked** on the server: a real case, a real active staff member, and a page and change your
   role may make. Anything else is dropped, and the assistant says so.
-- **AI: Sarvam, then Groq, then rules.** Without any AI key, rules still handle "what is missing", "open …", "send … to …",
-  "create a task …", spoken vitals and "assign … to …". With real patient data, nothing about a case is sent to an AI: only the rules run.
+- **Known commands never wait for the AI.** "What is missing", "open …", "send … to …", "create a task …", spoken vitals,
+  "assign … to …" and questions about editing tasks are answered by Pakka's own rules first, so the AI can't invent an answer.
+  The AI handles everything else, and it is told exactly what the assistant can and cannot do.
+- **AI: Sarvam, then Groq, then rules.** Without any AI key, the rules above still work. With real patient data, nothing
+  about a case is sent to an AI: only the rules run.
 
 ## 🤝 Staff tasks and the care team
 
@@ -400,7 +427,7 @@ A **✦ Pakka assistant** button sits on every staff screen. Speak (🎤) or typ
 | --- | --- | --- |
 | 🧑 **Patient** (no login) | `/h/demo-ggh/register` · `/h/demo-ggh/ask` · `/phone` · `/board` | Register by voice, ask the hospital, try the phone line, watch the token board |
 | 🧑 **Patient** (signed in) | `/patient` · `/patient/[id]` · `/token/[id]` · `/forms/admission/[id]` | Care plan, Listen, teach-back, steps today, questions, token, **admission form** |
-| 👩‍⚕️ **Doctor** | `/doctor` · `/doctor/[id]` · `/tasks` | Worklist, summary, **dictation → dose check → confirm → publish**, claim details and sign-off, tasks |
+| 👩‍⚕️ **Doctor** | `/doctor` · `/doctor/[id]` · `/tasks` | Worklist (a patient's own words, plus **"Said in Hindi/Tamil"** and an automatic **English** version when an AI key is set), summary, **dictation → dose check → confirm → publish**, claim details and sign-off, tasks |
 | 👩‍🔬 **Nurse** | `/nurse` · `/nurse/visit/[id]` · `/forms/admission/[id]` | **Danger-phrase and urgent-vitals alerts**, queue, **vitals by voice**, help with forms, **witness consent** |
 | 🗂️ **Ayushman desk** | `/desk/[id]` · `/nurse` · `/tasks` | **Claim package and checklist**, document review, care team, assisted registration, patient sign-in help, scheme checks |
 | 🛠️ **Admin** | `/admin` · `/admin/poster` | Staff accounts, **hospital content**, access audit, **erase a visit**, **entrance QR poster** |
