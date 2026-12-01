@@ -149,7 +149,7 @@ test('recognised speech is shown for review before it is sent', async ({ page })
   await expect(row(page, 'name')).toContainText('Still needed');
   await page.getByRole('button', { name: 'Send', exact: true }).click();
   await expect(row(page, 'name')).toContainText('Ramesh Nayak');
-  await row(page, 'name').getByRole('button').click();
+  await row(page, 'name').locator('.form-row-button').click();
   await expect(page.getByText('From your words: “My name is Ramesh Nayak”')).toBeVisible();
 });
 
