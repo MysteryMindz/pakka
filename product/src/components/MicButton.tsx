@@ -102,6 +102,8 @@ export default function MicButton({ language, labels, onTranscript, onUnavailabl
   const [level, setLevel] = useState(0);
   /** Browser recognition run beside a server recording, only for the live preview. */
   const preview = useRef<Recognition | null>(null);
+  /** What the live preview heard during this recording: used if the server cannot transcribe it, so nobody repeats. */
+  const previewWords = useRef('');
   /** A level meter for browser listening (the recogniser does not expose the sound). */
   const browserMeter = useRef<(() => void) | null>(null);
 
@@ -125,7 +127,11 @@ export default function MicButton({ language, labels, onTranscript, onUnavailabl
     try {
       const instance = new Constructor();
       instance.lang = language.bcp47; instance.interimResults = true; instance.continuous = true; instance.maxAlternatives = 1;
-      instance.onresult = event => { if (preview.current === instance) setHeard(joinSegments(Array.from(event.results).map(result => result[0]?.transcript ?? ''))); };
+      instance.onresult = event => {
+        if (preview.current !== instance) return;
+        previewWords.current = joinSegments(Array.from(event.results).map(result => result[0]?.transcript ?? ''));
+        setHeard(previewWords.current);
+      };
       instance.onerror = () => undefined;
       instance.onend = () => { if (preview.current === instance) preview.current = null; };
       preview.current = instance;
@@ -284,7 +290,9 @@ export default function MicButton({ language, labels, onTranscript, onUnavailabl
       } else if (result.kind === 'rejected') onNotice(labels.notHeard);
       else {
         serverFallbackUntil = Date.now() + 60_000;
-        if (listenInBrowser()) onNotice(labels.notHeard); // in the screen's language: listening again, so say it again
+        // The live preview already heard the words: use them instead of asking the person to say it all again.
+        if (previewWords.current.trim()) onTranscript(previewWords.current.trim(), null);
+        else if (listenInBrowser()) onNotice(labels.notHeard); // in the screen's language: listening again, so say it again
         else onUnavailable(labels.micUnavailable);
       }
     };
@@ -293,6 +301,7 @@ export default function MicButton({ language, labels, onTranscript, onUnavailabl
     catch { stream.getTracks().forEach(track => track.stop()); recorder.current = null; return false; }
     setMode('recording');
     setHeard('');
+    previewWords.current = '';
     startPreview();
     timer.current = setTimeout(() => { if (media.state === 'recording') media.stop(); }, maxRecordMs);
     stopMeter.current = stopAfterPause(stream, media) ?? null;
@@ -359,7 +368,9 @@ export default function MicButton({ language, labels, onTranscript, onUnavailabl
       <span className="mic-live-meter" aria-hidden="true">{bars.map((height, index) => <i key={index} style={{ transform: `scaleY(${height.toFixed(2)})` }} />)}</span>
       <span className="mic-live-words">{mode === 'preparing' ? (labels.preparing ?? labels.listening)
         : heard ? <>“{heard}”{mode === 'sending' ? ' …' : ''}</> : mode === 'sending' ? '…' : labels.listening}</span>
-      {mode !== 'sending' && <button type="button" className="mic-live-stop" onClick={() => void toggle()} aria-label={labels.stop}>■</button>}
+      {/* A mouse/touch shortcut to the same Stop as the mic button: hidden from screen readers and the Tab order so there is
+          exactly one Stop control for assistive technology (the mic button itself). */}
+      {mode !== 'sending' && <button type="button" className="mic-live-stop" onClick={() => void toggle()} aria-hidden="true" tabIndex={-1} title={labels.stop}>■</button>}
     </div>}
   </>;
 }
