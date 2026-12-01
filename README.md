@@ -346,7 +346,7 @@ A **✦ Pakka assistant** button sits on every staff screen. Speak (🎤) or typ
 
 | You say | The assistant |
 | --- | --- |
-| *"What is missing on IPD-001?"* · *"What is the claim status?"* (on a case) | **Answers from the record:** open checklist items, admission form status, treating doctor and Ayushman Mitra |
+| *"What is missing on IPD-001?"* · *"IPD-001 mein kya missing hai?"* · *"What is the claim status?"* (on a case) | **Answers from the record:** open checklist items, admission form status, treating doctor and Ayushman Mitra |
 | *"Open the admission form for IPD-002"* · *"admission form kholo IPD-002 ka"* · *"Take me to the tasks"* | **Opens the page straight away** (see the pages below) |
 | *"Send the missing stent detail for IPD-001 to Nurse Ravi, urgent"* · *"Create a task for the nurse to check the stent label on IPD 1"* | **Prepares a task** (exact recipient, message, case, priority): **tap "Send task"** |
 | *"Send the stent question to the nurse"* (no case named) | Asks **"Which case is this for?"**. Every task belongs to a case. On a patient's page, that patient is the case |
