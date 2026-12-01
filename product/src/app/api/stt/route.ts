@@ -26,7 +26,10 @@ export async function POST(request: Request): Promise<Response> {
   if (hint !== null && hint !== 'auto' && !isLanguageCode(hint)) return Response.json({ error: 'Unsupported languageHint' }, { status: 422, headers });
   try {
     const extension = type.split('/')[1].replace('x-', '').replace('mpeg', 'mp3');
-    const transcript = await speech.transcribe(audio, `speech.${extension}`, isLanguageCode(hint) ? hint : null);
+    // Chrome labels recordings "audio/webm;codecs=opus"; Sarvam refuses that label (400) though it accepts the audio.
+    // Without this every first mic tap failed and the screen fell back to browser speech for the next one.
+    const plain = audio.type === type ? audio : new Blob([await audio.arrayBuffer()], { type });
+    const transcript = await speech.transcribe(plain, `speech.${extension}`, isLanguageCode(hint) ? hint : null);
     return Response.json({ ...transcript, provider: speech.name }, { headers });
   } catch (error) {
     const message = isNamedError(error, 'SpeechProviderError') ? error.message : 'Speech recognition failed';

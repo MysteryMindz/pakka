@@ -34,6 +34,9 @@ export interface WorklistVisit {
   carePlan: 'none' | 'draft' | 'published' | 'stale';
   vitals?: { recordedAt: string; flag: 'urgent' | 'outside_range' | 'normal' | 'not_checked' } | null;
   intake?: { assistedBy: { name: string; role: string } | null; answeredBy: 'patient' | 'representative'; representative?: { name: string; relation: string } | null } | null;
+  /** Set when the name or problem is not in English; `english` is an automatic translation, when one was possible. */
+  language?: LanguageCode | null;
+  english?: { name: string | null; problem: string | null };
 }
 
 const staffHome: Record<StaffRole, string> = { doctor: '/doctor', nurse: '/nurse', desk: '/nurse', admin: '/admin' };

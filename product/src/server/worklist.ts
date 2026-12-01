@@ -1,10 +1,12 @@
 // Doctor worklist (docs/api-contract-auth.md A9a): today's registered visits in queue order.
 import { isCareKind } from '../domain/care-plan';
 import type { Intake } from '../domain/intake';
+import type { LanguageCode } from '../domain/languages';
 import { rangesApply } from '../domain/vitals';
 import type { RegistrationService } from './registration-service';
 import type { VisitService } from './visit-service';
 import type { VitalsService, VitalsSummary } from './vitals-service';
+import { scriptLanguage } from './worklist-english';
 
 export interface WorklistRow {
   encounterId: string;
@@ -21,6 +23,10 @@ export interface WorklistRow {
   vitals: VitalsSummary;
   /** B10 (docs/api-contract-intake.md): who helped and who answered; null for visits without a consent record. */
   intake: Intake | null;
+  /** The language the name or problem is written in, when it is not English (the doctor may not read it). */
+  language: LanguageCode | null;
+  /** An automatic English version, when a provider could translate it (worklist-english.ts). */
+  english?: { name: string | null; problem: string | null };
 }
 
 export function doctorWorklist(registrations: RegistrationService, visits: VisitService, day: string, vitals?: VitalsService): WorklistRow[] {
@@ -38,6 +44,6 @@ export function doctorWorklist(registrations: RegistrationService, visits: Visit
     const vitalsSummary = vitals ? vitals.summary(record.encounterId, rangesApply(age)) : null;
     return { encounterId: record.encounterId, token: record.token, department: record.department, room: record.room,
       name: field('name'), age: field('age'), sex: field('sex'), problem: field('problem'), status, carePlan, vitals: vitalsSummary,
-      intake: registrations.intakeFor(record.encounterId) };
+      intake: registrations.intakeFor(record.encounterId), language: scriptLanguage(field('problem')) ?? scriptLanguage(field('name')) };
   });
 }

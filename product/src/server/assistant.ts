@@ -143,7 +143,14 @@ function checkAction(raw: Proposed, user: SessionUser, visitId: string | null, s
 const TASK_REQUEST = /\b(?:send|forward|ask|tell|remind|ping|notify|message)\b[\s\S]*\bto\b|\b(?:create|make|write|add|raise|new)\b.{0,20}\b(?:task|reminder)\b/i;
 const VITALS_WORDS = /\b(?:vitals?|bp|blood pressure|pulse|spo2|sp o2|oxygen|temperature|temp|sugar|weight|breathing rate)\b/i;
 
-function byRules(text: string, user: SessionUser, visitId: string | null, staff: TaskRecipient[], facts: CaseFacts | null): { reply: string; actions: Proposed[] } {
+/** Questions about changing a task that was already sent: Pakka has no task editing, so say what does exist. */
+const TASK_EDIT = /\b(?:edit|change|update|modify|correct|amend)\b.{0,40}\btasks?\b|\btasks?\b.{0,40}\b(?:edit|change|update|modify|correct|amend)(?:ed|ing)?\b/i;
+const TASK_EDIT_REPLY = 'A task can’t be edited after it is sent. On the Tasks page, the sender can cancel an open task (with a reason) and send a new one; the recipient acknowledges and completes it. I can prepare the new task: say who it is for, the case and the message.';
+
+/** `final`: the rules' reply is the answer (a fact about Pakka, or a question back), so no AI is asked. */
+function byRules(text: string, user: SessionUser, visitId: string | null, staff: TaskRecipient[], facts: CaseFacts | null): { reply: string; actions: Proposed[]; final?: boolean } {
+  // "Create a task to change the dressing" is a new task, not a question about editing one.
+  if (TASK_EDIT.test(text) && !TASK_REQUEST.test(text)) return { reply: TASK_EDIT_REPLY, actions: [], final: true };
   // Readings said with numbers ("BP 150 by 95, pulse 112 for IPD-002"): a vitals card, saved on one tap.
   const readings = withoutVisitId(text);
   if (VITALS_WORDS.test(readings) && /\d/.test(readings) && !TASK_REQUEST.test(text)) {
@@ -155,6 +162,8 @@ function byRules(text: string, user: SessionUser, visitId: string | null, staff:
   }
   if (TASK_REQUEST.test(text)) {
     const parsed = parseTaskCommand(text, staff.filter(item => item.id !== user.id));
+    // Every task belongs to a case. Without one, ask, rather than letting an AI guess (or say it doesn't know).
+    if (parsed.status === 'ready' && !(visitId ?? parsed.encounterId)) return { reply: `Which case is this for? Ask from the patient’s page, or name the case, for example: “${text.replace(/[.?!\s]+$/, '')} for IPD-001”.`, actions: [], final: true };
     if (parsed.status === 'ready') return { reply: 'Here is the task. Check it, then tap to send.', actions: [{ kind: 'task', visitId: visitId ?? parsed.encounterId, recipientId: parsed.recipient.id,
       message: parsed.message, priority: parsed.priority }] };
     return { reply: parsed.problem, actions: [] };
@@ -195,6 +204,7 @@ Rules:
 - For "assign to me" use the user's own id.
 - When asked to send, ask or tell someone something, or to create a task, prepare one task with a clear message in plain words and reply with one sentence saying the task is ready to send. Do not question the request.
 - When a nurse or doctor says vital signs with numbers (BP, pulse, SpO2, temperature, breathing rate, sugar, weight), prepare one vitals action whose exactText is the readings exactly as they said them. Pakka checks the numbers.
+- Questions about what you or Pakka can do: answer from CONTEXT.help.
 - Propose only the actions the request asks for (at most one page to open).
 
 Reply with JSON only, exactly this shape:
@@ -220,7 +230,7 @@ export async function runAssistant(user: SessionUser, text: string, currentPath:
   const rules = byRules(text, user, caseId, staff, facts);
   const ruleActions = check(rules.actions);
   // Only claim questions get the checklist summary: "is the patient ready for discharge?" is a clinical question.
-  if (ruleActions.length || (facts && /\b(missing|checklist|claim)\b/i.test(text))) {
+  if (ruleActions.length || rules.final || (facts &&/\b(missing|checklist|claim)\b/i.test(text))) {
     return { reply: rules.reply, actions: ruleActions.slice(0, 3), provider: 'rules' };
   }
   let reply: string | null = null;
@@ -235,6 +245,12 @@ export async function runAssistant(user: SessionUser, text: string, currentPath:
       case: facts ? { ...facts, summary: caseSummary(facts) } : null,
       pages: pages.map(page => ({ path: page.path, label: page.label })),
       staff: staff.filter(item => item.id !== user.id).map(item => ({ id: item.id, name: item.name, role: item.role })),
+      // What the assistant and Pakka can do, so "can you …?" questions get a real answer instead of "I don't know".
+      help: [
+        'You can: open the pages listed in CONTEXT.pages; prepare a task for a named staff member about a case; prepare vitals a nurse or doctor says; prepare assigning the treating doctor or Ayushman Mitra; say what is missing on a case. The user taps to confirm anything that changes a record.',
+        'You cannot: edit or delete records, fill in a patient’s own answers, or change anything without the user’s tap.',
+        TASK_EDIT_REPLY,
+      ],
     };
     const parsed = ReplySchema.safeParse(await ai.assistJson(ASSISTANT_PROMPT, { request: text, CONTEXT: context }).catch(() => null));
     if (parsed.success) { reply = parsed.data.reply.trim(); proposed = parsed.data.actions as Proposed[]; provider = ai.name; }

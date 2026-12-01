@@ -49,4 +49,17 @@ describe('voice and language endpoints without keys', () => {
     expect((await tts.GET(new Request('http://localhost/api/tts?lang=hi&text=%E0%A4%A8%E0%A4%AE%E0%A4%B8%E0%A5%8D%E0%A4%A4%E0%A5%87'))).status).toBe(204);
     expect((await tts.GET(new Request('http://localhost/api/tts?lang=xx&text=hi'))).status).toBe(400);
   });
+
+  it('POST /api/stt hands the provider a plain audio type, not Chrome\'s "audio/webm;codecs=opus" that Sarvam refuses', async () => {
+    const seen: string[] = [];
+    (globalThis as Record<string, unknown>).pakkaSpeech = { name: 'sarvam', transcribe: async (audio: Blob) => { seen.push(audio.type); return { text: 'hello', language: 'en' }; } };
+    const form = new FormData();
+    form.append('audio', new Blob([new Uint8Array(4096)], { type: 'audio/webm;codecs=opus' }), 'speech.webm');
+    form.append('languageHint', 'en');
+    const stt = await import('../../src/app/api/stt/route');
+    const response = await stt.POST(new Request('http://localhost/api/stt', { method: 'POST', body: form }));
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ text: 'hello' });
+    expect(seen).toEqual(['audio/webm']);
+  });
 });
