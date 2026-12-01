@@ -34,27 +34,38 @@ src/
 ├── app/            Pages and API routes
 │   ├── (demo)/     doctor, patient, desk and case pages (route group; the URL has no "(demo)")
 │   ├── h/demo-ggh/ kiosk: register, ask
-│   ├── admin/ login/ account/ nurse/ token/ board/ phone/
+│   ├── (demo)/doctor/rounds/  voice ward rounds
+│   ├── admin/ login/ account/ nurse/ token/ board/ phone/ voice/ (voice log)
+│   ├── print/      printouts (care plan, summary, vitals, form, token, claim, handover, audit)
 │   └── api/        one folder per endpoint; thin: parse → guard → call a service → JSON
 ├── components/     Shared React UI (client components)
-│   ├── care/       care plan, guide, questions, conversation, vitals, summary, scheme help
+│   ├── care/       care plan, guide, questions, conversation, vitals, summary, scheme help, ABHA panel,
+│   │               patient consents, follow-up call, medicine reminders
+│   ├── assistant/  Pakka assistant panel, spoken alerts and reminders (VoiceWatch)
+│   ├── landing/    landing-page motion: helix, role network, ripple, menu
+│   ├── print/      printout frame and toolbar
 │   ├── content/    hospital-content editor
 │   ├── claim/ phone/   claim case timeline, phone simulator
 │   └── *.tsx       mic button, language picker, sign-in gate (StaffGate), consent, receipt…
 ├── lib/
-│   ├── client/     browser-only: typed API clients (*-api.ts), speech (speak.ts), live updates
-│   │               (use-live.ts), language (use-language.ts, patient-text.ts)
+│   ├── client/     browser-only: typed API clients (*-api.ts), speech (speak.ts, barge-in.ts), live updates
+│   │               (use-live.ts: one shared stream per topic set), language (use-language.ts, patient-text.ts)
 │   ├── page-guard.ts   server check for pages (role and own visit) before rendering
 │   └── visit-id.ts     visit id shape checks (SYN-OPD-…, OPD-…, IPD-…)
 ├── domain/         Pure rules, no I/O: registration, dose guard, teach-back, guide, vitals,
-│                   schemes, consent, languages, content validation…
+│                   schemes, consent, languages, content validation, spoken commands (spoken.ts),
+│                   ABHA rules (abha.ts), follow-up calls, form help, draft medicine sentences…
 └── server/         Services and storage: auth, sessions and audit, encryption (data-crypto),
                     SQLite stores, live events, housekeeping, real-mode checks, providers
-                    (adapters/: Claude, Groq, Sarvam)
+                    (adapters/: Claude, Groq, Sarvam); assistant + assistant-skills, voice log,
+                    print access, ABHA store and the simulated ABDM exchange (abdm-sim.ts)
 ```
 
 **Rule of thumb:** the **server owns every rule and permission**; `domain/` holds the rules as pure functions; screens only
-show, speak and collect words. The browser never imports `domain/` or `server/` code at runtime (type-only imports are fine).
+show, speak and collect words. The browser never imports `server/` code at runtime (type-only imports are fine), and imports
+`domain/` only for **pure, dependency-free text helpers** that must run on the device: `domain/spoken.ts` (hearing a spoken
+yes/no before anything is sent) and `domain/abha.ts` (the consent question in the patient's language). Every decision is
+still made again on the server.
 
 ---
 
@@ -68,7 +79,10 @@ show, speak and collect words. The browser never imports `domain/` or `server/` 
   asks; a `409` means someone else changed it, so re-read and show the new state.
 - **Text comes from the language packs.** Patient-facing text uses `usePatientText()` / the pack keys in `seed/i18n/*.json`;
   never hard-code the language list (read `GET /api/languages`). Clinical labels use the **playback** language's pack.
-- **Live updates:** `useLive(['visit:<id>'], refresh)` re-reads on change and keeps a 30-second safety refresh.
+- **Live updates:** `useLive(['visit:<id>'], refresh)` re-reads on change and keeps a 30-second safety refresh. Panels with
+  the same topics **share one EventSource**: browsers allow about six open connections per site, so never open one per panel.
+- **The agent prepares; a person confirms.** An assistant action is only a card; it runs through the screen's normal API after
+  a tap or a spoken yes. Never let a spoken yes skip the server checks.
 - **Fixed wording:** never "understood", "eligible", "approved" or "covered" in patient-facing results.
 - **No secrets in git:** `.env.local`, `data/` and `tests/browser/.auth/` are ignored. Keep it that way.
 
@@ -78,8 +92,8 @@ show, speak and collect words. The browser never imports `domain/` or `server/` 
 
 | Folder | Runner | What it covers |
 | --- | --- | --- |
-| `tests/domain/` | Vitest | Pure rules: parsing, dose guard, teach-back, vitals ranges, scheme matching… |
-| `tests/server/` | Vitest | Services and stores: auth, encryption, retention, erasure, backups, providers |
+| `tests/domain/` | Vitest | Pure rules: parsing, dose guard, teach-back, vitals ranges, scheme matching, spoken commands and corrections, follow-up answers, form help, medicine sentences… |
+| `tests/server/` | Vitest | Services and stores: auth, encryption, retention, erasure, backups, providers, the assistant and its voice skills, voice log, ABHA consent |
 | `tests/http/` | Vitest | API routes against each contract, including guards and error codes |
 | `tests/browser/` | Playwright | Every role's journey in real Chrome, phone-size layouts, **axe accessibility**, live updates |
 
@@ -104,5 +118,5 @@ and sign patients in with the ID and password from their registration slip. `PW_
 
 ## 🗂️ More
 
-- [Main README](../README.md) · [Build plan](../docs/round2-build-plan.md) · [Core runbook](docs/core-runbook.md)
+- [Main README](../README.md) · [Build plan](../docs/round2-build-plan.md) · [Core runbook](docs/core-runbook.md) · [Voice agent contract](../docs/api-contract-voice-agent.md)
 - API contracts: [`../docs/`](../docs/)
