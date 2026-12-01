@@ -26,6 +26,7 @@ const registerDefaults: Record<string, string> = {
   receiptStaff: 'Give these details to the patient (or write them on the token slip). They sign in on their own phone later.',
   receiptClears: 'This screen clears in {seconds} seconds.', receiptDone: 'Done', receiptOpen: 'Open my visit', receiptReview: 'Staff will confirm the department and room.',
   tokenTitle: 'Your token',
+  editField: 'Edit', submitForm: 'Submit', submitNeedsAll: 'Answer the {count} still needed, then submit.',
 };
 
 type ConsentState = 'loading' | 'show' | 'accepted' | 'declined' | 'not-required';
@@ -255,6 +256,8 @@ export default function RegistrationWorkbench() {
   const showInput = turn !== null && (phase === 'form' || (phase !== 'choose-field' && correcting !== null));
   const prompt = correcting ? t('newWordsFor', { field: label(correcting) }) : turn?.nextQuestion?.text ?? '';
   const sessionInfo = turn ? infoFor(turn.language) : null;
+  // Submit once every field is filled (the server's read-back exists), with no danger warning or edit in progress.
+  const canSubmit = Boolean(turn?.readback && !turn.warning) && correcting === null && !busy;
 
   return <div className="register" lang={info.bcp47}>
     <DemoBanner reminder={ui.demoBanner} />
@@ -341,15 +344,26 @@ export default function RegistrationWorkbench() {
           const filled = turn?.fields[field];
           const fresh = turn?.filledThisTurn.includes(field) ?? false;
           const open = openRow === field && Boolean(filled);
-          return <li key={field} className={`form-row${filled ? ' filled' : ''}${fresh ? ' fresh' : ''}`} data-field={field}>
-            <button type="button" className="form-row-button" aria-expanded={open} disabled={!filled}
-              onClick={() => setOpenRow(open ? null : field)}>
-              <span className="form-row-label">{label(field)}</span>
-              <span className="form-row-value">{filled ? filled.display ?? filled.value : ui.stillNeeded}</span>
-            </button>
+          const editing = correcting === field;
+          return <li key={field} className={`form-row${filled ? ' filled' : ''}${fresh ? ' fresh' : ''}${editing ? ' editing' : ''}`} data-field={field}>
+            <div className="form-row-line">
+              <button type="button" className="form-row-button" aria-expanded={open} disabled={!filled}
+                onClick={() => setOpenRow(open ? null : field)}>
+                <span className="form-row-label">{label(field)}</span>
+                <span className="form-row-value">{filled ? filled.display ?? filled.value : ui.stillNeeded}</span>
+              </button>
+              {/* Any answer can be changed at any point: the server takes words for just this field. */}
+              {filled && <button type="button" className="form-row-edit" disabled={busy || editing}
+                aria-label={`${t('editField')}: ${label(field)}`} onClick={() => startCorrection(field)}>✎ {t('editField')}</button>}
+            </div>
             {open && filled && <p className="from-words">{ui.fromYourWords}: “{filled.exactText}”</p>}
           </li>;
         })}</ul>
+        <div className="form-submit">
+          <button type="button" className="accent-button" onClick={() => void confirmRegistration()}
+            disabled={!canSubmit}>{t('submitForm')}</button>
+          {!turn?.readback && turn && <p className="hint">{t('submitNeedsAll', { count: fieldKeys.length - filledCount })}</p>}
+        </div>
       </section>
     </div>
   </div>;
