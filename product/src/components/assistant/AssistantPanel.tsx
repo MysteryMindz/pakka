@@ -134,7 +134,7 @@ export default function AssistantPanel() {
         <textarea id="assistant-text" ref={input} rows={2} maxLength={500} value={text} placeholder="Say or type a request…" onChange={event => setText(event.target.value)}
           onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); void ask(text); } }} />
         <div className={styles.composeButtons}>
-          {info && <MicButton language={info} disabled={busy || actionBusy} labels={{ speak: 'Speak', stop: 'Stop', listening: 'Listening…', micUnavailable: 'Microphone not available: type instead.', notHeard: 'Not heard. Try again.' }}
+          {info && <MicButton language={info} disabled={busy || actionBusy} labels={{ speak: 'Speak', stop: 'Stop', listening: 'Listening…', preparing: 'Preparing microphone…', micUnavailable: 'Microphone not available: type instead.', notHeard: 'Not heard. Try again.' }}
             onTranscript={words => void ask(words)} onUnavailable={message => setError(message)} onNotice={message => setError(message)} />}
           <button type="submit" className="secondary-button" disabled={busy || actionBusy || !text.trim()}>Ask</button>
         </div>

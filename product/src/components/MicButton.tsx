@@ -23,7 +23,8 @@ type VoiceWindow = Window & typeof globalThis & {
   webkitSpeechRecognition?: new () => Recognition;
 };
 
-export interface MicLabels { speak: string; stop: string; listening: string; micUnavailable: string; notHeard: string; }
+// `preparing` is optional: screens without a translated wording show their own `listening` text while the mic starts.
+export interface MicLabels { speak: string; stop: string; listening: string; micUnavailable: string; notHeard: string; preparing?: string; }
 
 interface Props {
   language: Pick<LanguageInfo, 'code' | 'bcp47' | 'speech'>;
@@ -208,7 +209,7 @@ export default function MicButton({ language, labels, onTranscript, onUnavailabl
       } else if (result.kind === 'rejected') onNotice(labels.notHeard);
       else {
         serverFallbackUntil = Date.now() + 60_000;
-        if (listenInBrowser()) onNotice('Server speech is unavailable. Listening with browser speech; please repeat your answer.');
+        if (listenInBrowser()) onNotice(labels.notHeard); // in the screen's language: listening again, so say it again
         else onUnavailable(labels.micUnavailable);
       }
     };
@@ -286,6 +287,6 @@ export default function MicButton({ language, labels, onTranscript, onUnavailabl
   return <button type="button" className={active ? 'mic-button active' : 'mic-button'} onClick={() => void toggle()}
     disabled={disabled || mode === 'sending'} aria-pressed={active}>
     <span aria-hidden="true">{active ? '■' : '🎤'}</span> {active ? labels.stop : labels.speak}
-    {active && <span className="mic-status" role="status">{mode === 'preparing' ? 'Preparing microphone…' : heard ? `“${heard}”` : labels.listening}</span>}
+    {active && <span className="mic-status" role="status">{mode === 'preparing' ? labels.preparing ?? labels.listening : heard ? `“${heard}”` : labels.listening}</span>}
   </button>;
 }
