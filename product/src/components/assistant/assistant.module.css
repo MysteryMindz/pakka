@@ -30,3 +30,35 @@
 .composeButtons > * { margin: 0 !important; }
 @media (max-width: 600px) { .launcher { right: 12px; bottom: 12px; } .panel { right: 12px; bottom: 72px; } }
 @media print { .launcher, .panel { display: none; } }
+
+/* Spoken confirmation, language choice and cancelled cards. */
+.listenHint { margin: 0; padding: 8px 12px; border-radius: 10px; background: #EEF5EF; border: 1px dashed var(--forest, #1F3D2B); font-size: 13.5px; }
+.cardCancelled { opacity: .6; border-style: dashed; }
+.langs { display: flex; gap: 2px; margin-left: auto !important; }
+.langs button { min-width: 34px; height: 34px; border-radius: 8px; border: 1px solid #DCCDAF; background: #fff; color: inherit; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+.langs button[aria-pressed='true'] { background: var(--forest, #1F3D2B); color: #F6F1E7; border-color: var(--forest, #1F3D2B); }
+.head kbd { padding: 0 4px; border-radius: 4px; background: rgba(246, 241, 231, .2); font: inherit; font-size: 11px; }
+
+/* Spoken alerts and reminders: a small stack bottom-left, away from the assistant. */
+.watch { position: fixed; left: 18px; bottom: 18px; z-index: 59; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; max-width: min(380px, calc(100vw - 36px)); }
+.notice { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border-radius: 12px; background: #fff; border: 1.5px solid var(--forest, #1F3D2B);
+  box-shadow: 0 10px 30px rgba(31, 61, 43, .2); animation: noticeIn .35s cubic-bezier(.2, .8, .2, 1); }
+.notice p { margin: 0; font-size: 14px; line-height: 1.4; }
+.notice button { border: 0; background: none; font-size: 18px; cursor: pointer; color: inherit; }
+.noticeAlert { border-color: #A32D2D; background: #FFF4F2; }
+.speakToggle { min-height: 34px; padding: 0 12px; border-radius: 999px; border: 1px solid #DCCDAF; background: var(--page, #F6F1E7); color: var(--forest, #1F3D2B);
+  font: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer; opacity: .85; }
+@keyframes noticeIn { from { opacity: 0; transform: translateY(10px) scale(.98); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .notice { animation: none; } }
+@media print { .watch { display: none; } }
+/* Beside the fixed menu on wide screens, not on top of it. */
+@media (min-width: 1001px) { .watch { left: calc(256px + 18px); } }
+
+/* Phones: the compose buttons wrap, the language choice gets its own row, and the spoken-alerts switch is an icon. */
+@media (max-width: 600px) {
+  .composeButtons { flex-wrap: wrap; }
+  .langs { margin-left: 0 !important; width: 100%; justify-content: flex-end; }
+  .speakToggle { width: 42px; height: 42px; padding: 0; border-radius: 50%; font-size: 18px; }
+  .speakLabel { display: none; }
+  .watch { bottom: 14px; left: 12px; }
+}

@@ -1,3 +1,6 @@
+import { patientBasics } from '@/server/print';
+import HealthIdPanel from '@/components/care/HealthIdPanel';
+import PrintMenu from '@/components/print/PrintMenu';
 import Link from 'next/link';
 import FormStatusPanel from '@/components/forms/FormStatusPanel';
 import { formTemplate } from '@/domain/forms';
@@ -18,8 +21,10 @@ import DoctorWorkbench from './workbench';
 import DoctorCareQuestions from './care-questions';
 
 
-export default async function DoctorPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function DoctorPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ bedside?: string | string[] }> }) {
   const { id } = await params;
+  // ?bedside=1: one device at the bedside shows both sides of the conversation (opened by "start the interpreter").
+  const bedside = (await searchParams).bedside === '1';
   if (!isVisitId(id)) return <main className="shell"><h1>Visit not found</h1><Link href="/doctor">Back to my patients</Link></main>;
   if (!(await guardPage(['doctor', 'admin'], `/doctor/${id}`)).allowed) return <Forbidden />;
   const inpatient = isInpatientVisit(id);
@@ -40,6 +45,8 @@ export default async function DoctorPage({ params }: { params: Promise<{ id: str
         actions={<>
           <Link className="ui-button secondary" href={`/tasks?visit=${encodeURIComponent(id)}`}><Icon name="send" />Send task to staff</Link>
           {inpatient && synthetic && <Link className="ui-button secondary" href={`/case/${id}`}>Shared case record</Link>}
+          <PrintMenu items={[{ href: `/print/care-plan/${encodeURIComponent(id)}`, label: 'Care plan' }, { href: `/print/summary/${encodeURIComponent(id)}`, label: 'Visit summary' },
+            { href: `/print/vitals/${encodeURIComponent(id)}`, label: 'Vitals chart' }, ...(inpatient ? [{ href: `/print/form/admission/${encodeURIComponent(id)}`, label: 'Admission form' }] : [])]} />
         </>} />
       <div className="visit-layout">
         <nav className="visit-steps" aria-label="On this page">
@@ -51,7 +58,8 @@ export default async function DoctorPage({ params }: { params: Promise<{ id: str
           <StaffGate roles={['doctor', 'admin']}>
             {!inpatient && <div id="summary" className="visit-anchor"><VisitSummary visitId={id} /></div>}
             {!inpatient && <div id="vitals" className="visit-anchor"><VitalsPanel visitId={id} canRecord /></div>}
-            <div id="care-plan" className="visit-anchor"><DoctorVisit visitId={id} /></div>
+            <div id="care-plan" className="visit-anchor"><DoctorVisit visitId={id} bedside={bedside} /></div>
+            {synthetic && <div className="visit-anchor"><HealthIdPanel visitId={id} patientLanguage={patientBasics(id)?.language ?? 'hi'} /></div>}
             <div id="questions" className="visit-anchor"><DoctorCareQuestions encounterId={id} /></div>
             {inpatient && <div id="care-team" className="visit-anchor"><CareTeamPanel visitId={id} /></div>}
             {inpatient && <div id="admission-form" className="visit-anchor"><FormStatusPanel template={formTemplate('admission')!} visitId={id} /></div>}

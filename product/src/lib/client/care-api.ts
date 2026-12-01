@@ -44,6 +44,8 @@ export interface PlaybackLine {
   factId: string; kind: CareKind; text: string; spokenText: string; verbatim: string[];
   /** Requested from the backend for patient medicine cards (slots, food, duration); optional until it lands. */
   medicine?: MedicineDetail;
+  /** Draft sentence in the patient's language (synthetic demo only; not reviewed by a clinician). */
+  draft?: { language: LanguageCode; text: string };
 }
 export type TeachSlot = 'medicine' | 'strength' | 'dose' | 'frequency' | 'food' | 'duration';
 export interface CarePlanView {

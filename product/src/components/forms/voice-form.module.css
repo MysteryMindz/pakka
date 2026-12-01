@@ -82,3 +82,6 @@
 .mic :global(.mic-button:disabled) { opacity: .6; box-shadow: none; }
 .handsFree { display: flex; align-items: center; justify-content: center; gap: 8px; color: var(--muted, #55635A); font-size: 13px; }
 .handsFree input { width: 18px; height: 18px; margin: 0; accent-color: var(--forest, #1F3D2B); }
+.help { display: flex; align-items: flex-start; gap: 10px; margin: 0 0 12px; padding: 12px 14px; border-radius: 12px; background: #EEF5EF; border: 1px solid #9FC3A8; }
+.help p { margin: 0; flex: 1; line-height: 1.45; }
+.help button { border: 0; background: none; font-size: 20px; cursor: pointer; color: inherit; }

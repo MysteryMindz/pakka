@@ -4,6 +4,9 @@ import { pageAs, signInAsPatient } from './auth';
 import { registerByApi } from './registration-helpers';
 
 // Automated accessibility checks (axe, WCAG 2 A and AA rules) on the main screens for every role.
+// With reduced motion, so axe checks the settled page: a card caught half-way through its fade-in has too little contrast
+// for that instant, which is not what anyone reads. The landing page honours reduced motion by showing everything at once.
+test.use({ reducedMotion: 'reduce' });
 
 async function expectAccessible(page: Page, label: string) {
   await page.waitForLoadState('load');

@@ -7,6 +7,7 @@ import {
 import { packFor } from './language-packs';
 import { languageInfo, type LanguageCode } from './languages';
 import type { Encounter } from './model';
+import { DRAFT_MEDICINE_LANGUAGES, medicineSentence } from './medicine-sentences';
 import { doseGuard, structureNotes } from './notes';
 import { comparePlanTeachBack, readPlanTeachBackAttempt } from './teachback-plan';
 
@@ -117,7 +118,9 @@ export function structureView(encounter: Encounter, notesText: string): Structur
 
 export type OutputState = { status: 'not_created' | 'current' | 'stale'; sourceRevision: number | null };
 
-export interface PlaybackLine { factId: string; kind: string; text: string; spokenText: string; verbatim: string[]; medicine?: MedicineView; }
+export interface PlaybackLine { factId: string; kind: string; text: string; spokenText: string; verbatim: string[]; medicine?: MedicineView;
+  /** A draft medicine sentence in the patient's language (medicine-sentences.ts), shown under the English line. */
+  draft?: { language: LanguageCode; text: string }; }
 
 const spokenUnits: [RegExp, string][] = [
   [/\b(\d+(?:\.\d+)?) mg\b/g, '$1 milligrams'], [/\b(\d+(?:\.\d+)?) mcg\b/g, '$1 micrograms'],
@@ -159,17 +162,22 @@ function teachbackView(encounter: Encounter, playbackOutput: OutputState, curren
   return { status: 'current' as const, ...base, ...comparePlanTeachBack(medicines, attempt.text, attempt.language) };
 }
 
-export function carePlanView(encounter: Encounter, playbackOutput: OutputState, requested: LanguageCode, view: 'doctor' | 'patient', attemptAt: string | null = null) {
+export function carePlanView(encounter: Encounter, playbackOutput: OutputState, requested: LanguageCode, view: 'doctor' | 'patient', attemptAt: string | null = null,
+  options: { draftSentences?: boolean } = {}) {
   const plan = currentCarePlan(encounter);
   const blockers = planBlockers(plan);
   const language = playbackLanguage(requested);
   const current = playbackOutput.status === 'current' && blockers.length === 0;
+  // Draft Hindi/Tamil medicine sentences only when asked for (the synthetic demo) and only beside the English line.
+  const draftLanguage = options.draftSentences && language.language !== requested && DRAFT_MEDICINE_LANGUAGES.includes(requested) ? requested : null;
   const lines: PlaybackLine[] = current ? plan.entries.map(entry => {
     const text = formatCareItem(entry.item);
     return { factId: entry.factId, kind: entry.fact.kind, text,
       spokenText: spokenUnits.reduce((out, [regex, replacement]) => out.replace(regex, replacement), text),
       verbatim: verbatimParts(entry.item),
-      ...(entry.item.type === 'medicine' ? { medicine: medicineView(entry.item) } : {}) };
+      ...(entry.item.type === 'medicine' ? { medicine: medicineView(entry.item) } : {}),
+      ...(draftLanguage && entry.item.type === 'medicine' && medicineSentence(entry.item, draftLanguage)
+        ? { draft: { language: draftLanguage, text: medicineSentence(entry.item, draftLanguage)! } } : {}) };
   }) : [];
   return {
     revision: encounter.revision,

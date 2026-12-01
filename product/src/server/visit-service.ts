@@ -268,7 +268,7 @@ export class VisitService {
     const snapshot = this.store.get(id);
     if (!snapshot) throw new Error('Visit not found');
     const attemptAt = snapshot.events.findLast(event => event.factId === 'teachback-attempt')?.at ?? null;
-    return carePlanView(snapshot.encounter, snapshot.outputs.patient_playback, language, view, attemptAt);
+    return carePlanView(snapshot.encounter, snapshot.outputs.patient_playback, language, view, attemptAt, { draftSentences: dataMode() === 'synthetic' });
   }
 
   publishOutput(id: string, kind: OutputKind, expectedRevision: number, actionId: string, actorRole: ActorRole): CommandResult {

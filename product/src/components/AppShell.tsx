@@ -7,6 +7,7 @@ import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import Icon, { type IconName } from '@/components/Icon';
 import AssistantPanel from '@/components/assistant/AssistantPanel';
+import VoiceWatch from '@/components/assistant/VoiceWatch';
 import { logout, roleLabel, type Role } from '@/lib/client/auth-api';
 import { usePatientText } from '@/lib/client/patient-text';
 
@@ -14,26 +15,28 @@ export interface ShellUser { name: string; role: Role; latestVisit: string | nul
 
 interface NavItem { href: string; label: string; icon: IconName; match: string[]; group?: 'public' }
 
-const appPaths = ['/doctor', '/nurse', '/admin', '/tasks', '/patient', '/token', '/account', '/desk', '/case'];
+const appPaths = ['/doctor', '/nurse', '/admin', '/tasks', '/patient', '/token', '/account', '/desk', '/case', '/voice'];
 const DEMO_CASE = '/desk/SYN-IPD-001';
 
 function navFor(user: ShellUser, synthetic: boolean, t: (key: string) => string): NavItem[] {
   const tasks: NavItem = { href: '/tasks', label: 'Tasks', icon: 'inbox', match: ['/tasks'] };
+  const voice: NavItem = { href: '/voice', label: 'Voice log', icon: 'mic', match: ['/voice'] };
+  const rounds: NavItem = { href: '/doctor/rounds', label: 'Voice rounds', icon: 'mic', match: ['/doctor/rounds'] };
   const claimDesk: NavItem[] = synthetic ? [{ href: DEMO_CASE, label: 'Claim desk', icon: 'clipboard', match: ['/desk', '/case'] }] : [];
   const kiosk: NavItem[] = [
     { href: '/h/demo-ggh/register', label: 'Voice registration', icon: 'mic', match: [], group: 'public' },
     { href: '/board', label: 'Token board', icon: 'hash', match: [], group: 'public' },
   ];
   switch (user.role) {
-    case 'doctor': return [{ href: '/doctor', label: 'My patients', icon: 'users', match: ['/doctor'] }, tasks];
-    case 'nurse': return [{ href: '/nurse', label: 'Queue and alerts', icon: 'queue', match: ['/nurse'] }, tasks, ...kiosk];
-    case 'desk': return [{ href: '/nurse', label: 'Queue and registration', icon: 'queue', match: ['/nurse'] }, ...claimDesk, tasks, ...kiosk];
+    case 'doctor': return [{ href: '/doctor', label: 'My patients', icon: 'users', match: ['/doctor'] }, rounds, tasks, voice];
+    case 'nurse': return [{ href: '/nurse', label: 'Queue and alerts', icon: 'queue', match: ['/nurse'] }, tasks, voice, ...kiosk];
+    case 'desk': return [{ href: '/nurse', label: 'Queue and registration', icon: 'queue', match: ['/nurse'] }, ...claimDesk, tasks, voice, ...kiosk];
     case 'admin': return [
       { href: '/admin', label: 'Accounts and audit', icon: 'shield', match: ['/admin'] },
       { href: '/admin/poster', label: 'Entrance QR poster', icon: 'qr', match: ['/admin/poster'] },
       { href: '/doctor', label: 'Doctor worklist', icon: 'users', match: ['/doctor'] },
       { href: '/nurse', label: 'Queue and alerts', icon: 'queue', match: ['/nurse'] },
-      ...claimDesk, tasks, ...kiosk];
+      ...claimDesk, tasks, voice, ...kiosk];
     case 'patient': {
       const visit = user.latestVisit ? encodeURIComponent(user.latestVisit) : null;
       return [
@@ -70,6 +73,7 @@ export default function AppShell({ user, synthetic, children }: { user: ShellUse
     <AppBar user={user} synthetic={synthetic} pathname={pathname} />
     <div id="content" tabIndex={-1} className="app-content">{children}</div>
     {user.role !== 'patient' && <AssistantPanel />}
+    {user.role !== 'patient' && <VoiceWatch role={user.role} />}
   </div>;
 }
 

@@ -7,7 +7,9 @@
 **Pakka** (पक्का, "sure, confirmed") lets patients in Indian public hospitals **register, fill hospital forms, understand
 their care plan and find their way by voice**, in **English, हिन्दी or தமிழ்**. Doctors dictate and **check every medicine
 name and number against their own words** before the patient hears it. The Ayushman Mitra desk sees **exactly which claim
-evidence is still missing**.
+evidence is still missing**. Staff talk to one **voice agent** that remembers the case, confirms by a spoken *"haan"*, speaks
+urgent alerts first, runs ward rounds hands-free and prints any record, and with the patient's consent a doctor can see their
+**records from other hospitals through ABHA** (simulated).
 
 [![Verify Pakka](https://github.com/MysteryMindz/pakka/actions/workflows/verify.yml/badge.svg)](https://github.com/MysteryMindz/pakka/actions/workflows/verify.yml)
 ![Next.js 16](https://img.shields.io/badge/Next.js-16-000000?logo=nextdotjs)
@@ -79,6 +81,34 @@ Patients need no login: scan the 🎤 QR code above. Everything is fictional, an
 
 ---
 
+## 📖 How to use Pakka, step by step
+
+**New to Pakka? Follow these steps in order. Use Chrome, allow the microphone when asked, and remember: everything is fictional.**
+
+| **Step** | **Who** | **Where to go** | **What to do** | **What you will see** |
+| :---: | --- | --- | --- | --- |
+| **1** | **Anyone** | **The home page** | **Read "What is Pakka" and "Why Pakka". Use the ☰ menu on a small screen.** | **What Pakka does, with real screens from the demo** |
+| **2** | **Patient** | **Scan the 🎤 QR code, or open `/h/demo-ggh/register`** | **Pick English, हिन्दी or தமிழ், accept the consent, tap 🎤 once, then just answer each question aloud** | **Pakka reads each question, listens by itself and fills the form. You check everything, then get a token, a patient ID and a password** |
+| **3** | **Patient** | **`/login` with the ID and password from step 2** | **Open "My visit"** | **Your token, your care plan with 🔊 Listen buttons, medicine reminders, and any request to see your records** |
+| **4** | **Nurse / desk** | **Sign in → "Queue and alerts"** | **Find the new token. Open it to record vitals: say "BP 150 by 95, pulse 112"** | **The patient in the queue; readings checked; an urgent reading alerts the doctor and is read aloud** |
+| **5** | **Any staff** | **The ✦ Pakka assistant button, or press Alt+P** | **Speak a request: "What is missing on IPD-001?", "read my tasks", "BP 150 by 95 for IPD-002 and tell the doctor"** | **An answer from the record, or cards ready to do. Pakka reads each card back: say "haan" or tap to confirm, "no" to cancel** |
+| **6** | **Doctor** | **Sign in → "My patients" → open a token** | **Read the summary, dictate the care plan (or type it), tick every medicine and number, then Publish** | **The patient hears the plan on their phone. Nothing is saved until you confirm it** |
+| **7** | **Doctor** | **"Voice rounds"** | **Press Start rounds and say "next", "repeat", "open" or "stop"** | **Each of today's patients read aloud, hands-free** |
+| **8** | **Nurse / desk** | **A patient's visit page → "ABHA health records"** | **Link the patient's ABHA, or create one with Aadhaar `2341 2341 2346` and OTP `123456` (demo)** | **The ABHA linked. Aadhaar is never stored** |
+| **9** | **Doctor, then patient** | **Doctor: the same panel → "Ask the patient". Patient: their visit page, or "🔊 Ask the patient here"** | **The patient says "haan" (yes) or "nahi" (no)** | **Only after a yes, the doctor sees past records from other hospitals (fictional), for the hours chosen. The patient can withdraw** |
+| **10** | **Ayushman desk** | **Sign in → "Claim desk" (`/desk/SYN-IPD-001`)** | **Check what is red (missing), amber (needs review) and green (confirmed)** | **Exactly what the claim still needs. Nothing is ever "approved" by Pakka** |
+| **11** | **Any staff** | **The 🖨 Print menu on a case page, or say "IPD-001 ka care plan print karo"** | **Check the printout, then press Print** | **A clean A4 page with who printed it and when. Every print is recorded** |
+| **12** | **Desk + anyone** | **`/board` (token board)** | **Turn on announcements, then ask the assistant "call next GM"** | **The next token is called aloud in English, Hindi and Tamil** |
+| **13** | **Any staff** | **"Voice log"** | **Look at today's requests** | **What Pakka heard, what it prepared, and whether it was confirmed by voice or tap** |
+
+**Three rules to remember:**
+
+1. **Pakka prepares; a person decides.** Nothing that changes a record happens without your tap or your spoken "haan".
+2. **Nothing is guessed.** If an answer is unclear, Pakka leaves it empty and asks again.
+3. **While you speak, your words appear at the bottom of the screen.** Check them before they are sent.
+
+---
+
 ## 🏁 Hackathon submission
 
 | Requirement | How Pakka meets it |
@@ -88,7 +118,7 @@ Patients need no login: scan the 🎤 QR code above. Everything is fictional, an
 | 🔌 **App on a port** | **<http://localhost:3000>** (`ports: - "3000:3000"`) shows Pakka's home page, not a default server page |
 | 🔑 **Starts without secret keys** | Yes. Without keys, Pakka uses its built-in rules and the browser's speech; `GET /api/config` shows which optional providers are on |
 | 📄 **`.env.example`, no `.env` needed** | [`.env.example`](.env.example) in the repository root (and [`product/.env.example`](product/.env.example) for running without Docker), with empty placeholders; the app starts without any `.env` file |
-| ✍️ **Our own code** | Built during the hackathon: voice registration, voice forms, claim desk, tasks, care team, the Pakka assistant, AI fallback (see [project structure](#-project-structure)) |
+| ✍️ **Our own code** | Built during the hackathon: voice registration, voice forms, claim desk, tasks, care team, the Pakka voice agent (memory, spoken confirmation, Hindi/Hinglish/Tamil commands, reminders, handover, search), spoken alerts and token calls, voice rounds, follow-up calls, ABHA consent (simulated), printing, the voice log, AI fallback (see [project structure](#-project-structure)) |
 | 🎬 **Demo video (≤ 3 min)** | _Link coming soon_ |
 | 🌐 **Live link (optional)** | **[pakka-demo.onrender.com](https://pakka-demo.onrender.com/)** |
 
@@ -107,6 +137,7 @@ No feature needs a key to start. Every AI answer is only a proposal checked agai
 
 ## 📑 Contents
 
+- [📖 How to use Pakka, step by step](#-how-to-use-pakka-step-by-step)
 - [🏁 Hackathon submission](#-hackathon-submission)
 - [⚡ Try it in two minutes](#-try-it-in-two-minutes)
 - [✨ What Pakka does](#-what-pakka-does)
@@ -115,6 +146,11 @@ No feature needs a key to start. Every AI answer is only a proposal checked agai
 - [📝 Hospital forms filled by voice](#-hospital-forms-filled-by-voice)
 - [🏥 Ayushman claim desk](#-ayushman-claim-desk)
 - [✦ Pakka assistant: a voice agent for staff](#-pakka-assistant-a-voice-agent-for-staff)
+- [🔊 Pakka speaks first](#-pakka-speaks-first)
+- [🩺 Voice rounds, bedside interpreter and follow-up calls](#-voice-rounds-bedside-interpreter-and-follow-up-calls)
+- [🪪 ABHA health records (simulated)](#-abha-health-records-simulated)
+- [🖨️ Printing](#️-printing)
+- [📊 Voice log and impact](#-voice-log-and-impact)
 - [🤝 Staff tasks and the care team](#-staff-tasks-and-the-care-team)
 - [🛡️ Safety rules built into every screen](#️-safety-rules-built-into-every-screen)
 - [👥 Who uses it and where](#-who-uses-it-and-where)
@@ -148,7 +184,10 @@ On your own `docker compose up --build` (<http://localhost:3000>), the staff log
 | 3 | Sign in as **`nurse`** and open `/forms/admission/SYN-IPD-002`. Tap **Start speaking**. | The **voice admission form**: next of kin, medicines, allergies and spoken consent. Say *"I think I'm allergic to penicillin"* and the field stays **empty and amber** until Pakka asks again. |
 | 4 | Sign in as **`desk`** and open `/desk/SYN-IPD-001`. | The **claim checklist** for an illustrative angioplasty package: each item **red** (missing), **amber** (needs review) or **green** (doctor-confirmed). |
 | 5 | Sign in as **`doctor`** and open `/tasks`. Say *"Send the missing stent detail for SYN-IPD-001 to the nurse"*. | A **task** with the exact recipient and message, shown **before** it is sent. |
-| 6 | Click **✦ Pakka assistant** on any staff screen and say *"What is missing on IPD-001?"*, then *"Send the stent question for IPD-001 to the nurse"*. | An answer from the record, and a task card ready to send with one tap. |
+| 6 | Click **✦ Pakka assistant** (or press **Alt+P**) on any staff screen and say *"What is missing on IPD-001?"*, then *"OK, send that to the nurse"*. | An answer from the record, then a task card that remembers the case. Pakka reads it back; say **"haan"** to send. |
+| 7 | As **`nurse`**, say *"BP 150 by 95 for IPD-002 and tell the doctor"*, then *"95 nahi, 85"*. | Two cards from one sentence (vitals and a task), then the number corrected in both. |
+| 8 | As **`nurse`**, open a token's visit page, link an ABHA (or create one with Aadhaar `2341 2341 2346`, OTP `123456`). As **`doctor`**, press **Ask the patient**; then **🔊 Ask the patient here** and say *"haan"*. | The doctor sees the patient's **records from other hospitals** (fictional), only after consent and only for the hours chosen. |
+| 9 | As **`doctor`**, open **Voice rounds** and say *"next"*; on any case page press **🖨 Print**. | Each patient's summary read aloud, hands-free; a clean printout with who printed it and when. |
 
 ---
 
@@ -169,7 +208,15 @@ stickers and discharge papers across wards. Mistakes in a dose, an allergy or a 
 | 🔁 | **Teach-back** | The patient repeats the plan. The doctor sees *"Difference for doctor review: frequency"*, never "understood". |
 | 🧭 | **Your steps today** | Lab, then pharmacy, then the next visit, with **rooms, floors and directions** in the patient's language. |
 | 🏥 | **Ayushman claim desk** | **Package-specific checklists** (illustrative angioplasty, cataract and delivery rules): what the doctor confirmed, which documents are uploaded and reviewed, and what is still missing. Includes a **signed claim pack** whose record digest is checked again before export. |
-| ✦ | **Pakka assistant (voice agent for staff)** | Say *"What is missing on IPD-001?"*, *"Open the admission form for IPD-002"*, *"Send the stent question for IPD-001 to the nurse, urgent"* or *"Assign this case to me"*. It answers from the case record and opens pages by itself; **anything that changes a record is a prepared card you tap once**. Works in Hindi and Hinglish too. |
+| ✦ | **Pakka voice agent for staff** | Ask, command or follow up: *"What is missing on IPD-001?"* → *"send that to the nurse"* → *"make it urgent"*. It **remembers the case**, takes **several requests in one sentence**, corrects numbers (*"95 nahi, 85"*), and answers *"read my tasks"*, *"where is Sunita Sharma?"*, *"handover bana do"*. **Anything that changes a record is a card Pakka reads back: say "haan" or tap.** English, Hindi, Hinglish, Tamil and Tanglish; **Alt+P** from any screen. |
+| 🔊 | **Pakka speaks first** | **Urgent alerts are read aloud** to nurses and doctors, **reminders** (*"remind me in 30 minutes…"*) are spoken when due, and the **token board announces each call** in English, Hindi and Tamil. |
+| 🩺 | **Voice ward rounds** | Pakka reads each of today's patients from the record; the doctor says *"next"*, *"repeat"*, *"open"* or *"stop"* (agla, dobara, kholo; அடுத்து). |
+| 🗣️ | **Bedside interpreter** | Doctor and patient sides of the conversation on one device. Translations reach the patient only after the doctor approves them; clinical sentences are never machine-translated. |
+| 📞 | **Follow-up calls** | A simulated call a few days later asks three questions in the patient's language. Danger words alert the nurse at once; a summary task reaches the treating doctor. |
+| 🪪 | **ABHA health records (simulated)** | Link the patient's ABHA (or create one with an Aadhaar OTP; **Aadhaar is never stored**). A doctor asks; the **patient says yes or no by voice** on their phone; records from other hospitals show **only for the hours they chose**, and they can withdraw. |
+| 🖨️ | **Printing** | Care plan, visit summary, vitals chart, filled admission form, token slip, claim checklist, shift handover and audit log, each with who printed it and when. Say *"IPD-001 ka care plan print karo"*. **Every print is audited.** |
+| 📊 | **Voice log and impact** | Every request: what was heard, what Pakka prepared, and whether it was confirmed **by voice or by tap**, with **measured** times. |
+| 💊 | **Medicine reminders and form help** | Patients hear *"time for your medicine"* and answer *"le li"*; while filling a form they can ask *"next of kin ka matlab kya hai?"* and get an explanation, never a filled answer. |
 | 🤝 | **Staff tasks and automation** | *"Send this to the nurse"* becomes a task with the **exact recipient shown first**. The claim workflow **routes its next step automatically** to the assigned doctor or Mitra. |
 | 🩺 | **Vitals by voice** | *"BP 150 by 95, pulse 112, SpO2 89"*: readings are checked and labelled against usual adult ranges (**never a diagnosis**), and an **urgent reading alerts the nurse**. |
 | 💰 | **Help with treatment costs** | Three questions show which schemes **might apply**, with sources. **The desk checks the official portal; Pakka never decides eligibility.** |
@@ -239,9 +286,9 @@ stickers and discharge papers across wards. Mistakes in a dose, an allergy or a 
 
 1. The patient taps 🎤 **once**; browsers allow the microphone only after a tap.
 2. Pakka **reads each question aloud**, waits until it has finished speaking, then **listens by itself**.
-3. Listening **stops on a pause** (about 1.5 seconds of quiet), so nobody taps Stop. With the browser's recogniser, the words
-   appear on the 🎤 button **as they are heard**, and a pause or Stop hands over what was heard. It no longer waits on
-   "Listening…" while there is room noise.
+3. Listening **stops on a pause**, so nobody taps Stop. **A live caption bar** at the bottom of the screen shows a sound meter
+   and **the words as they are heard**, on every screen with a mic. With Sarvam speech, the browser's recogniser runs beside
+   the recording only for this live preview; the final words still come from Sarvam.
 4. The words appear with **"Sending in 3…"**. **Stop, or typing in the box, cancels it**, so a mishearing can still be caught.
 5. **Confirmations always need a tap:** "Yes, correct", "That is right, next" and consent are never automatic.
 
@@ -266,9 +313,11 @@ flowchart LR
   (packs in `product/seed/i18n/`). Adding a language means adding a pack.
 - **Hindi and Tamil are reviewed** by fluent speakers on the Pakka team, so their screens carry no draft label. A language
   added later shows a draft label until someone reviews it.
-- **Clinical playback needs a reviewed language _and_ its own medicine-instruction sentences.** Those sentences exist in
-  English today, so a Hindi or Tamil patient's care plan is read in English with a short notice saying so. Medicine names
-  and numbers are inserted verbatim, never translated.
+- **Clinical playback needs a reviewed language _and_ its own medicine-instruction sentences.** Those sentences are reviewed
+  in English today, so a Hindi or Tamil patient's care plan is read in English with a short notice saying so. In the demo,
+  each medicine card also shows a **draft Hindi or Tamil sentence** built from fixed templates (no machine translation), with
+  its own Listen button and a label saying the English line is the instruction. Medicine names and numbers are inserted
+  verbatim, never translated.
 - **The patient can switch language mid-way** ("Hindi mein bolo"), and filled answers are kept.
 
 **How Pakka reads answers in Indian languages.** The rules work even without an AI key, and every AI proposal must be backed by them:
@@ -313,6 +362,8 @@ flowchart LR
 - **Heard answers are labelled "HEARD" in beige, never green.** Green is kept for what a doctor has confirmed.
 - **Staff see a panel** on the desk, nurse and doctor case screens. It shows the status, each answer with its source words
   (marked **patient-reported, not confirmed by a doctor**), the consent and its witness, and every saved version.
+- **Questions about the form get an explanation, never an answer.** *"Next of kin ka matlab kya hai?"*, *"why do you need my
+  phone number?"* or *"இது என்ன?"* is explained from fixed text in the patient's language, then the question is asked again.
 - **No Aadhaar number** is asked for or stored; the desk scans the Ayushman card.
 
 ---
@@ -340,7 +391,8 @@ package's rule (`product/seed/rules/`: angioplasty, cataract surgery, normal del
 
 ## ✦ Pakka assistant: a voice agent for staff
 
-A **✦ Pakka assistant** button sits on every staff screen. Speak (🎤) or type what you want:
+A **✦ Pakka assistant** button sits on every staff screen; **Alt+P** opens it and starts listening from anywhere. Speak (🎤) or
+type what you want. Choose the language you speak with **EN · हि · த** in the panel.
 
 ### What it can do
 
@@ -357,10 +409,27 @@ A **✦ Pakka assistant** button sits on every staff screen. Speak (🎤) or typ
 | *"Fill the admission form for IPD-002"* | **Opens the form.** The patient speaks their own answers there |
 | *"Can you edit a task?"* | Explains how tasks work: a sent task can't be edited; the sender cancels it (with a reason) and sends a new one; the recipient acknowledges and completes it |
 | *"What can you do?"* · other questions about the case | Answers from what Pakka can do and from the case record, and says when it doesn't know (with an AI key; without one, it lists what it can do) |
+| *"What is missing on IPD-001?"* → *"OK, send that to the nurse"* | **Remembers the case** and what it just said: the task carries the answer |
+| *"make it urgent"* · *"95 nahi, 85"* · *"85 not 95"* · *"same for IPD-002"* · *"cancel that"* | **Changes the cards just prepared**, checked again like a new request |
+| *"BP 150 by 95 for IPD-002 and tell the doctor"* · *"…aur doctor ko batao"* | **Several requests in one sentence:** a vitals card and a task quoting the readings |
+| *"ai pee dee zero zero one"* · *"IPD one"* · *"IPD-009"* (no such case) | Reads case ids said as words; for a case that doesn't exist, asks *"Did you mean IPD-001?"* |
+| *"read my tasks"* · *"mere pending kaam"* · *"any urgent alerts?"* | **Reads your open tasks** (urgent first) and the safety alerts waiting |
+| *"Where is Sunita Sharma?"* · *"sunita kahan hai"* · *"which patients have SpO2 below 92"* · *"aaj ke urgent cases"* · *"who is waiting?"* | **Searches today's record**: room and status, latest readings, urgent cases, the queue |
+| *"handover bana do"* · *"shift handover"* | A **spoken shift handover** built only from the record |
+| *"remind me in 30 minutes to recheck BP for IPD-002"* · *"aadhe ghante baad yaad dilana"* | **A reminder** (a task to yourself) that Pakka speaks when it falls due |
+| *"call next GM"* · *"token 14 ko bulao"* | Calls **only the token that is next**; the board announces it |
+| *"mark the discharge summary received"* | **Refuses:** a document must be attached and reviewed; offers the claim desk |
+| *"IPD-001 ka care plan print karo"* · *"print my handover"* · *"print this"* | **Opens the printout** with the print dialog ready (only what your role may see) |
+| *"start rounds"* · *"start the interpreter for IPD-001"* · *"IPD-001 ke purane records dikhao"* | Opens **voice rounds**, the **bedside interpreter** or the **ABHA records** panel |
 
-It understands **English, Hindi and Hinglish**, typed or spoken. Even **without an AI key**, the built-in rules know
-Hindi and Hinglish command words: *kholo*, *dikhao*, *le chalo*, खोलो, दिखाओ to open a page, and *bharo* / भरो for a form. Speech goes through **Sarvam** when a key is set
+It understands **English, Hindi, Hinglish, Tamil and Tanglish**, typed or spoken. Even **without an AI key**, the built-in rules
+know the command words: *kholo*, *dikhao*, *le chalo*, खोलो, दिखाओ, *thira*, திற, காட்டு to open a page; *bharo* / भरो / நிரப்பு
+for a form; *nurse ko bhejo* / *doctor ko batao* / அனுப்பு for a task. Speech goes through **Sarvam** when a key is set
 (Indian-language speech-to-text), otherwise the browser's own recognition.
+
+**Hands-free confirmation.** After a spoken request, Pakka reads the prepared card back and listens once: *"yes"*, *"haan"*,
+*"haan bhejo"*, *"சரி"* does it; *"no"*, *"nahi"*, *"rehne do"*, *"வேண்டாம்"* cancels it. A spoken yes is the same explicit
+confirmation as the tap and goes through the same checks. **Talking over Pakka stops it** and starts listening.
 
 ### Pages it opens, by role
 
@@ -374,12 +443,18 @@ Hindi and Hinglish command words: *kholo*, *dikhao*, *le chalo*, खोलो, �
 | My patients (doctor worklist) | ✓ | | | ✓ |
 | Queue and alerts | | ✓ | ✓ | ✓ |
 | Accounts and audit · Entrance QR poster | | | | ✓ |
-| Voice registration | ✓ | ✓ | ✓ | ✓ |
+| Voice registration · Token board · Voice log | ✓ | ✓ | ✓ | ✓ |
+| Voice rounds | ✓ | | | ✓ |
+| Bedside interpreter · ABHA records for a case | ✓ | ✓ (records) | | |
+| Printouts (by role: see [Printing](#️-printing)) | ✓ | ✓ | ✓ | ✓ |
 
 ### How it stays safe
 
-- **It prepares; you decide.** Opening a page happens by itself, while a task, vitals or an assignment takes one tap. Each goes
-  through the same APIs and permission checks as the buttons.
+- **It prepares; you decide.** Opening a page happens by itself, while a task, vitals, a reminder, a token call or an
+  assignment takes **one tap or a spoken yes** after Pakka reads it back. Each goes through the same APIs and permission
+  checks as the buttons.
+- **Follow-ups are checked again.** What the screen remembers (the case, the last cards) is re-validated on the server like a
+  new request; a case named out loud that does not exist is asked about, never swapped for another.
 - **The rules back the AI up.** If the AI answers but prepares nothing usable, the rules prepare the task, vitals or
   assignment instead.
 - **It can never** confirm a clinical fact, sign off a claim, witness consent, fill a patient's answers, give medical advice or
@@ -391,6 +466,94 @@ Hindi and Hinglish command words: *kholo*, *dikhao*, *le chalo*, खोलो, �
   The AI handles everything else, and it is told exactly what the assistant can and cannot do.
 - **AI: Sarvam, then Groq, then rules.** Without any AI key, the rules above still work. With real patient data, nothing
   about a case is sent to an AI: only the rules run.
+
+## 🔊 Pakka speaks first
+
+| What | How it works |
+| --- | --- |
+| **Urgent alerts, read aloud** | A new danger-phrase or urgent-vitals alert is spoken to nurses and doctors on any staff screen (*"Urgent: vitals on IPD-002 need attention now"*), and shown with a link. A 🔊 switch turns speaking off for that device. |
+| **Reminders** | *"Remind me in 30 minutes to recheck BP for IPD-002"* becomes a task to yourself with a due time; Pakka speaks it when it falls due. |
+| **Token board announcements** | Turn on spoken announcements at `/board`: each call is read in **English, हिन्दी and தமிழ்** (*"Token GM 3, please go to Room 14"*), with a large "Now calling" banner. Token numbers only, never names. |
+| **Medicine reminders (patients)** | Turned on by the patient on their care plan. At each dose time (from the doctor's pattern, never guessed) Pakka says it in their language and listens for *"le li"*, *"took it"*, *"எடுத்தேன்"*. Kept on the patient's phone. |
+
+---
+
+## 🩺 Voice rounds, bedside interpreter and follow-up calls
+
+- **Voice ward rounds (`/doctor/rounds`).** Pakka reads each of today's patients (token, name, age, problem and the record-only
+  summary) and listens: *"next"*, *"previous"*, *"repeat"*, *"open"*, *"stop"*, also *agla*, *dobara*, *kholo*, *band karo*,
+  அடுத்து, மீண்டும், திற, நிறுத்து. *"Open"* goes to the doctor's page, where dictation and the care plan are.
+- **Bedside interpreter (`/doctor/[case]?bedside=1`).** Both sides of the conversation bridge on one device, the patient's
+  side in Hindi, Tamil or English. The bridge's rules are unchanged: the patient hears only translations the doctor approved,
+  and clinical sentences (medicines, doses, numbers) are never machine-translated.
+- **Follow-up calls (nurse visit page, simulated).** Three questions in the patient's language: medicines, new symptoms, other
+  worries. Each answer is read by rules and kept in the patient's words; **danger words raise a nurse alert at once**; the end of
+  the call sends a summary task to the treating doctor (or to the person who ran the call). No phone line is used.
+
+---
+
+## 🪪 ABHA health records (simulated)
+
+India's health exchange (**ABDM**) links a patient's records across hospitals through their **ABHA** number, and every look at
+another hospital's records needs the patient's consent. Pakka models that flow end to end, **clearly labelled as simulated**:
+
+```mermaid
+sequenceDiagram
+  actor N as Nurse / desk
+  actor D as Doctor
+  participant K as Pakka
+  actor P as Patient (phone)
+  N->>K: Link ABHA, or create one with Aadhaar OTP (Aadhaar checked, then dropped)
+  D->>K: Ask the patient: past visits, prescriptions, lab reports, allergies · for 1, 24 or 72 hours
+  K-->>P: "Dr Meera would like to see your records… Do you allow this?" (in their language)
+  P->>K: "haan, dikhao" (voice) or a tap
+  K-->>D: Records from other hospitals (fictional) + earlier visits here with the same ABHA
+  P->>K: Withdraw (any time)
+  K-->>D: Access ends at once
+```
+
+- **The patient decides.** On their phone, by voice or tap. When they have no phone, another staff member can hold the
+  device: Pakka reads the question aloud in their language and records their spoken words. **The doctor who asked can never
+  answer for the patient.**
+- **Only the person allowed, only until the time chosen.** A nurse who was not given consent is refused; a withdrawn or
+  expired consent ends access at once. Every request, answer and view is in the audit log.
+- **Aadhaar is never stored.** It is checked (12 digits, Verhoeff check digit) and dropped. Screens show the ABHA masked
+  (`XX-XXXX-XXXX-1234`).
+- **Simulated:** records come from fictional hospitals, made the same way every time from the ABHA number, and the demo OTP is
+  `123456` (no SMS). A real connection needs the hospital registered and certified in the ABDM sandbox (`src/server/abdm-sim.ts`
+  is the one file to replace).
+
+---
+
+## 🖨️ Printing
+
+Every staff case page has a **🖨 Print** menu; each printout opens as a clean A4 page with the print dialog ready, and carries
+the hospital, the case and token, **who printed it and when**, and a confidentiality footer. **Each role prints only what it can
+already see, and every print (allowed or refused) is in the audit log.**
+
+| Printout | Who | Path |
+| --- | --- | --- |
+| Care plan (with draft Hindi/Tamil lines in the demo) | Doctor, nurse, admin | `/print/care-plan/[case]` |
+| Visit summary (record only, with sources) | Doctor, nurse, admin | `/print/summary/[case]` |
+| Vitals chart (latest readings and every record) | Nurse, doctor, admin | `/print/vitals/[case]` |
+| Filled admission form, consent and witness | Nurse, desk, doctor, admin | `/print/form/admission/[case]` |
+| Token slip (no name, no password) | Desk, nurse, admin | `/print/token/[case]` |
+| Claim checklist ("prepared", never "approved") | Desk, admin | `/print/claim/[case]` |
+| Shift handover | All staff | `/print/handover` |
+| Audit log (latest 150 events) | Admin | `/print/audit` |
+
+Ctrl+P on any other page prints the page itself, without the menu, assistant or buttons.
+
+---
+
+## 📊 Voice log and impact
+
+`/voice` lists every request to the assistant: **what was heard**, spoken or typed, in which language, what Pakka prepared,
+and what happened to each card (**confirmed by voice or by tap**, or refused by a check). The tiles show today's **measured**
+numbers: requests, cards done, median time from asking to done (voice and tap), share answered without AI, and requests per
+hour. Staff see their own; an admin sees the hospital's. Heard words are encrypted at rest and erased with the visit.
+
+---
 
 ## 🤝 Staff tasks and the care team
 
@@ -430,8 +593,8 @@ Hindi and Hinglish command words: *kholo*, *dikhao*, *le chalo*, खोलो, �
 | --- | --- | --- |
 | 🧑 **Patient** (no login) | `/h/demo-ggh/register` · `/h/demo-ggh/ask` · `/phone` · `/board` | Register by voice, ask the hospital, try the phone line, watch the token board |
 | 🧑 **Patient** (signed in) | `/patient` · `/patient/[id]` · `/token/[id]` · `/forms/admission/[id]` | Care plan, Listen, teach-back, steps today, questions, token, **admission form** |
-| 👩‍⚕️ **Doctor** | `/doctor` · `/doctor/[id]` · `/tasks` | Worklist (a patient's own words, plus **"Said in Hindi/Tamil"** and an automatic **English** version when an AI key is set), summary, **dictation → dose check → confirm → publish**, claim details and sign-off, tasks |
-| 👩‍🔬 **Nurse** | `/nurse` · `/nurse/visit/[id]` · `/forms/admission/[id]` | **Danger-phrase and urgent-vitals alerts**, queue, **vitals by voice**, help with forms, **witness consent** |
+| 👩‍⚕️ **Doctor** | `/doctor` · `/doctor/rounds` · `/doctor/[id]` · `/tasks` · `/voice` | Worklist (a patient's own words, plus **"Said in Hindi/Tamil"** and an automatic **English** version when an AI key is set), summary, **dictation → dose check → confirm → publish**, claim details and sign-off, tasks |
+| 👩‍🔬 **Nurse** | `/nurse` · `/nurse/visit/[id]` · `/forms/admission/[id]` · `/voice` | **Danger-phrase and urgent-vitals alerts** (read aloud), queue, **vitals by voice**, help with forms, **witness consent**, ABHA link and records, follow-up calls |
 | 🗂️ **Ayushman desk** | `/desk/[id]` · `/nurse` · `/tasks` | **Claim package and checklist**, document review, care team, assisted registration, patient sign-in help, scheme checks |
 | 🛠️ **Admin** | `/admin` · `/admin/poster` | Staff accounts, **hospital content**, access audit, **erase a visit**, **entrance QR poster** |
 
@@ -722,7 +885,7 @@ Keep it in a secret manager. **If the key is lost, the encrypted data and backup
 
 | What | Command (from `product/`) | Covers |
 | --- | --- | --- |
-| **Unit, service and API tests** | `npm test` | Parsing (including Hindi numbers 0 to 99, Tamil compound numbers and suffixes), forms and doubt handling, dose guard, claim rules and digest, routing, AI fallback, auth, encryption, every API contract |
+| **Unit, service and API tests** | `npm test` | Parsing (including Hindi numbers 0 to 99, Tamil compound numbers and suffixes), forms and doubt handling, dose guard, claim rules and digest, routing, AI fallback, auth, encryption, every API contract; the voice agent (memory, corrections, joined requests, spoken yes/no, Hindi/Tamil commands, search, handover, reminders, token calls, printing by voice), the voice log, follow-up calls, form help, medicine sentences, ABHA consent and Aadhaar checks |
 | **Type check** | `npm run typecheck` | The whole codebase |
 | **Production build** | `npm run build` | |
 | **Browser tests** | `npm run test:e2e` | Real Chrome: every role's journey, hands-free voice, the voice admission form, Hindi and Tamil, the safety rules, live updates, phone layouts |
@@ -749,8 +912,8 @@ Keep it in a secret manager. **If the key is lost, the encrypted data and backup
 pakka/
 ├── product/                    ← the Pakka app (Next.js)
 │   ├── src/
-│   │   ├── app/                ← pages (patient, forms, doctor, nurse, desk, tasks, admin, kiosk) and /api routes
-│   │   ├── components/         ← shared UI: mic, hands-free countdown, voice form, claim checklist, care team…
+│   │   ├── app/                ← pages (patient, forms, doctor, rounds, nurse, desk, tasks, voice log, print, admin, kiosk) and /api routes
+│   │   ├── components/         ← shared UI: mic and live captions, voice form, assistant, claim checklist, care team, ABHA, print, landing…
 │   │   ├── lib/client/         ← typed API clients, speech, live updates, language hooks (browser)
 │   │   ├── domain/             ← rules: registration, forms and answer checks, dose guard, claim rules, languages…
 │   │   └── server/             ← services, auth, encryption, storage, workflow automation, AI and speech providers
@@ -784,6 +947,7 @@ Frontend and backend were built against written contracts. **Each contract is th
 | [`api-contract-intake.md`](docs/api-contract-intake.md) | Assisted registration: who answered, who helped |
 | [`api-contract-live.md`](docs/api-contract-live.md) | Live updates (`/api/events`) |
 | [`api-contract-schemes.md`](docs/api-contract-schemes.md) · [`api-contract-phone.md`](docs/api-contract-phone.md) | Scheme help · phone registration simulator |
+| [`api-contract-voice-agent.md`](docs/api-contract-voice-agent.md) | **Voice agent:** assistant memory and actions, voice log, reminders, follow-up calls, ABHA consent (simulated), printouts |
 
 **More:** the [Round 2 final plan and status](docs/round2-final-plan.md), the [build plan](docs/round2-build-plan.md), the [product plan](plan.md), the
 [system design](docs/superpowers/specs/2026-11-28-pakka-system-design.md), the [developer README](product/README.md) and the
@@ -805,11 +969,12 @@ original instructions are in [LEGACY.md](LEGACY.md).
 | ✅ Real and working | 🎭 Simulated or sample | 🗺️ Roadmap (not built) |
 | --- | --- | --- |
 | Voice registration in 3 languages, hands-free, consent, patient accounts | The hospital, rooms and departments (**fictional seed content**) | A real phone line and SMS gateway |
-| Voice admission form, doubt handling, witnessed spoken consent | Claim packages and rules (**illustrative**, labelled) | Connection to the PM-JAY portal and ABHA |
-| Doctor dictation, dose check, publish, stale on correction | Schemes (**fictional sample**, labelled) | A patient assistant that answers questions while filling forms |
-| Claim checklist, document review, sign-off digest, claim pack | The phone call (**browser simulator**, no SMS) | Vitals from devices |
-| Tasks, automatic handoffs, care team, **Pakka assistant** | | Data-key rotation |
-| Vitals, urgent alerts, summary, live updates, AI fallback | | Medicine instructions spoken in Hindi and Tamil (English today) |
+| Voice admission form, doubt handling, witnessed spoken consent, **form help** | Claim packages and rules (**illustrative**, labelled) | A real connection to the PM-JAY portal and **ABDM/ABHA** (sandbox registration and certification) |
+| Doctor dictation, dose check, publish, stale on correction | Schemes (**fictional sample**, labelled) | Vitals from devices |
+| Claim checklist, document review, sign-off digest, claim pack | The phone call and **follow-up calls** (**browser simulator**, no SMS) | Data-key rotation |
+| Tasks, automatic handoffs, care team, **Pakka voice agent** (memory, spoken yes/no, corrections, search, handover, reminders, token calls) | **ABHA and records from other hospitals** (**simulated exchange**, fictional records, demo OTP) | Reviewed Hindi and Tamil medicine sentences (drafts in the demo today) |
+| Vitals, urgent alerts **read aloud**, summary, live updates, AI fallback | | Push notifications for reminders (they work while the page is open) |
+| **Voice rounds, bedside interpreter, token announcements, printing, voice log** | | |
 | Logins, roles, audit, encryption, backups, erasure | | |
 
 ---

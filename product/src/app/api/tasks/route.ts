@@ -37,12 +37,19 @@ export async function POST(request: Request): Promise<Response> {
   if ('response' in check) return check.response;
   if (body?.confirmed !== true) return Response.json({ error: 'Review the recipient and message, then confirm before sending.', reason: 'confirmation_required' }, { status: 409 });
   if (!encounterId || !demoService().get(encounterId)) return Response.json({ error: 'Link the task to an existing visit.' }, { status: 404 });
-  const recipient = authStore().getUser(typeof body?.recipientId === 'string' ? body.recipientId : '');
+  // "me": a reminder to yourself (set by voice).
+  const recipient = authStore().getUser(body?.recipientId === 'me' ? check.user.id : typeof body?.recipientId === 'string' ? body.recipientId : '');
   if (!recipient || recipient.disabled || !staffRoles.includes(recipient.role as (typeof staffRoles)[number])) return Response.json({ error: 'Choose an active staff recipient; the recipient was not guessed.' }, { status: 422 });
   try {
     const staffRecipient = { id: recipient.id, name: recipient.name, role: recipient.role as (typeof staffRoles)[number] };
+    // A reminder (set by voice): a task to yourself that Pakka speaks when it falls due, 1 minute to 24 hours ahead.
+    const minutes = body?.dueInMinutes;
+    if (minutes !== undefined && (!Number.isInteger(minutes) || minutes < 1 || minutes > 1440 || recipient.id !== check.user.id)) {
+      return Response.json({ error: 'A reminder is for yourself, 1 minute to 24 hours ahead.' }, { status: 422 });
+    }
+    const dueAt = minutes === undefined ? null : new Date(Date.now() + minutes * 60_000).toISOString();
     const task = taskStore().create({ actionId: body?.actionId, encounterId, sender: check.user, recipient: staffRecipient,
-      title: body?.title, message: body?.message, transcript: body?.transcript, priority: body?.priority });
+      title: body?.title, message: body?.message, transcript: body?.transcript, priority: body?.priority, dueAt });
     authStore().audit({ user: check.user, visitId: encounterId, action: 'tasks.create', result: 'allowed', detail: `task:${task.id};recipient:${recipient.id}` });
     return Response.json({ task }, { status: 201, headers: { 'Cache-Control': 'no-store' } });
   } catch (error) { return failure(error); }

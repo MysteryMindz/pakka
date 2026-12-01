@@ -1,3 +1,4 @@
+import { formHelp, isFormQuestion } from '@/domain/form-help';
 import { randomUUID } from 'node:crypto';
 import { guard } from '@/server/auth';
 import { aiProvider } from '@/server/providers';
@@ -50,6 +51,10 @@ export async function POST(request: Request, context: Context): Promise<Response
   const section = found.template.sections.find(item => item.id === body.sectionId);
   if (!section) return Response.json({ error: 'Unknown section.' }, { status: 422, headers: noStore });
   const fieldId = typeof body.fieldId === 'string' && section.fields.some(field => field.id === body.fieldId) ? body.fieldId : null;
+  // A question about the form ("next of kin ka matlab kya hai?") gets an explanation, and nothing is filled from it.
+  if (isFormQuestion(exactText)) {
+    return Response.json({ proposals: [], help: formHelp(exactText, language, section.fields, fieldId), warning: null, extractor: 'rules' }, { headers: noStore });
+  }
   const candidate = fieldId && typeof body.candidate === 'string' && body.candidate.length <= 80 ? body.candidate : null;
   const target = { fieldId, candidate };
   const rules = extractAnswers(section, exactText, language, target);

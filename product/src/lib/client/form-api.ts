@@ -19,6 +19,8 @@ export interface TurnResult {
   proposals?: FieldProposal[];
   consent?: 'agreed' | 'declined' | 'unsure';
   warning: { message: string; alertId: string | null } | null;
+  /** The patient asked about the question: an explanation to show and read out. Nothing was filled. */
+  help?: { text: string; language: LanguageCode; draft: boolean; fieldId: string | null };
   extractor: 'claude' | 'groq' | 'sarvam' | 'rules';
 }
 

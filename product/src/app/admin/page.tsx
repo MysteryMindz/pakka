@@ -1,3 +1,4 @@
+import PrintMenu from '@/components/print/PrintMenu';
 import Link from 'next/link';
 import Forbidden from '@/components/Forbidden';
 import Icon from '@/components/Icon';
@@ -13,7 +14,8 @@ export default async function AdminPage() {
   return <main className="shell wide">
     <PageHeader eyebrow="Administrator" title="Accounts and audit"
       lead="Staff accounts, the hospital’s published content, who opened which record, and erasing a visit."
-      actions={<Link className="ui-button secondary" href="/admin/poster"><Icon name="qr" />Print the entrance QR poster</Link>} />
+      actions={<><Link className="ui-button secondary" href="/admin/poster"><Icon name="qr" />Print the entrance QR poster</Link>
+        <PrintMenu items={[{ href: '/print/audit', label: 'Print the audit log' }]} /></>} />
     <StaffGate roles={['admin']}><AdminConsole /></StaffGate>
   </main>;
 }

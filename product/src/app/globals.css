@@ -48,6 +48,13 @@ select { display: block; margin: 10px 0 18px; padding: 12px; border: 1px solid #
 .board-card { padding: 18px; border: 1px solid #DCCDAF; border-radius: 12px; background: #F3ECDD; }
 .board-card h2 { margin-top: 0; }
 .board-card strong { font-size: 1.5rem; }
+.board-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 14px; }
+.board-calling { display: flex; align-items: baseline; flex-wrap: wrap; gap: 14px; margin: 0 0 16px; padding: 18px 22px; border-radius: 16px; background: #1F3D2B; color: #F6F1E7; animation: boardCall 1.6s cubic-bezier(.2,.8,.2,1); }
+.board-calling strong { font-size: clamp(2.2rem, 7vw, 4rem); letter-spacing: .02em; }
+.board-calling span { font-size: 1.3rem; }
+.board-calling-label { font-size: .85rem !important; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; opacity: .8; }
+@keyframes boardCall { 0% { transform: scale(.96); box-shadow: 0 0 0 0 rgba(124,58,237,.6); } 40% { transform: scale(1.01); box-shadow: 0 0 0 18px rgba(124,58,237,0); } 100% { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .board-calling { animation: none; } }
 .alert-list { list-style: none; padding: 0; }
 .alert-list li { margin: 12px 0; padding: 18px; border: 2px solid #a43a32; border-radius: 10px; background: #fff3f1; }
 .alert-list small { display: block; color: #725650; }
@@ -389,7 +396,8 @@ input.poster-address { display: block; width: 100%; margin: 10px 0 8px; padding:
 @media print {
   @page { size: A4 portrait; margin: 12mm; }
   :root { background: #fff; }
-  body * { visibility: hidden; }
+  /* Only on the poster page: everything else hidden. (Unscoped, this blanked every other page's printout.) */
+  body:has(.poster) * { visibility: hidden; }
   .poster, .poster * { visibility: visible; }
   .poster { position: absolute; inset: 0 0 auto; max-width: none; margin: 0; border: 0; padding: 0; }
   .poster-code img, .poster-code-empty { width: 85mm; height: 85mm; }
@@ -560,3 +568,94 @@ button.accent-button:disabled { box-shadow: none; transform: none; }
 .hands-free input { width: 20px; height: 20px; margin: 0; flex: none; accent-color: #1F3D2B; }
 .auto-send { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 8px 0; padding: 10px 12px; border-radius: 10px; background: #FFF1CD; color: #7A5600; font-weight: 600; }
 .auto-send button { margin: 0; }
+.medicine-draft { margin-top: 10px; padding: 10px 12px; border-radius: 10px; border: 1px dashed #B79B62; background: #FBF6EA; }
+.medicine-draft p { margin: 0 0 6px; }
+.med-reminders { margin: 18px 0; padding: 16px; border-radius: 14px; border: 1px solid #DCCDAF; background: #fff; }
+.med-reminders-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.med-reminders-head h3 { margin: 0; }
+.med-slots { margin: 10px 0 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+.med-slots li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 10px; border-radius: 10px; background: #F6F1E7; }
+.med-slots li.is-due { background: #FFF1D6; outline: 2px solid #C98A00; }
+.med-slots li.is-taken { opacity: .7; }
+.med-due { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 10px; padding: 10px; border-radius: 10px; background: #FFF8E8; }
+.med-due p { margin: 0; flex-basis: 100%; font-weight: 700; }
+.followup-call { display: grid; gap: 12px; }
+.followup-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.followup-head h2 { margin: 0 0 4px; }
+.followup-live { display: grid; gap: 10px; padding: 14px; border-radius: 12px; background: #F3ECDD; }
+.followup-ring { display: flex; gap: 6px; margin: 0; }
+.followup-ring span { width: 10px; height: 10px; border-radius: 50%; background: #1F3D2B; animation: ring 1.2s infinite ease-in-out; }
+.followup-ring span:nth-child(2) { animation-delay: .15s; } .followup-ring span:nth-child(3) { animation-delay: .3s; }
+@keyframes ring { 0%, 100% { opacity: .25; transform: scale(.8); } 50% { opacity: 1; transform: scale(1.15); } }
+@media (prefers-reduced-motion: reduce) { .followup-ring span { animation: none; } }
+.followup-type { display: flex; gap: 8px; }
+.followup-type input { flex: 1; min-height: 40px; padding: 0 10px; border-radius: 10px; border: 1px solid #DCCDAF; font: inherit; }
+.followup-answers { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
+.followup-answers em { font-style: normal; font-weight: 700; }
+.followup-answers small { color: #55635A; }
+.followup-answers .flag-urgent em { color: #A32D2D; }
+.followup-answers .flag-attention em { color: #8A5A00; }
+.followup-result { margin: 0; padding: 10px 12px; border-radius: 10px; background: #EEF5EF; font-weight: 700; }
+/* Live caption while the microphone is on: the words heard so far and a level meter, on every screen. */
+.mic-live { position: fixed; left: 50%; bottom: 22px; z-index: 70; transform: translateX(-50%); display: flex; align-items: center; gap: 12px;
+  width: max-content; max-width: min(720px, calc(100vw - 24px)); padding: 10px 12px 10px 16px; border-radius: 999px;
+  background: #1F3D2B; color: #F6F1E7; box-shadow: 0 14px 40px rgba(10, 30, 20, .35); animation: micLiveIn .25s cubic-bezier(.2, .8, .2, 1); }
+.mic-live-meter { display: flex; align-items: center; gap: 3px; height: 26px; flex: none; }
+.mic-live-meter i { width: 4px; height: 100%; border-radius: 3px; background: #A78BFA; transform-origin: center; transition: transform .08s linear; }
+.mic-live-words { font-size: 1rem; line-height: 1.35; max-height: 4.1em; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
+.mic-live-stop { flex: none; width: 34px; height: 34px; border: 0; border-radius: 50%; background: #A32D2D; color: #fff; font-size: .8rem; cursor: pointer; }
+@keyframes micLiveIn { from { opacity: 0; transform: translate(-50%, 10px); } to { opacity: 1; transform: translateX(-50%); } }
+@media (prefers-reduced-motion: reduce) { .mic-live { animation: none; } .mic-live-meter i { transition: none; } }
+@media (max-width: 600px) { .mic-live { bottom: 84px; border-radius: 18px; } }
+/* The live caption bar shows the words; the button itself just says Stop. */
+.mic-button .mic-status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* Printing any page: the page itself, without the menu, the assistant, live captions or buttons. */
+@media print {
+  .app-bar, .site-header, [class*='launcher'], #pakka-assistant, [class*='watch'], .mic-live, .print-hide, .page-actions,
+  button, .visit-steps { display: none !important; }
+  .app-content, .app-frame { margin: 0 !important; padding: 0 !important; }
+  .shell { max-width: none !important; padding: 0 !important; }
+  body { background: #fff !important; }
+  .panel { box-shadow: none !important; break-inside: avoid; }
+  a { color: inherit; text-decoration: none; }
+}
+
+/* ABHA and records from other hospitals (simulated exchange). */
+.health-id { display: grid; gap: 14px; }
+.health-id-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.health-id-head h2 { margin: 0 0 4px; }
+.health-id-badge { display: grid; margin: 0; padding: 8px 14px; border-radius: 12px; background: #1F3D2B; color: #F6F1E7; font-size: .9rem; }
+.health-id-badge span { font-size: .78rem; opacity: .8; }
+.health-id-link form, .health-id-request { display: grid; gap: 8px; }
+.health-id-link details { margin-top: 10px; }
+.health-id-link summary { cursor: pointer; font-weight: 700; color: #1F3D2B; }
+.health-id-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; }
+.health-id-row input, .health-id-row select { min-height: 42px; padding: 0 10px; border-radius: 10px; border: 1px solid #DCCDAF; font: inherit; background: #fff; }
+.health-id-row label { display: grid; gap: 4px; font-weight: 600; font-size: .9rem; }
+.health-id-row .grow { flex: 1 1 220px; }
+.health-id-row .grow input { width: 100%; }
+.health-id-types { display: flex; flex-wrap: wrap; gap: 6px 14px; }
+.health-id-types label { display: inline-flex; align-items: center; gap: 6px; }
+.health-id-request { padding: 14px; border-radius: 12px; background: #F3ECDD; }
+.health-id-request p { margin: 0; }
+.health-id-consents { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+.health-id-consents li { display: grid; gap: 8px; padding: 12px 14px; border-radius: 12px; border: 1px solid #DCCDAF; background: #fff; }
+.health-id-consents li.is-granted { border-color: #0C5D3C; }
+.health-id-consents li.is-requested { border-style: dashed; }
+.health-id-status { margin-left: 8px; padding: 2px 8px; border-radius: 999px; background: #F3ECDD; font-size: .8rem; font-weight: 700; }
+.is-granted .health-id-status { background: #D7EFE1; color: #0C5D3C; }
+.is-denied .health-id-status, .is-revoked .health-id-status { background: #FBE3DF; color: #A32D2D; }
+.health-id-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.health-id-actions .mic-button { margin-top: 0; min-height: 44px; padding: 8px 16px; font-size: 1rem; }
+.health-id-records h3 { margin: 12px 0 6px; font-size: 1rem; }
+.health-id-list { margin: 0; padding-left: 20px; display: grid; gap: 10px; }
+.health-id-list p { margin: 0 0 4px; }
+.health-id-message { margin: 0; padding: 8px 12px; border-radius: 10px; background: #EEF5EF; }
+.patient-consents { border: 2px solid #1F3D2B; }
+.patient-consents h2 { margin-top: 0; }
+.patient-consent-ask { display: grid; gap: 10px; padding: 14px; border-radius: 12px; background: #FFF8E8; }
+.patient-consent-ask p { margin: 0; font-size: 1.1rem; line-height: 1.5; }
+.patient-consent-buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.patient-consent-buttons .mic-button { margin-top: 0; min-height: 48px; }
+.patient-consent-allowed { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 10px 0 0; }

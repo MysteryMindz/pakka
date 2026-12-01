@@ -76,6 +76,7 @@ export default function VoiceForm({ template, visitId }: { template: FormTemplat
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
   const [warning, setWarning] = useState('');
+  const [help, setHelp] = useState<{ text: string; draft: boolean } | null>(null);
   const [voiceOn, setVoiceOn] = useState(false);
   // Hands-free (shared with registration): Pakka listens after reading each question, no tap needed.
   const [handsFree, setHandsFree] = useState(() => {
@@ -191,6 +192,17 @@ export default function VoiceForm({ template, visitId }: { template: FormTemplat
       const result = await formTurn(visitId, template.id, { sectionId: section.id, fieldId: current?.fieldId ?? null, candidate: current?.candidate ?? null,
         language, exactText: text, actionId: newActionId() });
       if (result.warning) { setWarning(result.warning.message); return; }
+      if (result.help) {
+        // An explanation, not an answer: read it out, then ask the same question again.
+        setHelp(result.help);
+        if (info) void speak(result.help.text, info).then(async spoken => {
+          if (spoken === 'blocked' || spoken === 'cancelled') return;
+          await waitUntilSilent();
+          if (handsFree && question) { await speak(question, info); await waitUntilSilent(); setListenToken(value => value + 1); }
+        });
+        return;
+      }
+      setHelp(null);
       setLastSaid(text);
       setSectionAsked(true);
       apply(result.proposals ?? [], text, source, current);
@@ -293,6 +305,8 @@ export default function VoiceForm({ template, visitId }: { template: FormTemplat
   const banner = <>
     {staff && <p className={styles.helping} role="note">{t('helping')}</p>}
     {warning && <div className={styles.warning} role="alert">{warning}</div>}
+    {help && <div className={styles.help} role="status"><span aria-hidden="true">💡</span><p>{help.text}{help.draft && <span className="draft-badge">draft</span>}</p>
+      <button type="button" aria-label="Close" onClick={() => setHelp(null)}>×</button></div>}
     {notice && <p className={styles.notice} role="status">{notice}</p>}
   </>;
 

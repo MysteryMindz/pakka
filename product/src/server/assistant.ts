@@ -7,6 +7,7 @@
 import * as z from 'zod/v4';
 import { evaluateClaim } from '../domain/claims';
 import { formStatus, formTemplate } from '../domain/forms';
+import { normalizeSpokenIds, retarget, SAYS_CANCEL, SAYS_MAKE_URGENT, splitRequests, spokenCorrection } from '../domain/spoken';
 import { parseTaskCommand, visitIdIn, withoutVisitId, type TaskRecipient } from '../domain/task-routing';
 import { parseVitals, type VitalReading } from '../domain/vitals';
 import { visitAge } from './vitals-http';
@@ -21,29 +22,47 @@ import { formStore } from './form-store';
 import { aiProvider } from './providers';
 import { registrationService } from './registration-demo';
 import { indiaDay } from './registration-service';
+import { callToken, claimByVoice, handover, intentOf, myWork, nearestCases, reminder, search } from './assistant-skills';
+import { PRINT_PAGES, PRINT_ROLES, SAYS_PRINT, type PrintKind } from './print';
 
 export type AssistantAction =
   | { kind: 'open'; path: string; label: string }
   | { kind: 'task'; visitId: string; recipient: { id: string; name: string; role: string }; title: string; message: string; priority: 'normal' | 'urgent'; label: string }
   | { kind: 'assign'; visitId: string; role: CareTeamRole; user: { id: string; name: string }; label: string }
   /** Readings the nurse or doctor said, checked by the vitals parser; saved through the vitals API on one tap. */
-  | { kind: 'vitals'; visitId: string; exactText: string; readings: VitalReading[]; urgent: boolean; label: string };
+  | { kind: 'vitals'; visitId: string; exactText: string; readings: VitalReading[]; urgent: boolean; label: string }
+  /** A task to yourself that Pakka speaks when it falls due. */
+  | { kind: 'reminder'; visitId: string; message: string; dueInMinutes: number; label: string }
+  /** Call the next token in a department; the token board announces it. */
+  | { kind: 'call_next'; departmentCode: string; expectedRevision: number; token: string; room: string; label: string };
 
-export interface AssistantReply { reply: string; actions: AssistantAction[]; provider: string }
+/**
+ * What the screen remembers between requests, so a follow-up can leave things out: "send that to the nurse",
+ * "make it urgent", "95 nahi, 85", "same for IPD-002". Everything in it is checked again like a new request.
+ */
+export interface AssistantMemory { visitId?: unknown; reply?: unknown; last?: unknown }
+
+export interface AssistantReply { reply: string; actions: AssistantAction[]; provider: string; memory: { visitId: string | null } }
 
 type Role = SessionUser['role'];
 const STAFF: readonly Role[] = ['doctor', 'nurse', 'desk', 'admin'];
 
 /** Pages the assistant may open, and who may open them. `{id}` is the case. */
 const PAGES: { key: string; path: string; label: string; roles: readonly Role[]; words: RegExp }[] = [
-  { key: 'admission_form', path: '/forms/admission/{id}', label: 'Admission form', roles: ['nurse', 'desk', 'doctor'], words: /\b(admission )?form\b/i },
+  { key: 'health_records', path: '/doctor/{id}#health-id', label: 'ABHA records', roles: ['doctor'], words: /(abha|health id|past records?|old records?|previous records?|medical history|purane? records?|purani report|history)|पुराने रिकॉर्ड|மருத்துவ வரலாறு/iu },
+  { key: 'health_records_nurse', path: '/nurse/visit/{id}#health-id', label: 'ABHA records', roles: ['nurse'], words: /(abha|health id|past records?|old records?|previous records?|medical history|purane? records?|purani report|history)|पुराने रिकॉर्ड|மருத்துவ வரலாறு/iu },
+  { key: 'bedside', path: '/doctor/{id}?bedside=1#bridge', label: 'Bedside interpreter', roles: ['doctor'], words: /\b(interpreter|translat\w*|bedside|anuvad)\b|अनुवाद|மொழிபெயர்/iu },
+  { key: 'admission_form', path: '/forms/admission/{id}', label: 'Admission form', roles: ['nurse', 'desk', 'doctor'], words: /\b(admission )?form\b|\bpadivam\b|फॉर्म|படிவம்/iu },
   { key: 'claim_desk', path: '/desk/{id}', label: 'Claim desk', roles: ['desk', 'admin'], words: /\b(claim|desk|checklist)\b/i },
   { key: 'doctor_case', path: '/doctor/{id}', label: 'Doctor review', roles: ['doctor', 'admin'], words: /\b(doctor|care plan|sign[- ]?off)\b/i },
   { key: 'nurse_case', path: '/nurse/visit/{id}', label: 'Nurse case and vitals', roles: ['nurse', 'doctor', 'admin'], words: /\b(vitals|nurse)\b/i },
-  { key: 'tasks_case', path: '/tasks?visit={id}', label: 'Tasks for this case', roles: STAFF, words: /\btasks?\b/i },
-  { key: 'tasks', path: '/tasks', label: 'Tasks', roles: STAFF, words: /\b(tasks?|inbox)\b/i },
+  { key: 'tasks_case', path: '/tasks?visit={id}', label: 'Tasks for this case', roles: STAFF, words: /\btasks?\b|टास्क|பணிகள்/iu },
+  { key: 'tasks', path: '/tasks', label: 'Tasks', roles: STAFF, words: /\b(tasks?|inbox)\b|टास्क|பணிகள்/iu },
+  { key: 'rounds', path: '/doctor/rounds', label: 'Voice ward rounds', roles: ['doctor', 'admin'], words: /\brounds?\b|राउंड|சுற்று/iu },
   { key: 'worklist', path: '/doctor', label: 'My patients', roles: ['doctor', 'admin'], words: /\b(worklist|my patients)\b/i },
-  { key: 'queue', path: '/nurse', label: 'Queue and alerts', roles: ['nurse', 'desk', 'admin'], words: /\b(queue|alerts?)\b/i },
+  { key: 'queue', path: '/nurse', label: 'Queue and alerts', roles: ['nurse', 'desk', 'admin'], words: /\b(queue|alerts?)\b|வரிசை/iu },
+  { key: 'board', path: '/board', label: 'Token board', roles: STAFF, words: /\b(token )?board\b/i },
+  { key: 'voice', path: '/voice', label: 'Voice log and impact', roles: STAFF, words: /\bvoice (log|activity|dashboard|impact)\b|\bimpact\b/i },
   { key: 'admin', path: '/admin', label: 'Accounts and audit', roles: ['admin'], words: /\b(accounts?|audit|admin)\b/i },
   { key: 'poster', path: '/admin/poster', label: 'Entrance QR poster', roles: ['admin'], words: /\b(poster|qr)\b/i },
   { key: 'register', path: '/h/demo-ggh/register', label: 'Voice registration', roles: STAFF, words: /\bregist(er|ration)\b/i },
@@ -59,12 +78,14 @@ function visitFromToken(text: string): string | null {
   return null;
 }
 
-export function visitFrom(text: string, currentPath: string | null): string | null {
-  const said = visitIdIn(text);
+export function visitFrom(text: string, currentPath: string | null, remembered: string | null = null): string | null {
+  const words = normalizeSpokenIds(text);
+  const said = visitIdIn(words);
   if (said) return visitIdForMode(said, dataMode());
-  const token = visitFromToken(text);
+  const token = visitFromToken(words);
   if (token) return token;
-  return currentPath?.match(/\/((?:SYN-)?(?:OPD|IPD)-[A-Za-z0-9-]+)/)?.[1] ?? null;
+  // The case talked about a moment ago ("send that to the nurse"), else the case on the page.
+  return remembered ?? currentPath?.match(/\/((?:SYN-)?(?:OPD|IPD)-[A-Za-z0-9-]+)/)?.[1] ?? null;
 }
 
 function pagesFor(role: Role, visitId: string | null) {
@@ -107,7 +128,8 @@ function caseSummary(facts: CaseFacts): string {
 
 // ---- Checking proposed actions --------------------------------------------------------------------------------
 
-type Proposed = { kind?: unknown; path?: unknown; visitId?: unknown; recipientId?: unknown; message?: unknown; priority?: unknown; role?: unknown; userId?: unknown; exactText?: unknown };
+type Proposed = { kind?: unknown; path?: unknown; visitId?: unknown; recipientId?: unknown; message?: unknown; priority?: unknown; role?: unknown; userId?: unknown; exactText?: unknown;
+  dueInMinutes?: unknown; departmentCode?: unknown; expectedRevision?: unknown; token?: unknown; room?: unknown };
 
 /** A person by id, or (from an AI) by their exact username or name. */
 const person = (staff: TaskRecipient[], value: unknown) => typeof value !== 'string' ? undefined
@@ -120,6 +142,12 @@ function checkAction(raw: Proposed, user: SessionUser, visitId: string | null, s
     const page = pagesFor(user.role as Role, visitId).find(item => item.path === raw.path);
     return page ? { kind: 'open', path: page.path, label: `Open ${page.label}${page.path.includes('IPD-') ? ` for ${visitId}` : ''}` } : null;
   }
+  // Calling a token is checked against the live queue: only the one who is next, at the queue's current revision.
+  if (raw.kind === 'call_next' && typeof raw.departmentCode === 'string' && /^[A-Z]{2,4}$/.test(raw.departmentCode)) {
+    const next = registrationService().queue(raw.departmentCode).waiting[0];
+    if (!next || next.token !== raw.token || typeof raw.expectedRevision !== 'number') return null;
+    return { kind: 'call_next', departmentCode: raw.departmentCode, expectedRevision: raw.expectedRevision, token: next.token, room: next.room, label: `Call token ${next.token} to ${next.room}` };
+  }
   // Every case id goes through the same reading ("IPD-001" is the synthetic SYN-IPD-001).
   const target = typeof raw.visitId === 'string' && raw.visitId.trim() ? visitFrom(raw.visitId, null) : visitId;
   if (!visitId || target !== visitId || !demoService().get(target)) return null;
@@ -131,6 +159,13 @@ function checkAction(raw: Proposed, user: SessionUser, visitId: string | null, s
     const shown = parse.readings.map(reading => `${VITAL_NAMES[reading.kind] ?? reading.kind} ${reading.value} ${reading.unit}${reading.flag === 'urgent' ? ' (urgent)' : ''}`).join(', ');
     return { kind: 'vitals', visitId: target, exactText, readings: parse.readings, urgent: parse.urgent,
       label: `Save vitals for ${target}: ${shown}${parse.urgent ? '. Urgent readings alert the nurse and doctor.' : ''}` };
+  }
+  if (raw.kind === 'reminder') {
+    const message = typeof raw.message === 'string' ? raw.message.trim().slice(0, 300) : '';
+    const minutes = raw.dueInMinutes;
+    if (!message || typeof minutes !== 'number' || !Number.isInteger(minutes) || minutes < 1 || minutes > 1440) return null;
+    const when = minutes % 60 === 0 ? `${minutes / 60} hour${minutes === 60 ? '' : 's'}` : `${minutes} minute${minutes === 1 ? '' : 's'}`;
+    return { kind: 'reminder', visitId: target, message, dueInMinutes: minutes, label: `Remind you in ${when} about ${target}: “${message}”` };
   }
   if (raw.kind === 'task') {
     const recipient = person(staff, raw.recipientId);
@@ -153,7 +188,9 @@ function checkAction(raw: Proposed, user: SessionUser, visitId: string | null, s
 
 // ---- Without AI: rules for the common requests -----------------------------------------------------------------
 
-const TASK_REQUEST = /\b(?:send|forward|ask|tell|remind|ping|notify|message)\b[\s\S]*\bto\b|\b(?:create|make|write|add|raise|new)\b.{0,20}\b(?:task|reminder)\b/i;
+const TASK_REQUEST = /\b(?:send|forward|ask|tell|remind(?!\s+me\b)|ping|notify|message)\b[\s\S]*\bto\b|\b(?:create|make|write|add|raise|new)\b.{0,20}\btask\b|\b(?:tell|inform|notify|ping|ask)\s+(?:the\s+|our\s+)?(?:doctor|nurse|desk|mitra|dr|sister)\b|\b(?:doctor|nurse|desk|mitra|sister)\s+(?:ko|kku|ukku)\s+(?:bhejo|bhej do|bhejiye|batao|bata do|bolo|bol do|anuppu|sollu)\b|\b\w+\s+ko\s+(?:bhejo|bhej do|bhejiye)\b|को\s+(?:भेजो|भेज दो|बताओ|बता दो)|(?:க்கு|கிட்ட)\s*(?:அனுப்பு|சொல்லு)/iu;
+/** Hinglish and Tamil routing words left in a task's message ("… nurse ko bhejo"). */
+const ROUTING_TAIL = /\s*\b(?:ko|kku|ukku)?\s*\b(?:bhejo|bhej do|bhejiye|batao|bata do|bolo|bol do|anuppu|sollu)\b|\s*को\s*(?:भेजो|भेज दो|बताओ|बता दो)|\s*(?:க்கு|கிட்ட)?\s*(?:அனுப்பு|சொல்லு)/giu;
 const VITALS_WORDS = /\b(?:vitals?|bp|blood pressure|pulse|spo2|sp o2|oxygen|temperature|temp|sugar|weight|breathing rate)\b/i;
 
 /** Questions about changing a task that was already sent: Pakka has no task editing, so say what does exist. */
@@ -177,8 +214,11 @@ function byRules(text: string, user: SessionUser, visitId: string | null, staff:
     const parsed = parseTaskCommand(text, staff.filter(item => item.id !== user.id));
     // Every task belongs to a case. Without one, ask, rather than letting an AI guess (or say it doesn't know).
     if (parsed.status === 'ready' && !(visitId ?? parsed.encounterId)) return { reply: `Which case is this for? Ask from the patient’s page, or name the case, for example: “${text.replace(/[.?!\s]+$/, '')} for IPD-001”.`, actions: [], final: true };
-    if (parsed.status === 'ready') return { reply: 'Here is the task. Check it, then tap to send.', actions: [{ kind: 'task', visitId: visitId ?? parsed.encounterId, recipientId: parsed.recipient.id,
-      message: parsed.message, priority: parsed.priority }] };
+    if (parsed.status === 'ready') {
+      const message = parsed.message.replace(ROUTING_TAIL, '').replace(/\s+(?:ka|ki|ke)$/i, '').replace(/\s+/g, ' ').trim() || parsed.message;
+      return { reply: 'Here is the task. Check it, then tap to send.', actions: [{ kind: 'task', visitId: visitId ?? parsed.encounterId, recipientId: parsed.recipient.id,
+        message, priority: parsed.priority }] };
+    }
     return { reply: parsed.problem, actions: [] };
   }
   // "Assign IPD-001 to Dr Meera", "make Anu the Mitra": the person named, when they can hold that role.
@@ -196,16 +236,18 @@ function byRules(text: string, user: SessionUser, visitId: string | null, staff:
   // "Fill the admission form": it opens the form. The patient's own answers are never filled in for them.
   // English, Hinglish and Hindi command words, so "admission form kholo IPD-002 ka" works without an AI key too.
   // (Devanagari needs no \b: JavaScript word boundaries only see Latin letters.)
-  const filling = /\b(?:fill|complete|continue|start|bharo|bhariye|bhar do)\b|भरो|भरिए/i.test(text);
-  if (filling || /\b(open|go to|show|take me|kholo|kholiye|khol do|dikhao|dikhaiye|dikha do|le chalo)\b|खोलो|खोलिए|दिखाओ|दिखाइए/i.test(text)) {
+  const filling = /\b(?:fill|complete|continue|bharo|bhariye|bhar do|nirappu)\b|भरो|भरिए|நிரப்பு/iu.test(text);
+  if (filling || /\b(open|go to|show|take me|start|kholo|kholiye|khol do|dikhao|dikhaiye|dikha do|le chalo|shuru karo|thira|thirakavum|kaattu|kaamni)\b|खोलो|खोलिए|दिखाओ|दिखाइए|शुरू करो|திற|காட்டு|காமி|தொடங்கு/iu.test(text)) {
     const page = pagesFor(user.role as Role, visitId).find(item => item.words.test(text));
     if (page) return { reply: filling && page.key === 'admission_form'
       ? 'Opening the admission form. The patient speaks their own answers there; I can’t fill them in.' : `Opening ${page.label}.`, actions: [{ kind: 'open', path: page.path }] };
     return { reply: 'Which page? For example: open the admission form for IPD-002.', actions: [] };
   }
   if (facts) return { reply: caseSummary(facts), actions: [] };
-  return { reply: 'I can open pages, prepare tasks, save vitals you say, assign cases and tell you what is missing on a case. Try: “What is missing on IPD-001?”', actions: [] };
+  return { reply: HELP_REPLY, actions: [] };
 }
+
+const HELP_REPLY = 'I can tell you what is missing on a case, read your tasks and alerts, find a patient, give a shift handover, open pages, prepare tasks, vitals, reminders and assignments, and call the next token. Try: “What is missing on IPD-001?” or “read my tasks”.';
 
 // ---- With AI ----------------------------------------------------------------------------------------------------
 
@@ -227,8 +269,33 @@ Reply with JSON only, exactly this shape:
 
 const ReplySchema = z.object({ reply: z.string().max(1200), actions: z.array(z.record(z.string(), z.unknown())).max(5) });
 
-export async function runAssistant(user: SessionUser, text: string, currentPath: string | null): Promise<AssistantReply> {
-  const visitId = visitFrom(text, currentPath);
+/** The cards shown last time, as proposals again, so a follow-up can change them. They are re-checked like new ones. */
+function lastProposals(value: unknown): Proposed[] {
+  if (!Array.isArray(value)) return [];
+  return value.slice(0, 3).flatMap((item): Proposed[] => {
+    if (!item || typeof item !== 'object') return [];
+    const action = item as Record<string, unknown>;
+    const recipient = action.recipient as { id?: unknown } | undefined;
+    const assignee = action.user as { id?: unknown } | undefined;
+    switch (action.kind) {
+      case 'task': return [{ kind: 'task', visitId: action.visitId, recipientId: recipient?.id, message: action.message, priority: action.priority }];
+      case 'vitals': return [{ kind: 'vitals', visitId: action.visitId, exactText: action.exactText }];
+      case 'assign': return [{ kind: 'assign', visitId: action.visitId, role: action.role, userId: assignee?.id }];
+      case 'reminder': return [{ kind: 'reminder', visitId: action.visitId, message: action.message, dueInMinutes: action.dueInMinutes }];
+      default: return [];
+    }
+  });
+}
+
+/** "Send that to the nurse": "that" is what Pakka just said about the case. */
+const POINTER = /^(?:that|this|it|the same|ye|yeh|isko|usko|wo|woh|adhu|idhu|इसे|यह|वो|அது|இது)$/iu;
+const DEFAULT_TASK_MESSAGE = 'Please review the linked case and respond with the requested update.';
+
+export async function runAssistant(user: SessionUser, spokenText: string, currentPath: string | null, memory: AssistantMemory = {}): Promise<AssistantReply> {
+  const text = normalizeSpokenIds(spokenText).trim();
+  const remembered = typeof memory.visitId === 'string' && /^(?:SYN-)?(?:OPD|IPD)-[A-Za-z0-9-]{1,40}$/.test(memory.visitId) ? memory.visitId : null;
+  const previousReply = typeof memory.reply === 'string' ? memory.reply.slice(0, 400) : null;
+  const visitId = visitFrom(text, currentPath, remembered);
   const staff = staffList();
   const facts = visitId ? caseFacts(visitId) : null;
   const pages = pagesFor(user.role as Role, facts?.exists ? visitId : null);
@@ -239,14 +306,104 @@ export async function runAssistant(user: SessionUser, text: string, currentPath:
     // AI vitals must quote a contiguous part of the actual request before the normal parser checks them.
     if (fromAi && item.kind === 'vitals' && (typeof item.exactText !== 'string' || !sourceWords(item.exactText)
       || !sourceWords(text).includes(sourceWords(item.exactText)))) return null;
-    return checkAction(item, user, caseId, staff);
+    // An AI must stay on the case asked about; Pakka's own proposals carry the case they were made for.
+    const own = !fromAi && typeof item.visitId === 'string' ? visitFrom(item.visitId, null) : null;
+    return checkAction(item, user, own && demoService().get(own) ? own : caseId, staff);
   }).filter((item): item is AssistantAction => item !== null);
+  const done = (reply: string, actions: AssistantAction[], provider = 'rules'): AssistantReply => {
+    const used = actions.find((action): action is Extract<AssistantAction, { visitId: string }> => 'visitId' in action)?.visitId ?? caseId;
+    return { reply, actions: actions.slice(0, 3), provider, memory: { visitId: used } };
+  };
+
+  // A case said out loud that does not exist: ask, rather than act on another one.
+  const named = visitIdIn(text);
+  if (named && !caseId && /IPD-/.test(named)) {
+    const near = nearestCases(named);
+    return done(`I can’t find case ${named.replace(/^SYN-/, '')}.${near.length ? ` Did you mean ${near.join(' or ')}?` : ''}`, []);
+  }
+
+  // Follow-ups to the cards just shown: cancel, make it urgent, a corrected number, the same for another case.
+  const last = lastProposals(memory.last);
+  if (last.length) {
+    if (SAYS_CANCEL.test(text)) return done('Cancelled. Nothing was sent or saved.', []);
+    if (SAYS_MAKE_URGENT.test(text) && last.some(item => item.kind === 'task')) {
+      const changed = check(last.map(item => item.kind === 'task' ? { ...item, priority: 'urgent' } : item));
+      if (changed.length) return done('Marked urgent. Check it, then tap to send.', changed);
+    }
+    const fix = spokenCorrection(text);
+    if (fix && last.some(item => item.kind === 'vitals')) {
+      const pattern = new RegExp(`(?<![\\d.])${fix.from.replace('.', '\\.')}(?![\\d.])`);
+      const vitals = last.find(item => item.kind === 'vitals' && typeof item.exactText === 'string' && pattern.test(item.exactText));
+      if (!vitals) return done(`I couldn’t find ${fix.from} in the readings. Say the readings again.`, []);
+      // The other cards stay, and a task that quoted the old number quotes the new one.
+      const swap = (value: unknown) => typeof value === 'string' ? value.replace(pattern, fix.to) : value;
+      const changed = check(last.map(item => item === vitals ? { ...item, exactText: swap(item.exactText) } : item.kind === 'task' ? { ...item, message: swap(item.message) } : item));
+      const fixed = changed.some(item => item.kind === 'vitals');
+      return done(fixed ? `Changed ${fix.from} to ${fix.to}. Check, then tap to save.` : `With ${fix.to} the readings don’t check out. Say them again.`, fixed ? changed : []);
+    }
+    const again = retarget(text);
+    if (again && named && caseId) {
+      const changed = check(last.map(item => ({ ...item, visitId: caseId })));
+      if (changed.length) return done(`${again === 'repeat' ? 'The same' : 'Moved'} for ${caseId.replace(/^SYN-/, '')}. Check, then tap.`, changed);
+    }
+  }
+
+  // "IPD-001 ka care plan print karo", "print my handover", "print this": open the printout with the print dialog ready.
+  // Opening changes nothing, and the person still presses Print; each print is recorded in the audit log.
+  if (SAYS_PRINT.test(text)) {
+    const role = user.role as Role;
+    const fromPage = (path: string | null): PrintKind | null => !path ? null : path.startsWith('/doctor/') ? 'care_plan' : path.startsWith('/nurse/visit/') ? 'vitals'
+      : path.startsWith('/desk/') ? 'claim' : path.startsWith('/forms/') ? 'form' : path.startsWith('/tasks') ? 'handover' : path.startsWith('/admin') ? 'audit' : null;
+    const named = PRINT_PAGES.filter(page => page.words.test(text));
+    const chosen = named.find(page => PRINT_ROLES[page.kind].includes(role)) ?? (named.length ? null : PRINT_PAGES.find(page => page.kind === fromPage(currentPath)) ?? null);
+    if (!chosen) {
+      return done(named.length ? `Your role can’t print ${named[0].label.replace(/^Print (the |my )?/, '')}.`
+        : 'What should I print? For example: “print the care plan for IPD-001”, “print the vitals”, “print my handover”, or “print the token slip for GM-003”.', []);
+    }
+    if (!PRINT_ROLES[chosen.kind].includes(role)) return done(`Your role can’t print ${chosen.label.replace(/^Print (the |my )?/, '')}.`, []);
+    if (chosen.needsCase && !caseId) return done(`Which case? For example: “${chosen.label.toLowerCase()} for IPD-001”.`, []);
+    const path = `${chosen.path.replace('{id}', encodeURIComponent(caseId ?? ''))}?auto=1`;
+    return done(`Opening the printout. Check it, then press Print.`, [{ kind: 'open', path, label: `${chosen.label}${chosen.needsCase ? ` for ${caseId}` : ''}` }]);
+  }
+
+  // Questions answered straight from the record, and cards only Pakka's rules may prepare.
+  const skill = handover(user, text) ?? myWork(user, text) ?? (named ? null : search(user, text))
+    ?? reminder(text, caseId) ?? callToken(user, text) ?? claimByVoice(user, text, caseId);
+  if (skill) return done(skill.reply, check(skill.actions as Proposed[]));
+
+  // Several requests in one breath: "BP 150 by 95 for IPD-002 and tell the doctor".
+  const parts = splitRequests(text);
+  if (parts.length > 1) {
+    const intents = parts.map(part => intentOf(part, VITALS_WORDS, TASK_REQUEST));
+    if (intents.every(Boolean) && new Set(intents).size > 1) {
+      const actions: AssistantAction[] = [];
+      const notes: string[] = [];
+      let vitalsWords: string | null = null;
+      for (const part of parts) {
+        const partCase = visitFrom(part, null) ?? caseId;
+        const found = partCase && demoService().get(partCase) ? partCase : null;
+        const result = reminder(part, found) ?? callToken(user, part) ?? byRules(part, user, found, staff, null);
+        const proposals = (result.actions as Proposed[]).map(item => item.kind === 'task' && item.message === DEFAULT_TASK_MESSAGE && vitalsWords
+          ? { ...item, message: `Please review the vitals just recorded for ${(found ?? '').replace(/^SYN-/, '')}: ${vitalsWords}` } : item);
+        const checked = check(proposals);
+        const vitals = checked.find(item => item.kind === 'vitals');
+        if (vitals?.kind === 'vitals') vitalsWords = vitals.exactText;
+        if (checked.length) actions.push(...checked); else notes.push(result.reply);
+      }
+      if (actions.length) return done(`Here ${actions.length === 1 ? 'is 1 card' : `are ${actions.length} cards`}. Check each, then tap.${notes.length ? ` ${notes.join(' ')}` : ''}`, actions);
+    }
+  }
+
   // Known commands and case status come from the authenticated app, not an AI's account-status guess.
   const rules = byRules(text, user, caseId, staff, facts);
+  const bareMessage = (message: string) => message.replace(/[.!?]$/, '').replace(/^(?:ok(?:ay)?|so|then|and|haan|accha|achha|right)[,\s]+/i, '')
+    .replace(/^(?:please\s+)?(?:send|forward|share|pass)\s+/i, '').trim();
+  rules.actions = rules.actions.map(item => item.kind === 'task' && typeof item.message === 'string' && POINTER.test(bareMessage(item.message))
+    ? { ...item, message: previousReply && caseId ? `About ${caseId.replace(/^SYN-/, '')}: ${previousReply}` : DEFAULT_TASK_MESSAGE } : item);
   const ruleActions = check(rules.actions);
   // Only claim questions get the checklist summary: "is the patient ready for discharge?" is a clinical question.
-  if (ruleActions.length || rules.final || (facts &&/\b(missing|checklist|claim)\b/i.test(text))) {
-    return { reply: rules.reply, actions: ruleActions.slice(0, 3), provider: 'rules' };
+  if (ruleActions.length || rules.final || (facts && /\b(missing|checklist|claim|kami|kuraivu)\b|என்ன இல்லை|क्या कमी/iu.test(text))) {
+    return done(rules.reply, ruleActions);
   }
   let reply: string | null = null;
   let proposed: Proposed[] = [];
@@ -280,5 +437,5 @@ export async function runAssistant(user: SessionUser, text: string, currentPath:
   }
   // Something was proposed that this user may not do (or that does not exist): say so rather than show nothing.
   if (proposed.length && !actions.length) reply = `${reply} (I could not prepare that action: check the case, the person or your role.)`;
-  return { reply, actions: actions.slice(0, 3), provider };
+  return done(reply, actions, provider);
 }

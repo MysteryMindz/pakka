@@ -1,3 +1,6 @@
+import { patientBasics } from '@/server/print';
+import HealthIdPanel from '@/components/care/HealthIdPanel';
+import PrintMenu from '@/components/print/PrintMenu';
 import Link from 'next/link';
 import FormStatusPanel from '@/components/forms/FormStatusPanel';
 import { formTemplate } from '@/domain/forms';
@@ -7,6 +10,7 @@ import Forbidden from '@/components/Forbidden';
 import PageHeader from '@/components/PageHeader';
 import StaffGate from '@/components/StaffGate';
 import CareTeamPanel from '@/components/CareTeamPanel';
+import FollowupCall from '@/components/care/FollowupCall';
 import { guardPage } from '@/lib/page-guard';
 import { isInpatientVisit, isVisitId } from '@/lib/visit-id';
 import { dataMode } from '@/server/config';
@@ -25,9 +29,14 @@ export default async function NurseVisitPage({ params }: { params: Promise<{ id:
       eyebrow={label ? `${label.department} · ${label.room}` : `Visit ${id}`}
       title={label ? `${label.token} · Vitals` : 'Vitals'}
       lead="Say or type the readings, check them, then save."
-      actions={<Link className="ui-button secondary" href={`/token/${encodeURIComponent(id)}`}>Token status</Link>} />
+      actions={<><Link className="ui-button secondary" href={`/token/${encodeURIComponent(id)}`}>Token status</Link>
+        <PrintMenu items={[{ href: `/print/vitals/${encodeURIComponent(id)}`, label: 'Vitals chart' }, { href: `/print/summary/${encodeURIComponent(id)}`, label: 'Visit summary' },
+          { href: `/print/care-plan/${encodeURIComponent(id)}`, label: 'Care plan' }, ...(label ? [{ href: `/print/token/${encodeURIComponent(id)}`, label: 'Token slip' }] : []),
+          ...(isInpatientVisit(id) ? [{ href: `/print/form/admission/${encodeURIComponent(id)}`, label: 'Admission form' }] : [])]} /></>} />
     <StaffGate roles={['nurse', 'doctor', 'admin']}>
       <VitalsPanel visitId={id} canRecord />
+      {dataMode() === 'synthetic' && <HealthIdPanel visitId={id} patientLanguage={patientBasics(id)?.language ?? 'hi'} />}
+      {dataMode() === 'synthetic' && <FollowupCall visitId={id} />}
       {isInpatientVisit(id) && <CareTeamPanel visitId={id} />}
       {isInpatientVisit(id) && <FormStatusPanel template={formTemplate('admission')!} visitId={id} />}
       {dataMode() === 'synthetic' && id.startsWith('SYN-') && isInpatientVisit(id) && <ClaimCaseTimeline encounterId={id} />}
