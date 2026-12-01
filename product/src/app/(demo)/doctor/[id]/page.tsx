@@ -45,6 +45,7 @@ export default async function DoctorPage({ params, searchParams }: { params: Pro
         actions={<>
           <Link className="ui-button secondary" href={`/tasks?visit=${encodeURIComponent(id)}`}><Icon name="send" />Send task to staff</Link>
           {inpatient && synthetic && <Link className="ui-button secondary" href={`/case/${id}`}>Shared case record</Link>}
+          <Link className="ui-button secondary" href={`/history/${encodeURIComponent(id)}`}>🕘 History</Link>
           <PrintMenu items={[{ href: `/print/care-plan/${encodeURIComponent(id)}`, label: 'Care plan' }, { href: `/print/summary/${encodeURIComponent(id)}`, label: 'Visit summary' },
             { href: `/print/vitals/${encodeURIComponent(id)}`, label: 'Vitals chart' }, ...(inpatient ? [{ href: `/print/form/admission/${encodeURIComponent(id)}`, label: 'Admission form' }] : [])]} />
         </>} />

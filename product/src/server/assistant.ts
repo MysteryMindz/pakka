@@ -49,8 +49,9 @@ const STAFF: readonly Role[] = ['doctor', 'nurse', 'desk', 'admin'];
 
 /** Pages the assistant may open, and who may open them. `{id}` is the case. */
 const PAGES: { key: string; path: string; label: string; roles: readonly Role[]; words: RegExp }[] = [
-  { key: 'health_records', path: '/doctor/{id}#health-id', label: 'ABHA records', roles: ['doctor'], words: /(abha|health id|past records?|old records?|previous records?|medical history|purane? records?|purani report|history)|पुराने रिकॉर्ड|மருத்துவ வரலாறு/iu },
-  { key: 'health_records_nurse', path: '/nurse/visit/{id}#health-id', label: 'ABHA records', roles: ['nurse'], words: /(abha|health id|past records?|old records?|previous records?|medical history|purane? records?|purani report|history)|पुराने रिकॉर्ड|மருத்துவ வரலாறு/iu },
+  { key: 'history', path: '/history/{id}', label: 'Patient history', roles: STAFF, words: /\b(history|past visits?|previous visits?|earlier visits?|old visits?|purani visit|itihas)\b|इतिहास|வரலாறு/iu },
+  { key: 'health_records', path: '/doctor/{id}#health-id', label: 'ABHA records', roles: ['doctor'], words: /\b(abha|health id|other hospitals?|records? from other|outside records?|purane? records?|purani report)\b|पुराने रिकॉर्ड/iu },
+  { key: 'health_records_nurse', path: '/nurse/visit/{id}#health-id', label: 'ABHA records', roles: ['nurse'], words: /\b(abha|health id|other hospitals?|records? from other|outside records?|purane? records?|purani report)\b|पुराने रिकॉर्ड/iu },
   { key: 'bedside', path: '/doctor/{id}?bedside=1#bridge', label: 'Bedside interpreter', roles: ['doctor'], words: /\b(interpreter|translat\w*|bedside|anuvad)\b|अनुवाद|மொழிபெயர்/iu },
   { key: 'admission_form', path: '/forms/admission/{id}', label: 'Admission form', roles: ['nurse', 'desk', 'doctor'], words: /\b(admission )?form\b|\bpadivam\b|फॉर्म|படிவம்/iu },
   { key: 'claim_desk', path: '/desk/{id}', label: 'Claim desk', roles: ['desk', 'admin'], words: /\b(claim|desk|checklist)\b/i },

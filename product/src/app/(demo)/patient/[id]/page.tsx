@@ -18,7 +18,7 @@ export default async function PatientPage({ params }: { params: Promise<{ id: st
   if (!(await guardPage(['patient', 'doctor', 'nurse', 'desk', 'admin'], `/patient/${id}`, id)).allowed) return <Forbidden />;
   const label = visitLabel(id);
   return <main className="shell wide">
-    <div className="eyebrow">{label ? `${label.token} · ${label.department}` : 'My visit'}</div>
+    <div className="eyebrow">{label ? `${label.token} · ${label.department}` : 'My visit'} · <Link href={`/history/${encodeURIComponent(id)}`}>🕘 My history</Link></div>
     <StaffGate roles={['patient', 'doctor', 'nurse', 'desk', 'admin']}>
       {isInpatientVisit(id) && <PatientFormLink template={formTemplate('admission')!} visitId={id} />}
       <PatientConsents visitId={id} />

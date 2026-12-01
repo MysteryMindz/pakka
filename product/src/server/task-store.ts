@@ -175,6 +175,11 @@ export class TaskStore {
     return rows.map(row => this.toTask(row));
   }
 
+  /** Every task about one visit (for its history), newest first. Staff only; callers check the role. */
+  forEncounter(encounterId: string, limit = 50): StaffTask[] {
+    return (this.db.prepare('SELECT * FROM staff_tasks WHERE encounter_id = ? ORDER BY created_at DESC LIMIT ?').all(encounterId, limit) as TaskRow[]).map(row => this.toTask(row));
+  }
+
   get(id: string, user: SessionUser): StaffTask | null {
     const row = this.row(id);
     if (!row) return null;

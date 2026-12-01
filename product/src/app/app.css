@@ -287,3 +287,34 @@
 .is-urgent > .today-chip { background: #A32D2D; color: #fff; }
 .is-done > .today-chip { background: #D7EFE1; color: #0C5D3C; }
 @media (max-width: 600px) { .today-sections { grid-template-columns: 1fr; } }
+
+/* Patient history. */
+.history { display: grid; gap: 16px; }
+.history-patient { padding: 16px 18px; border-radius: 16px; background: #fff; border: 1px solid #E8DCC4; }
+.history-patient strong { font-size: 1.2rem; }
+.history-patient p { margin: 6px 0 0; }
+.history-tabs { display: flex; flex-wrap: wrap; gap: 6px; border-bottom: 1px solid #E8DCC4; }
+.history-tabs button { min-height: 42px; padding: 0 16px; border: 0; border-bottom: 3px solid transparent; background: none; color: var(--forest); font: inherit; font-weight: 700; cursor: pointer; }
+.history-tabs button[aria-selected='true'] { border-bottom-color: var(--forest); }
+.history-panel { padding: 16px 18px; border-radius: 16px; background: #fff; border: 1px solid #E8DCC4; }
+.history-timeline { margin: 0; padding: 0; list-style: none; display: grid; gap: 0; }
+.history-timeline li { display: grid; grid-template-columns: 32px 1fr; gap: 10px; padding: 10px 0; border-bottom: 1px dashed #EFE6D3; }
+.history-timeline li.is-urgent strong { color: #A32D2D; }
+.history-timeline p { margin: 0; }
+.history-icon { font-size: 1.2rem; }
+.history-detail { color: #2F4A39; margin-top: 2px !important; }
+.history-visits { margin: 0; padding: 0; list-style: none; display: grid; gap: 10px; }
+.history-visits li { padding: 12px 14px; border-radius: 12px; border: 1px solid #EFE6D3; }
+.history-visits li.is-current { border-color: var(--forest); }
+.history-visits p { margin: 6px 0 0; }
+.history-visit-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.history-visit-head a { margin-left: auto; font-weight: 700; }
+.history-chip { padding: 2px 8px; border-radius: 999px; background: #F3ECDD; font-size: .78rem; font-weight: 700; }
+.history-table-wrap { overflow-x: auto; }
+.history-table { width: 100%; border-collapse: collapse; }
+.history-table th, .history-table td { padding: 8px 10px; border-bottom: 1px solid #EFE6D3; text-align: left; vertical-align: top; }
+.history-table tr.is-urgent td { color: #A32D2D; font-weight: 600; }
+.history-plans { display: grid; gap: 14px; }
+.history-plans h3 { margin: 0 0 6px; font-size: 1rem; }
+.history-plans article { padding-bottom: 12px; border-bottom: 1px dashed #EFE6D3; }
+.history-consents { margin: 0; padding-left: 18px; display: grid; gap: 6px; }
