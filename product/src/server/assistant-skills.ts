@@ -2,6 +2,7 @@
 // "what's on my plate", "any urgent alerts", "where is Sunita Sharma", "which patients have SpO2 below 92",
 // a spoken shift handover, reminders, calling a token, and the claim-desk questions it must not answer by voice.
 // Each skill reads the record and prepares at most a card; nothing here changes data.
+import { transliterate } from '../domain/staff-english';
 import { parseVitals } from '../domain/vitals';
 import { reminderMessage, reminderMinutes } from '../domain/spoken';
 import type { SessionUser } from './auth-store';
@@ -137,7 +138,8 @@ export function search(user: SessionUser, text: string): SkillResult | null {
     if (wanted.length < 3 || /\b(?:form|page|tasks?|claim|desk|queue|board|pharmacy|lab|ward|toilet|room|opd|canteen|counter|billing)\b/i.test(wanted)) return null;
     const words = wanted.split(' ').filter(word => word.length >= 3);
     const matches = rows.filter(row => {
-      const names = [row.name, row.english?.name].filter(Boolean).map(name => name!.toLowerCase());
+      // The name as registered, plus its English spelling, so "Sunita Sharma" finds सुनीता शर्मा.
+      const names = [row.name, row.english?.name, row.name ? transliterate(row.name) : null].filter(Boolean).map(name => name!.toLowerCase());
       return names.some(name => words.every(word => name.includes(word)) || name.includes(wanted));
     });
     if (!matches.length) return { reply: `I can’t find “${wanted}” among today’s registered patients. Try the token number, for example GM-003.`, actions: [], final: true };

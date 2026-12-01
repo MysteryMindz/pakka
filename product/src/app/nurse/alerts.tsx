@@ -7,7 +7,7 @@ import { useLive } from '@/lib/client/use-live';
 import { useStaffUser } from '@/components/StaffGate';
 
 // Alerts raised inside a visit (for example from the hospital guide) name it; registration alerts come before a visit.
-type Alert = SafetyAlert & { encounterId?: string | null; source?: 'danger_phrase' | 'vitals' };
+type Alert = SafetyAlert & { encounterId?: string | null; source?: 'danger_phrase' | 'vitals'; english?: { text: string; method: 'ai' | 'rules'; complete: boolean } | null };
 
 export default function NurseAlerts() {
   const user = useStaffUser();
@@ -58,6 +58,7 @@ export default function NurseAlerts() {
     {pending.length ? <ul className="alert-list">{pending.map(alert => <li key={alert.id}>
       <strong>{alert.source === 'vitals' ? 'Urgent vitals: tell the doctor now' : 'Danger phrase: needs human review'}</strong>
       <p>Heard: “{alert.exactText}”</p>
+      {alert.english && <p className="hint">In English{alert.english.method === 'ai' ? ' (AI)' : alert.english.complete ? ' (word list)' : ' (partly translated: check with the patient)'}: “{alert.english.text}”</p>}
       <small>Received {new Date(alert.createdAt).toLocaleString()}{alert.encounterId ? <> · <Link href={`/patient/${encodeURIComponent(alert.encounterId)}`}>Open this patient&apos;s visit</Link></> : ' · at registration (no visit yet)'}</small>
       {canAcknowledge ? <button type="button" disabled={busy} onClick={() => acknowledge(alert)}>Acknowledge alert</button>
         : <p className="hint">Read-only: a nurse or doctor must attend to the patient and acknowledge this alert.</p>}

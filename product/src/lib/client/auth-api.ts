@@ -36,7 +36,7 @@ export interface WorklistVisit {
   intake?: { assistedBy: { name: string; role: string } | null; answeredBy: 'patient' | 'representative'; representative?: { name: string; relation: string } | null } | null;
   /** Set when the name or problem is not in English; `english` is an automatic translation, when one was possible. */
   language?: LanguageCode | null;
-  english?: { name: string | null; problem: string | null };
+  english?: { name: string | null; problem: string | null; method?: 'ai' | 'rules'; complete?: boolean };
 }
 
 const staffHome: Record<StaffRole, string> = { doctor: '/doctor', nurse: '/nurse', desk: '/nurse', admin: '/admin' };

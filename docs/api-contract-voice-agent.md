@@ -98,6 +98,21 @@ Server pages under `/print/…` (`care-plan/:id`, `summary/:id`, `vitals/:id`, `
 `handover`, `audit`). Each checks the role that may read the same data on screen, records `print.<kind>` (allowed or denied) in
 the access audit, and shows who printed it and when. `?auto=1` opens the browser's print dialog once the page is ready.
 
+## Today dashboard
+
+`GET /api/dashboard` (doctor, nurse, desk, admin) → `{ role, day, tiles, now, sections }`, read-only, built from the record:
+`tiles` are done-of-total counts per role (patients seen, care plans to publish, vitals taken, admission forms, safety alerts,
+tokens called, claims ready, tasks; admin adds staff accounts and voice requests), `now` lists urgent alerts and urgent or
+overdue tasks, and `sections` list what remains, each row with the `href` of the screen where it is done.
+
+## English for staff
+
+Patient names and complaints in Devanagari or Tamil reach staff screens **English first** with the patient's words kept
+beside them. `english.method` is `ai` (an AI translation, synthetic mode only) or `rules` (Pakka's own spelling of names
+and symptom word list, `domain/staff-english.ts`: no data leaves the server). `english.complete: false` means some words were
+not in the list. Applies to the worklist, the visit summary, voice rounds, safety alerts (`english` on each alert) and the
+dashboard.
+
 ## Live updates
 
 Unchanged events (`/api/events`), with one client rule: **screens that watch the same topics share one EventSource**.

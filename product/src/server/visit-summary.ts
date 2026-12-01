@@ -8,6 +8,14 @@ import type { AuthStore } from './auth-store';
 import type { RegistrationService } from './registration-service';
 import type { VisitService } from './visit-service';
 import type { VitalsService } from './vitals-service';
+import { staffEnglish } from './worklist-english';
+
+/** English first for staff, the patient's own words in brackets: "Sunita Sharma (सुनीता शर्मा)". */
+function forStaff(value: string, kind: 'name' | 'text'): string {
+  const english = staffEnglish(value, kind);
+  if (!english || english.text === value) return value;
+  return `${english.text}${english.complete ? '' : ' (partly translated)'} (said: ${value})`;
+}
 
 export type SummarySource = 'registration' | 'intake' | 'vitals' | 'alert' | 'previous_visit';
 export interface SummaryLine { text: string; source: SummarySource; exactText: string | null; flag: 'urgent' | 'attention' | null; }
@@ -55,12 +63,12 @@ export function visitSummary(id: string, services: { registration: RegistrationS
   const name = field('name');
   const age = field('age');
   const sex = field('sex');
-  if (name || age || sex) add([name?.value, age ? `${age.value} years` : null, sex?.value].filter(Boolean).join(', '), 'registration');
+  if (name || age || sex) add([name ? forStaff(name.value, 'name') : null, age ? `${age.value} years` : null, sex?.value].filter(Boolean).join(', '), 'registration');
   const problem = field('problem');
   const duration = field('duration');
-  if (problem) add(`Complaint: ${problem.value}${duration ? `, for ${duration.value}` : ''}.`, 'registration', [problem.exactText, duration?.exactText].filter(Boolean).join(' / ') || null);
+  if (problem) add(`Complaint: ${forStaff(problem.value, 'text')}${duration ? `, for ${forStaff(duration.value, 'text')}` : ''}.`, 'registration', [problem.exactText, duration?.exactText].filter(Boolean).join(' / ') || null);
   const location = field('location');
-  if (location) add(`From: ${location.value}.`, 'registration', location.exactText);
+  if (location) add(`From: ${forStaff(location.value, 'name')}.`, 'registration', location.exactText);
 
   const intake: Intake | null = services.registration.intakeFor(id);
   if (intake?.representative) {

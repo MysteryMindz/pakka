@@ -1,3 +1,4 @@
+import { staffEnglish } from '@/server/worklist-english';
 import { guard } from '@/server/auth';
 import { dataMode } from '@/server/config';
 import { registrationService } from '@/server/registration-demo';
@@ -8,7 +9,8 @@ export const runtime = 'nodejs';
 export function GET(request: Request): Response {
   const check = guard(request, { roles: ['nurse', 'doctor', 'admin'], action: 'safety_alert.list' });
   if ('response' in check) return check.response;
-  return Response.json(registrationService().listSafetyAlerts(), { headers: { 'Cache-Control': 'no-store' } });
+  // The patient's exact words stay as they were said; staff also get English (AI if already made, else the word list).
+  return Response.json(registrationService().listSafetyAlerts().map(alert => ({ ...alert, english: staffEnglish(alert.exactText, 'text') })), { headers: { 'Cache-Control': 'no-store' } });
 }
 
 export async function POST(request: Request): Promise<Response> {

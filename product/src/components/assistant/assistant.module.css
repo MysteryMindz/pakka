@@ -62,3 +62,8 @@
   .speakLabel { display: none; }
   .watch { bottom: 14px; left: 12px; }
 }
+/* The spoken-alerts switch is a small icon everywhere, so it never covers the page; the label shows on hover or focus. */
+.speakToggle { width: 42px; height: 42px; padding: 0; border-radius: 50%; font-size: 18px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; transition: width .2s; overflow: hidden; white-space: nowrap; }
+.speakLabel { display: none; font-size: 12.5px; }
+.speakToggle:hover, .speakToggle:focus-visible { width: auto; padding: 0 14px; border-radius: 999px; }
+.speakToggle:hover .speakLabel, .speakToggle:focus-visible .speakLabel { display: inline; }
