@@ -17,4 +17,9 @@ test('a request entered before staff finish loading still finds its recipient, a
   await expect(doctor.getByText('Review before sending')).toHaveCount(0);
   await expect(doctor.getByRole('combobox', { name: 'Priority', exact: true })).toHaveValue('normal');
   await expect(doctor.getByRole('alert').filter({ hasText: 'Name the exact employee' })).toBeVisible();
+  // Urgency chosen in the field survives later edits to the words.
+  const priority = doctor.getByRole('combobox', { name: 'Priority', exact: true });
+  await priority.selectOption('urgent');
+  await words.fill('Send the missing stent detail to Test nurse');
+  await expect(priority).toHaveValue('urgent');
 });

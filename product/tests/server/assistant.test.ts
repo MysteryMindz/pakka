@@ -91,6 +91,22 @@ describe('the staff assistant with AI', () => {
     expect(assistJson).not.toHaveBeenCalled();
   });
 
+  it('leaves navigation and clinical questions to the AI instead of taking the case or reading the claim checklist', async () => {
+    const assistJson = vi.fn(async () => ({ reply: 'Opening the admission form.', actions: [{ kind: 'open', path: '/forms/admission/SYN-IPD-001' }] }));
+    (globalThis as Global).pakkaAi = { name: 'sarvam', assistJson };
+    const takeMe = await runAssistant(doctor, 'Take me to the admission form', '/doctor/SYN-IPD-001');
+    expect(takeMe.actions).toEqual([expect.objectContaining({ kind: 'open', path: '/forms/admission/SYN-IPD-001' })]);
+    const discharge = await runAssistant(doctor, 'Is the patient ready for discharge?', '/doctor/SYN-IPD-001');
+    expect(discharge.provider).toBe('sarvam');
+    expect(discharge.reply).not.toContain('items still open');
+    const calls = assistJson.mock.calls.length;
+    // Taking the case and asking about the claim still use the record directly.
+    expect((await runAssistant(doctor, 'I will take this case', '/doctor/SYN-IPD-001')).actions)
+      .toEqual([expect.objectContaining({ kind: 'assign', role: 'doctor', user: { id: doctor.id, name: 'Dr Meera' } })]);
+    expect((await runAssistant(doctor, 'What is the claim status?', '/doctor/SYN-IPD-001')).reply).toContain('items still open');
+    expect(assistJson).toHaveBeenCalledTimes(calls);
+  });
+
   it('keeps only actions that are real and allowed, and says when it dropped one', async () => {
     const assistJson = vi.fn(async () => ({ reply: 'Done.', actions: [
       { kind: 'open', path: '/admin' },                                                    // not a nurse page

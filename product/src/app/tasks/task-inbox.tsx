@@ -29,6 +29,7 @@ export default function TaskInbox({ initialVisit }: { initialVisit?: string }) {
   const [speechMessage, setSpeechMessage] = useState('');
   const sendingRef = useRef(false);
   const pendingAction = useRef<{ signature: string; id: string } | null>(null);
+  const priorityFromWords = useRef(false);
 
   const load = useCallback(async () => {
     try {
@@ -57,7 +58,9 @@ export default function TaskInbox({ initialVisit }: { initialVisit?: string }) {
     const words = parseTaskCommand(text, recipients);
     if (words.encounterId) setCaseId(words.encounterId);
     setSelectedRecipient(''); // a changed request must never retain a previous addressee silently
-    setPriority(words.priority);
+    // Urgency the words set follows the words; urgency the sender chose in the field is never silently lowered.
+    if (words.priority === 'urgent') { setPriority('urgent'); priorityFromWords.current = true; }
+    else if (priorityFromWords.current) { setPriority('normal'); priorityFromWords.current = false; }
     setSendError('');
   }
 
@@ -77,7 +80,7 @@ export default function TaskInbox({ initialVisit }: { initialVisit?: string }) {
       const body = await response.json() as { task?: Task; error?: string };
       if (!response.ok) throw new Error(body.error ?? 'Could not send the task.');
       pendingAction.current = null;
-      setCommand(''); setCaseId(initialVisit ?? ''); setSelectedRecipient(''); setPriority('normal'); setSpeechMessage('Task sent and added to the recipient’s inbox.'); await load();
+      setCommand(''); setCaseId(initialVisit ?? ''); setSelectedRecipient(''); setPriority('normal'); priorityFromWords.current = false; setSpeechMessage('Task sent and added to the recipient’s inbox.'); await load();
     } catch (error) { setSendError(error instanceof Error ? error.message : 'Could not send the task.'); }
     finally { sendingRef.current = false; setSending(false); }
   }
@@ -109,7 +112,7 @@ export default function TaskInbox({ initialVisit }: { initialVisit?: string }) {
           </select>
         </label>
         <label className={styles.label}>Priority
-          <select className={styles.select} value={priority} onChange={event => setPriority(event.target.value as 'normal' | 'urgent')}><option value="normal">Normal</option><option value="urgent">Urgent</option></select>
+          <select className={styles.select} value={priority} onChange={event => { priorityFromWords.current = false; setPriority(event.target.value as 'normal' | 'urgent'); }}><option value="normal">Normal</option><option value="urgent">Urgent</option></select>
         </label>
       </div>
       <div className={styles.actions}>

@@ -6,10 +6,13 @@ test('a failed server recording falls back to browser speech and the next turn s
   const admin = await pageAs(browser, 'admin', baseURL!);
   await fakeSpeech(admin);
   await admin.route('**/api/languages', async route => {
-    const response = await route.fetch();
-    const data = await response.json();
-    for (const language of data.languages) language.speech.serverStt = true;
-    await route.fulfill({ response, json: data });
+    // A languages request still in flight when the page navigates or closes is disposed; it no longer matters.
+    await (async () => {
+      const response = await route.fetch();
+      const data = await response.json();
+      for (const language of data.languages) language.speech.serverStt = true;
+      await route.fulfill({ response, json: data });
+    })().catch(() => undefined);
   });
   await admin.addInitScript(() => {
     Object.defineProperty(navigator.mediaDevices, 'getUserMedia', { value: async () => ({ getTracks: () => [{ stop() {} }] }) });
@@ -43,10 +46,13 @@ test('a failed server recording falls back to browser speech and the next turn s
 test('closing the assistant while microphone permission is pending stops the late stream without recording', async ({ browser, baseURL }) => {
   const admin = await pageAs(browser, 'admin', baseURL!);
   await admin.route('**/api/languages', async route => {
-    const response = await route.fetch();
-    const data = await response.json();
-    for (const language of data.languages) language.speech.serverStt = true;
-    await route.fulfill({ response, json: data });
+    // A languages request still in flight when the page navigates or closes is disposed; it no longer matters.
+    await (async () => {
+      const response = await route.fetch();
+      const data = await response.json();
+      for (const language of data.languages) language.speech.serverStt = true;
+      await route.fulfill({ response, json: data });
+    })().catch(() => undefined);
   });
   await admin.addInitScript(() => {
     const win = window as unknown as { __releaseMic: () => void; __stopped: number; __recorders: number };

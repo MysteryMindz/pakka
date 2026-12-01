@@ -165,7 +165,8 @@ function byRules(text: string, user: SessionUser, visitId: string | null, staff:
     if (named.status === 'ready') return { reply: `Tap to make ${named.recipient.name} the ${named.recipient.role === 'doctor' ? 'treating doctor' : 'Ayushman Mitra'}.`,
       actions: [{ kind: 'assign', visitId, role: named.recipient.role, userId: named.recipient.id }] };
   }
-  if (/\b(assign|take)\b.*\b(me|myself|this case)\b|\bi(?:'m| am) the (treating )?doctor\b/i.test(text)) {
+  // "Take me to the form" is navigation, not taking the case: "take" counts only when "me" does not follow it.
+  if (/\bassign\b.*\b(me|myself|this case)\b|\btake\b(?!\s+me\b).*\b(me|myself|this case)\b|\bi(?:'m| am) the (treating )?doctor\b/i.test(text)) {
     const role: CareTeamRole | null = user.role === 'doctor' ? 'doctor' : user.role === 'desk' ? 'desk' : null;
     if (!role) return { reply: 'Only a doctor or the Ayushman desk can take a case for themselves.', actions: [] };
     return { reply: 'Tap to take this case.', actions: [{ kind: 'assign', visitId, role, userId: user.id }] };
@@ -218,7 +219,8 @@ export async function runAssistant(user: SessionUser, text: string, currentPath:
   // Known commands and case status come from the authenticated app, not an AI's account-status guess.
   const rules = byRules(text, user, caseId, staff, facts);
   const ruleActions = check(rules.actions);
-  if (ruleActions.length || (facts && /\b(missing|checklist|status|ready|readiness)\b/i.test(text))) {
+  // Only claim questions get the checklist summary: "is the patient ready for discharge?" is a clinical question.
+  if (ruleActions.length || (facts && /\b(missing|checklist|claim)\b/i.test(text))) {
     return { reply: rules.reply, actions: ruleActions.slice(0, 3), provider: 'rules' };
   }
   let reply: string | null = null;
