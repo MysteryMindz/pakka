@@ -181,7 +181,7 @@ On your own `docker compose up --build` (<http://localhost:3000>), the staff log
 
 | # | Do this | You will see |
 | :---: | --- | --- |
-| 1 | Scan the **🎤 QR code** above, or open [voice registration](https://pakka-demo.onrender.com/h/demo-ggh/register?device=own). Pick **हिन्दी** or **தமிழ்**, accept the consent, tap 🎤 **once** and answer. | Pakka reads each question aloud, **listens by itself**, shows your words with *"Sending in 3…"* and fills the form live. A read-back comes before anything is saved. |
+| 1 | Scan the **🎤 QR code** above, or open [voice registration](https://pakka-demo.onrender.com/h/demo-ggh/register?device=own). Pick **हिन्दी** or **தமிழ்**, accept the consent, tap 🎤 **once** and answer. | Pakka reads each question aloud, **listens by itself**, shows your words with *"Sending in 3…"* and fills the form live. Tap **✎ Edit** on any answer to change it; **Submit** unlocks once all 7 are filled. A read-back comes before anything is saved. |
 | 2 | Say *"I have chest pain"* at any point. | The form stops, shows the **emergency message** and raises a **nurse alert**. |
 | 3 | Sign in as **`nurse`** and open `/forms/admission/SYN-IPD-002`. Tap **Start speaking**. | The **voice admission form**: next of kin, medicines, allergies and spoken consent. Say *"I think I'm allergic to penicillin"* and the field stays **empty and amber** until Pakka asks again. |
 | 4 | Sign in as **`desk`** and open `/desk/SYN-IPD-001`. | The **claim checklist** for an illustrative angioplasty package: each item **red** (missing), **amber** (needs review) or **green** (doctor-confirmed). |
@@ -201,7 +201,7 @@ stickers and discharge papers across wards. Mistakes in a dose, an allergy or a 
 
 | | Feature | What it means for people |
 | :---: | --- | --- |
-| 🎤 | **Voice registration, hands-free** | Patients answer **by voice or typing, in their language**. After one tap, Pakka reads each question and listens by itself. The words are shown with a **3-second countdown** (Stop cancels it), and a **read-back** comes before anything is saved. |
+| 🎤 | **Voice registration, hands-free** | Patients answer **by voice or typing, in their language**. After one tap, Pakka reads each question and listens by itself. The words are shown with a **3-second countdown** (Stop cancels it), and a **read-back** comes before anything is saved. Any answer can be **edited** at any point, and **Submit** under the form issues the token once every field is filled. |
 | 📝 | **Hospital forms by voice** | The **inpatient admission form** (next of kin, medicines, allergies, Ayushman card, consent) is filled by speaking. **Doubtful answers are left empty and asked again**, never guessed. Forms are data, so a new form is a new file. |
 | ✍️ | **Spoken consent, witnessed** | The patient's **exact words** are kept, with a labelled machine translation, and a **nurse, doctor or desk staff member witnesses** it. The hospital's signed form is still required. |
 | 🪪 | **Patient accounts** | Each patient gets an **ID (`P-` + 7 digits) and a temporary password** on the registration slip, and signs in on their own phone. |
