@@ -189,3 +189,30 @@ describe('printing by voice', () => {
     expect((await runAssistant(doctor, 'print the care plan', null)).reply).toMatch(/^Which case\?/);
   });
 });
+
+describe('patient history', () => {
+  it('shows each role only what it may see, and the assistant opens it', async () => {
+    const { HealthIdStore } = await import('../../src/server/health-id-store');
+    const { patientHistory } = await import('../../src/server/patient-history');
+    const ids = new HealthIdStore(path);
+    (globalThis as Record<string, unknown>).pakkaHealthIdStore = ids;
+    try {
+      const first = register('सुनीता शर्मा');
+      const second = register('Sunita Sharma again');
+      // The same patient, linked by ABHA across two visits.
+      ids.setLink({ encounterId: first.encounterId, abha: '91-1111-2222-3333', address: null, method: 'existing', by: 'Desk' });
+      ids.setLink({ encounterId: second.encounterId, abha: '91-1111-2222-3333', address: null, method: 'existing', by: 'Desk' });
+      const nurseView = patientHistory(second.encounterId, nurse)!;
+      expect(nurseView.scope).toBe('clinical');
+      expect(nurseView.visits.map(visit => visit.encounterId)).toEqual([second.encounterId, first.encounterId]);
+      expect(nurseView.visits[0].vitals).toEqual([]);
+      const deskView = patientHistory(second.encounterId, desk)!;
+      expect(deskView.scope).toBe('desk');
+      expect(deskView.visits[0].vitals).toBeUndefined(); // the desk does not see vitals or alerts
+      expect(deskView.visits[0].alerts).toBeUndefined();
+      expect(patientHistory(first.encounterId, nurse)!.patient).toMatchObject({ name: 'Sunita Sharma', original: 'सुनीता शर्मा', abha: 'XX-XXXX-XXXX-3333' });
+    } finally { ids.close(); delete (globalThis as Record<string, unknown>).pakkaHealthIdStore; }
+    expect((await runAssistant(doctor, 'IPD-001 ki history dikhao', null)).actions).toEqual([expect.objectContaining({ kind: 'open', path: '/history/SYN-IPD-001' })]);
+    expect((await runAssistant(doctor, 'IPD-001 ke purane records dikhao', null)).actions).toEqual([expect.objectContaining({ kind: 'open', path: '/doctor/SYN-IPD-001#health-id' })]);
+  });
+});

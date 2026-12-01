@@ -29,7 +29,7 @@ export default async function NurseVisitPage({ params }: { params: Promise<{ id:
       eyebrow={label ? `${label.department} · ${label.room}` : `Visit ${id}`}
       title={label ? `${label.token} · Vitals` : 'Vitals'}
       lead="Say or type the readings, check them, then save."
-      actions={<><Link className="ui-button secondary" href={`/token/${encodeURIComponent(id)}`}>Token status</Link>
+      actions={<><Link className="ui-button secondary" href={`/history/${encodeURIComponent(id)}`}>🕘 History</Link><Link className="ui-button secondary" href={`/token/${encodeURIComponent(id)}`}>Token status</Link>
         <PrintMenu items={[{ href: `/print/vitals/${encodeURIComponent(id)}`, label: 'Vitals chart' }, { href: `/print/summary/${encodeURIComponent(id)}`, label: 'Visit summary' },
           { href: `/print/care-plan/${encodeURIComponent(id)}`, label: 'Care plan' }, ...(label ? [{ href: `/print/token/${encodeURIComponent(id)}`, label: 'Token slip' }] : []),
           ...(isInpatientVisit(id) ? [{ href: `/print/form/admission/${encodeURIComponent(id)}`, label: 'Admission form' }] : [])]} /></>} />

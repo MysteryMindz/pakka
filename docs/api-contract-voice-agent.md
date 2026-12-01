@@ -105,6 +105,14 @@ the access audit, and shows who printed it and when. `?auto=1` opens the browser
 tokens called, claims ready, tasks; admin adds staff accounts and voice requests), `now` lists urgent alerts and urgent or
 overdue tasks, and `sections` list what remains, each row with the `href` of the screen where it is done.
 
+## Patient history
+
+`GET /api/visits/:id/history` (staff, or the patient for their own visit; audited as `history.read`) → `{ scope, patient,
+visits, timeline, consents, notice }`. Visits are the patient's visits at this hospital, linked by their patient account and
+their ABHA. `scope` trims the data to what the role may see: `clinical` (doctor, nurse, admin) adds vitals, alerts and the
+full timeline; `desk` gets visits, published plans, forms, documents and tasks (no vitals or alerts); `patient` gets their
+visits, published plans and records consents. Page: `/history/:id`.
+
 ## English for staff
 
 Patient names and complaints in Devanagari or Tamil reach staff screens **English first** with the patient's words kept

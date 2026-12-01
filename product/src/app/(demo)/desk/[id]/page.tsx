@@ -25,7 +25,7 @@ export default async function DeskPage({ params }: { params: Promise<{ id: strin
     <div className="eyebrow">{available ? 'Synthetic inpatient case' : 'Inpatient episode'} · Ayushman desk</div>
     <h1>Check before filing</h1>
     <p className="lead">Every doctor-confirmed detail and the actual documents must agree. The hospital still files through its existing portal.</p>
-    <div className="page-actions print-row"><PrintMenu items={[{ href: `/print/claim/${encodeURIComponent(id)}`, label: 'Claim checklist' }, { href: `/print/form/admission/${encodeURIComponent(id)}`, label: 'Admission form' }]} /></div>
+    <div className="page-actions print-row"><Link className="ui-button secondary" href={`/history/${encodeURIComponent(id)}`}>🕘 History</Link><PrintMenu items={[{ href: `/print/claim/${encodeURIComponent(id)}`, label: 'Claim checklist' }, { href: `/print/form/admission/${encodeURIComponent(id)}`, label: 'Admission form' }]} /></div>
     <p><Link className="home-action" href={`/tasks?visit=${encodeURIComponent(id)}`}>Send task to staff</Link> <span className="hint">A task is a handoff only; it never changes this checklist.</span></p>
     <StaffGate roles={['desk', 'admin']}>
       <CareTeamPanel visitId={id} />

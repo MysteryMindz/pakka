@@ -15,7 +15,7 @@ export interface ShellUser { name: string; role: Role; latestVisit: string | nul
 
 interface NavItem { href: string; label: string; icon: IconName; match: string[]; group?: 'public' }
 
-const appPaths = ['/doctor', '/nurse', '/admin', '/tasks', '/patient', '/token', '/account', '/desk', '/case', '/voice', '/dashboard'];
+const appPaths = ['/doctor', '/nurse', '/admin', '/tasks', '/patient', '/token', '/account', '/desk', '/case', '/voice', '/dashboard', '/history'];
 const DEMO_CASE = '/desk/SYN-IPD-001';
 
 function navFor(user: ShellUser, synthetic: boolean, t: (key: string) => string): NavItem[] {
