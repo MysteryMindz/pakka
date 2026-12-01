@@ -182,7 +182,7 @@ export function reminder(text: string, visitId: string | null): SkillResult | nu
   if (!minutes) return { reply: 'When? For example: remind me in 30 minutes to recheck BP for IPD-002.', actions: [], final: true };
   const message = reminderMessage(text) || 'Check this case';
   if (!visitId) return { reply: `Which case is the reminder for? For example: “remind me in ${minutes} minutes to ${message.toLowerCase()} for IPD-002”.`, actions: [], final: true };
-  return { reply: `Here is the reminder. Tap to set it: Pakka will say it in ${minutes} minutes.`, actions: [{ kind: 'reminder', visitId, message, dueInMinutes: minutes }] };
+  return { reply: `Here is the reminder. Tap to set it: Pakka will say it in ${minutes} minute${minutes === 1 ? '' : 's'}.`, actions: [{ kind: 'reminder', visitId, message, dueInMinutes: minutes }] };
 }
 
 // ---- Calling a token -------------------------------------------------------------------------------------------

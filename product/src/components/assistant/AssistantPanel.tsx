@@ -36,6 +36,22 @@ const ASK_YES: Record<string, string> = {
   ta: 'சரி என்றால் செய்கிறேன், வேண்டாம் என்றால் ரத்து.',
 };
 const LANG_LABEL: Record<string, string> = { en: 'EN', hi: 'हि', ta: 'த' };
+
+/**
+ * What Pakka says aloud when reading a card back: a few words, not the whole card (the card is on screen). A long
+ * read-back made people wait 20+ seconds before Pakka listened for "haan".
+ */
+function spokenCard(action: Action): string {
+  const where = (id: string) => id.replace(/^SYN-/, '');
+  switch (action.kind) {
+    case 'vitals': return `save ${action.exactText} for ${where(action.visitId)}${action.urgent ? ', urgent' : ''}`;
+    case 'task': return `message ${action.recipient.name}${action.priority === 'urgent' ? ', urgent' : ''}`;
+    case 'reminder': return `remind you in ${action.dueInMinutes} minute${action.dueInMinutes === 1 ? '' : 's'}`;
+    case 'assign': return `assign ${where(action.visitId)} to ${action.user.name}`;
+    case 'call_next': return `call token ${action.token}`;
+    default: return action.label;
+  }
+}
 const LANG_KEY = 'pakka-assistant-language';
 
 export default function AssistantPanel() {
@@ -100,12 +116,19 @@ export default function AssistantPanel() {
     setSpeaking(true);
     const spoken = speak(words, info);
     let interrupted = false;
-    bargeIn.current = await watchForBargeIn(() => { interrupted = true; stopSpeaking(); setSpeaking(false); setListenToken(value => value + 1); });
+    let finished = false;
+    // The barge-in microphone starts beside the read-back, never in front of it (a slow or refused microphone must not
+    // hold up the read-back or the listening that follows).
+    void watchForBargeIn(() => { interrupted = true; stopSpeaking(); setSpeaking(false); setListenToken(value => value + 1); })
+      .then(watch => { if (finished) watch.stop(); else bargeIn.current = watch; });
     const result = await spoken;
     if (result === 'server' || result === 'browser') await waitUntilSilent();
+    finished = true;
     bargeIn.current?.stop();
     setSpeaking(false);
-    if (thenListen && !interrupted && (result === 'server' || result === 'browser')) setListenToken(value => value + 1);
+    // Listen for the yes or no even when the read-back could not be played (no speakers, no voice, audio blocked): the
+    // cards are on screen, so hands-free confirmation must not silently stop. Not after an interruption or a cancel.
+    if (thenListen && !interrupted && result !== 'cancelled') setListenToken(value => value + 1);
   }
 
   function report(index: number, action: Action, via: Via, ok: boolean, logId = reply?.logId) {
@@ -136,7 +159,9 @@ export default function AssistantPanel() {
       // Spoken requests get a spoken read-back and one listen for yes or no; typed ones wait for a tap.
       if (how === 'voice' && confirmable.length) {
         setAwaitingYes(true);
-        void sayThenListen(`${body.reply} ${confirmable.map(action => action.label).join('. ')}. ${ASK_YES[info?.code ?? 'en'] ?? ASK_YES.en}`, true);
+        const list = confirmable.map(spokenCard);
+        const summary = list.length > 1 ? `${list.slice(0, -1).join(', ')}, and ${list.at(-1)}` : list[0];
+        void sayThenListen(`${summary.charAt(0).toUpperCase()}${summary.slice(1)}. ${ASK_YES[info?.code ?? 'en'] ?? ASK_YES.en}`, true);
       } else void sayThenListen(body.reply, false);
     } catch (problem) {
       setError(problem instanceof Error ? problem.message : 'The assistant could not answer.');
@@ -167,7 +192,7 @@ export default function AssistantPanel() {
       const body = await response.json().catch(() => ({})) as { error?: string };
       if (!response.ok) throw new Error(body.error || 'That could not be done.');
       const note = action.kind === 'task' ? `Sent to ${action.recipient.name}.` : action.kind === 'vitals' ? (action.urgent ? 'Saved. The nurse and doctor were alerted.' : 'Saved.')
-        : action.kind === 'reminder' ? `Reminder set. Pakka will say it in ${action.dueInMinutes} minutes.` : action.kind === 'call_next' ? `${action.token} called.` : 'Assigned.';
+        : action.kind === 'reminder' ? `Reminder set. Pakka will say it in ${action.dueInMinutes} minute${action.dueInMinutes === 1 ? '' : 's'}.` : action.kind === 'call_next' ? `${action.token} called.` : 'Assigned.';
       setCards(previous => ({ ...previous, [index]: { state: 'done', note: `${note}${via === 'voice' ? ' (confirmed by voice)' : ''}` } }));
       report(index, action, via, true);
       router.refresh();

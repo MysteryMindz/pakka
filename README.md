@@ -430,7 +430,7 @@ know the command words: *kholo*, *dikhao*, *le chalo*, खोलो, दिख�
 for a form; *nurse ko bhejo* / *doctor ko batao* / அனுப்பு for a task. Speech goes through **Sarvam** when a key is set
 (Indian-language speech-to-text), otherwise the browser's own recognition.
 
-**Hands-free confirmation.** After a spoken request, Pakka reads the prepared card back and listens once: *"yes"*, *"haan"*,
+**Hands-free confirmation.** After a spoken request, Pakka reads the prepared cards back **in a few words** (*"Save BP 135 by 88 for IPD-002, and message Demo doctor. Say yes to confirm, or no to cancel."*; the full cards stay on screen) and listens once, even if the audio could not play: *"yes"*, *"haan"*,
 *"haan bhejo"*, *"சரி"* does it; *"no"*, *"nahi"*, *"rehne do"*, *"வேண்டாம்"* cancels it. A spoken yes is the same explicit
 confirmation as the tap and goes through the same checks. **Talking over Pakka stops it** and starts listening.
 
