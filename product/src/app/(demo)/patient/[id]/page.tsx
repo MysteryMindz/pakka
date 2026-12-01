@@ -1,3 +1,4 @@
+import PatientConsents from '@/components/care/PatientConsents';
 import Link from 'next/link';
 import { isInpatientVisit, isVisitId } from '@/lib/visit-id';
 import PatientFormLink from '@/components/forms/PatientFormLink';
@@ -20,6 +21,7 @@ export default async function PatientPage({ params }: { params: Promise<{ id: st
     <div className="eyebrow">{label ? `${label.token} · ${label.department}` : 'My visit'}</div>
     <StaffGate roles={['patient', 'doctor', 'nurse', 'desk', 'admin']}>
       {isInpatientVisit(id) && <PatientFormLink template={formTemplate('admission')!} visitId={id} />}
+      <PatientConsents visitId={id} />
       <PatientCarePlan visitId={id} />
     </StaffGate>
     <PatientNote visitId={id} />

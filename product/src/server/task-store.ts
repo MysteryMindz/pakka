@@ -28,6 +28,8 @@ export interface StaffTask {
   completedAt: string | null;
   cancelledAt: string | null;
   cancelReason: string | null;
+  /** A reminder's time (a task to oneself set by voice), or null. Pakka speaks the task when it falls due. */
+  dueAt: string | null;
 }
 
 export interface TaskEvent {
@@ -51,7 +53,7 @@ type TaskRow = {
   recipient_id: string; recipient_name: string; recipient_role: StaffRole;
   title: string; message: string; transcript: string; source: TaskSource; priority: TaskPriority; status: TaskStatus;
   created_at: string; acknowledged_at: string | null; completed_at: string | null;
-  cancelled_at: string | null; cancel_reason: string | null;
+  cancelled_at: string | null; cancel_reason: string | null; due_at: string | null;
 };
 
 const allowedRoles: readonly string[] = ['doctor', 'nurse', 'desk', 'admin'];
@@ -106,6 +108,7 @@ export class TaskStore {
       CREATE INDEX IF NOT EXISTS staff_task_events_task ON staff_task_events (task_id, id);
     `);
     try { this.db.exec("ALTER TABLE staff_tasks ADD COLUMN source TEXT NOT NULL DEFAULT 'manual'"); } catch { /* already migrated */ }
+    try { this.db.exec('ALTER TABLE staff_tasks ADD COLUMN due_at TEXT'); } catch { /* already migrated */ }
   }
 
   close(): void { this.db.close(); }
@@ -122,6 +125,7 @@ export class TaskStore {
       title: openText(row.title, 'task_title'), message: openText(row.message, 'task_message'), transcript: openText(row.transcript, 'task_transcript'), source: row.source,
       priority: row.priority, status: row.status, createdAt: row.created_at, acknowledgedAt: row.acknowledged_at,
       completedAt: row.completed_at, cancelledAt: row.cancelled_at, cancelReason: openNullable(row.cancel_reason, 'task_cancel_reason'),
+      dueAt: row.due_at ?? null,
     };
   }
 
@@ -131,7 +135,7 @@ export class TaskStore {
   }
 
   create(input: { actionId: string; encounterId: string; sender: SessionUser; recipient: { id: string; name: string; role: StaffRole };
-    title: string; message: string; transcript: string; priority?: TaskPriority; source?: TaskSource }): StaffTask {
+    title: string; message: string; transcript: string; priority?: TaskPriority; source?: TaskSource; dueAt?: string | null }): StaffTask {
     if (!allowedRoles.includes(input.sender.role) || !allowedRoles.includes(input.recipient.role)) throw new TaskError(403, 'Tasks can only be sent between staff accounts.', 'role');
     const actionId = validText(input.actionId, 'actionId', 100);
     const encounterId = validText(input.encounterId, 'encounterId', 100);
@@ -140,6 +144,8 @@ export class TaskStore {
     const transcript = validText(input.transcript, 'transcript', 5000);
     const priority = input.priority ?? 'normal';
     if (priority !== 'normal' && priority !== 'urgent') throw new TaskError(422, 'Unknown task priority.', 'validation');
+    const dueAt = input.dueAt ?? null;
+    if (dueAt !== null && (Number.isNaN(Date.parse(dueAt)) || input.recipient.id !== input.sender.id)) throw new TaskError(422, 'A due time is only for a reminder to yourself.', 'validation');
     const existing = this.db.prepare('SELECT * FROM staff_tasks WHERE action_id = ?').get(actionId) as TaskRow | undefined;
     if (existing) return this.toTask(existing);
     const id = `task_${randomUUID()}`;
@@ -147,11 +153,11 @@ export class TaskStore {
     this.db.exec('BEGIN IMMEDIATE');
     try {
       this.db.prepare(`INSERT INTO staff_tasks
-        (id, action_id, encounter_id, sender_id, sender_name, sender_role, recipient_id, recipient_name, recipient_role, title, message, transcript, source, priority, status, created_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'sent', ?)`)
+        (id, action_id, encounter_id, sender_id, sender_name, sender_role, recipient_id, recipient_name, recipient_role, title, message, transcript, source, priority, status, created_at, due_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'sent', ?, ?)`)
         .run(id, actionId, encounterId, input.sender.id, sealText(input.sender.name, 'task_staff_name'), input.sender.role,
           input.recipient.id, sealText(input.recipient.name, 'task_staff_name'), input.recipient.role,
-          sealText(title, 'task_title'), sealText(message, 'task_message'), sealText(transcript, 'task_transcript'), input.source ?? 'manual', priority, createdAt);
+          sealText(title, 'task_title'), sealText(message, 'task_message'), sealText(transcript, 'task_transcript'), input.source ?? 'manual', priority, createdAt, dueAt);
       this.event(id, 'created', input.sender, `recipient:${input.recipient.id};priority:${priority}`);
       this.db.exec('COMMIT');
     } catch (error) {

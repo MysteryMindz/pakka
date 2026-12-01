@@ -1,3 +1,5 @@
+import PrintMenu from '@/components/print/PrintMenu';
+import { getSessionUser } from '@/server/auth';
 import Link from 'next/link';
 import Forbidden from '@/components/Forbidden';
 import StaffGate from '@/components/StaffGate';
@@ -18,7 +20,9 @@ export default async function FormPage({ params }: { params: Promise<{ formId: s
   }
   // The API also checks that a patient opens only their own visit.
   if (!(await guardPage(['patient', 'nurse', 'desk', 'doctor'], `/forms/${formId}/${id}`, id)).allowed) return <Forbidden />;
+  const staff = (await getSessionUser())?.role !== 'patient';
   return <main className="shell narrow">
+    {staff && <div className="page-actions print-row"><PrintMenu items={[{ href: `/print/form/${encodeURIComponent(formId)}/${encodeURIComponent(id)}`, label: 'Print this form' }]} /></div>}
     <StaffGate roles={['patient', 'nurse', 'desk', 'doctor']}>
       <VoiceForm template={template} visitId={id} />
     </StaffGate>

@@ -6,6 +6,7 @@ import { useLive } from '@/lib/client/use-live';
 import { useStaffUser } from '@/components/StaffGate';
 import { useCallback, useEffect, useState } from 'react';
 import BridgePanel from '@/components/care/BridgePanel';
+import MedicineReminders from '@/components/care/MedicineReminders';
 import PatientGuide from '@/components/care/PatientGuide';
 import PatientQuestions from '@/components/care/PatientQuestions';
 import SchemeHelp from '@/components/care/SchemeHelp';
@@ -103,6 +104,11 @@ export default function PatientCarePlan({ visitId }: { visitId: string }) {
         {m.duration && <span className="chip">{m.duration.text}</span>}
       </div>}
       <button type="button" className="secondary-button" onClick={() => void listen(line.spokenText)}>🔊 {clinical('listen')}</button>
+      {line.draft && infoFor(line.draft.language) && <div className="medicine-draft" lang={infoFor(line.draft.language)!.bcp47}>
+        <p>{line.draft.text} <span className="draft-badge">{pack?.ui.draftBadge ?? 'draft'}</span></p>
+        <p className="hint">Draft in your language, not yet checked by a doctor. The line above is the instruction.</p>
+        <button type="button" className="secondary-button" onClick={() => { unlockAudio(); void speak(line.draft!.text, infoFor(line.draft!.language)!); }}>🔊 {infoFor(line.draft.language)!.nativeName ?? line.draft.language}</button>
+      </div>}
     </li>;
   }
 
@@ -131,6 +137,9 @@ export default function PatientCarePlan({ visitId }: { visitId: string }) {
                 <button type="button" className="secondary-button" aria-label={`${clinical('listen')}: ${line.text}`} onClick={() => void listen(line.spokenText)}>🔊</button></li>)}</ul>}
           </div>;
         })}
+
+        {byKind('care_medicine').length > 0 && <MedicineReminders visitId={visitId} lines={byKind('care_medicine')} language={info}
+          micLabels={{ speak: pack.ui.speak, stop: pack.ui.stop, listening: pack.ui.listening, micUnavailable: pack.ui.micUnavailable, notHeard: pack.ui.notHeard }} />}
 
         {byKind('care_medicine').length > 0 && canRepeatBack && <div className="fact-box teach-back">
           <h3>{ui('repeatBack')}</h3>

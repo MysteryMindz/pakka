@@ -42,6 +42,11 @@ interface Props {
   listenToken?: number;
   /** Listening has started (a tap or hands-free): the screen cancels anything about to be sent by itself. */
   onListening?: () => void;
+  /**
+   * Words heard so far, while the person is still speaking (a live preview; '' when listening ends). With server
+   * speech the final words come from the server and may differ a little from the preview.
+   */
+  onInterim?: (text: string) => void;
 }
 
 type Mode = 'idle' | 'preparing' | 'recording' | 'listening' | 'sending';
@@ -76,7 +81,7 @@ function browserRecognizer(): (new () => Recognition) | null {
   return voiceWindow.SpeechRecognition ?? voiceWindow.webkitSpeechRecognition ?? null;
 }
 
-export default function MicButton({ language, labels, onTranscript, onUnavailable, onNotice, disabled, listenToken, onListening }: Props) {
+export default function MicButton({ language, labels, onTranscript, onUnavailable, onNotice, disabled, listenToken, onListening, onInterim }: Props) {
   const [mode, setMode] = useState<Mode>('idle');
   const recorder = useRef<MediaRecorder | null>(null);
   const tracks = useRef<MediaStream | null>(null);
@@ -88,18 +93,85 @@ export default function MicButton({ language, labels, onTranscript, onUnavailabl
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   /** Ends browser listening now and hands over the words heard so far. */
   const endListening = useRef<(() => void) | null>(null);
-  const [heard, setHeard] = useState('');
+  const [heard, setHeardState] = useState('');
+  /** Live words: shown in the caption bar and handed to the screen as a preview. */
+  const interim = useRef(onInterim);
+  interim.current = onInterim;
+  const setHeard = (words: string) => { setHeardState(words); interim.current?.(words); };
+  /** Microphone level 0–1, so people can see their voice is reaching Pakka while they speak. */
+  const [level, setLevel] = useState(0);
+  /** Browser recognition run beside a server recording, only for the live preview. */
+  const preview = useRef<Recognition | null>(null);
+  /** A level meter for browser listening (the recogniser does not expose the sound). */
+  const browserMeter = useRef<(() => void) | null>(null);
 
   useEffect(() => { mounted.current = true; return () => {
     mounted.current = false; captureEpoch.current += 1;
     if (timer.current) clearTimeout(timer.current);
     stopMeter.current?.();
+    browserMeter.current?.();
+    stopPreview();
     const listening = recognition.current;
     if (listening) { listening.onresult = null; listening.onerror = null; listening.onend = null; listening.abort?.(); }
     const media = recorder.current;
     if (media) { media.onstop = null; media.ondataavailable = null; if (media.state === 'recording') media.stop(); }
     tracks.current?.getTracks().forEach(track => track.stop());
   }; }, []);
+
+  /** Starts the browser recogniser only to show words live while the server records; its words are never sent. */
+  function startPreview() {
+    const Constructor = browserRecognizer();
+    if (!Constructor) return;
+    try {
+      const instance = new Constructor();
+      instance.lang = language.bcp47; instance.interimResults = true; instance.continuous = true; instance.maxAlternatives = 1;
+      instance.onresult = event => { if (preview.current === instance) setHeard(joinSegments(Array.from(event.results).map(result => result[0]?.transcript ?? ''))); };
+      instance.onerror = () => undefined;
+      instance.onend = () => { if (preview.current === instance) preview.current = null; };
+      preview.current = instance;
+      instance.start();
+    } catch { preview.current = null; }
+  }
+  function stopPreview() {
+    const instance = preview.current;
+    preview.current = null;
+    if (!instance) return;
+    instance.onresult = null; instance.onerror = null; instance.onend = null;
+    try { instance.abort?.(); } catch { /* already ended */ }
+  }
+
+  /** Watches the microphone's level on a stream and reports it (about 12 times a second). Returns the stop function. */
+  function watchLevel(stream: MediaStream, onTick?: (loud: boolean) => void): (() => void) | null {
+    const AudioContextClass = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!AudioContextClass) return null;
+    let context: AudioContext;
+    try { context = new AudioContextClass(); } catch { return null; }
+    if (context.state === 'suspended') void context.resume().catch(() => undefined);
+    const analyser = context.createAnalyser();
+    analyser.fftSize = 1024;
+    context.createMediaStreamSource(stream).connect(analyser);
+    const samples = new Uint8Array(analyser.fftSize);
+    const check = window.setInterval(() => {
+      analyser.getByteTimeDomainData(samples);
+      let sum = 0;
+      for (const sample of samples) sum += ((sample - 128) / 128) ** 2;
+      const rms = Math.sqrt(sum / samples.length);
+      if (mounted.current) setLevel(Math.min(1, rms * 9));
+      onTick?.(rms > 0.04);
+    }, 80);
+    return () => { window.clearInterval(check); if (mounted.current) setLevel(0); if (context.state !== 'closed') void context.close().catch(() => undefined); };
+  }
+
+  /** Browser listening has no stream of its own: open one only for the level meter (best effort). */
+  async function meterForBrowser() {
+    if (!navigator.mediaDevices?.getUserMedia) return;
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (!recognition.current) { stream.getTracks().forEach(track => track.stop()); return; }
+      const stop = watchLevel(stream);
+      browserMeter.current = () => { stop?.(); stream.getTracks().forEach(track => track.stop()); browserMeter.current = null; };
+    } catch { /* no meter; the words still show */ }
+  }
 
   /**
    * Browser recognition. Continuous, so the browser does not end the answer at the first short pause (it used to stop
@@ -131,6 +203,7 @@ export default function MicButton({ language, labels, onTranscript, onUnavailabl
       try { instance.abort?.(); } catch { /* already ended */ }
       if (recognition.current === instance) recognition.current = null;
       endListening.current = null;
+      browserMeter.current?.();
       setHeard('');
       setMode('idle');
       if (!mounted.current) return;
@@ -171,7 +244,7 @@ export default function MicButton({ language, labels, onTranscript, onUnavailabl
     setMode('preparing');
     // Nothing heard for a while, or a very long answer: stop with what there is.
     timer.current = setTimeout(() => finish('words'), maxRecordMs);
-    try { instance.start(); }
+    try { instance.start(); void meterForBrowser(); }
     catch {
       done = true;
       if (timer.current) clearTimeout(timer.current);
@@ -195,6 +268,7 @@ export default function MicButton({ language, labels, onTranscript, onUnavailabl
     media.onstop = async () => {
       stream.getTracks().forEach(track => track.stop());
       stopMeter.current?.(); stopMeter.current = null;
+      stopPreview();
       if (timer.current) clearTimeout(timer.current);
       if (!mounted.current || epoch !== captureEpoch.current) return;
       const audio = new Blob(chunks, { type: media.mimeType || 'audio/webm' });
@@ -202,6 +276,7 @@ export default function MicButton({ language, labels, onTranscript, onUnavailabl
       setMode('sending');
       const result = await postStt(audio, language.code).catch(() => ({ kind: 'fallback' as const }));
       if (!mounted.current || epoch !== captureEpoch.current) return;
+      setHeard('');
       setMode('idle');
       if (result.kind === 'text') {
         if (result.text.trim()) onTranscript(result.text.trim(), result.language);
@@ -217,6 +292,8 @@ export default function MicButton({ language, labels, onTranscript, onUnavailabl
     try { media.start(); }
     catch { stream.getTracks().forEach(track => track.stop()); recorder.current = null; return false; }
     setMode('recording');
+    setHeard('');
+    startPreview();
     timer.current = setTimeout(() => { if (media.state === 'recording') media.stop(); }, maxRecordMs);
     stopMeter.current = stopAfterPause(stream, media) ?? null;
     return true;
@@ -224,30 +301,16 @@ export default function MicButton({ language, labels, onTranscript, onUnavailabl
 
   /** Ends the recording by itself once the patient has spoken and then paused, so nobody has to tap Stop. */
   function stopAfterPause(stream: MediaStream, media: MediaRecorder): (() => void) | undefined {
-    const AudioContextClass = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-    if (!AudioContextClass) return;
-    let context: AudioContext;
-    try { context = new AudioContextClass(); } catch { return; }
-    if (context.state === 'suspended') void context.resume().catch(() => undefined);
-    const analyser = context.createAnalyser();
-    analyser.fftSize = 1024;
-    context.createMediaStreamSource(stream).connect(analyser);
-    const samples = new Uint8Array(analyser.fftSize);
     const started = Date.now();
     let heardAt = 0;
-    const check = window.setInterval(() => {
-      if (media.state !== 'recording') { cleanup(); return; }
-      analyser.getByteTimeDomainData(samples);
-      let sum = 0;
-      for (const sample of samples) sum += ((sample - 128) / 128) ** 2;
-      const loud = Math.sqrt(sum / samples.length) > 0.04;
+    const stop = watchLevel(stream, loud => {
+      if (media.state !== 'recording') return;
       const now = Date.now();
       if (loud) heardAt = now;
       // A pause after speaking, or nothing at all for a while.
       if ((heardAt && now - heardAt > pauseMs) || (!heardAt && now - started > silentStartMs)) media.stop();
-    }, 100);
-    const cleanup = () => { window.clearInterval(check); if (context.state !== 'closed') void context.close().catch(() => undefined); };
-    return cleanup;
+    });
+    return stop ?? undefined;
   }
 
   // Hands-free: listen when the screen asks (after Pakka has read the question out), if nothing else is going on.
@@ -284,9 +347,19 @@ export default function MicButton({ language, labels, onTranscript, onUnavailabl
   }
 
   const active = mode === 'preparing' || mode === 'recording' || mode === 'listening';
-  return <button type="button" className={active ? 'mic-button active' : 'mic-button'} onClick={() => void toggle()}
-    disabled={disabled || mode === 'sending'} aria-pressed={active}>
-    <span aria-hidden="true">{active ? '■' : '🎤'}</span> {active ? labels.stop : labels.speak}
-    {active && <span className="mic-status" role="status">{mode === 'preparing' ? labels.preparing ?? labels.listening : heard ? `“${heard}”` : labels.listening}</span>}
-  </button>;
+  // Five bars that follow the voice: the middle ones move most, like a level meter.
+  const bars = [0.55, 0.8, 1, 0.8, 0.55].map(weight => Math.max(0.12, Math.min(1, level * weight * 1.4)));
+  return <>
+    <button type="button" className={active ? 'mic-button active' : 'mic-button'} onClick={() => void toggle()}
+      disabled={disabled || mode === 'sending'} aria-pressed={active}>
+      <span aria-hidden="true">{active ? '■' : '🎤'}</span> {active ? labels.stop : labels.speak}
+      {active && <span className="mic-status" role="status">{mode === 'preparing' ? labels.preparing ?? labels.listening : heard ? `“${heard}”` : labels.listening}</span>}
+    </button>
+    {(active || mode === 'sending') && <div className="mic-live" aria-live="polite" data-testid="mic-live">
+      <span className="mic-live-meter" aria-hidden="true">{bars.map((height, index) => <i key={index} style={{ transform: `scaleY(${height.toFixed(2)})` }} />)}</span>
+      <span className="mic-live-words">{mode === 'preparing' ? (labels.preparing ?? labels.listening)
+        : heard ? <>“{heard}”{mode === 'sending' ? ' …' : ''}</> : mode === 'sending' ? '…' : labels.listening}</span>
+      {mode !== 'sending' && <button type="button" className="mic-live-stop" onClick={() => void toggle()} aria-label={labels.stop}>■</button>}
+    </div>}
+  </>;
 }

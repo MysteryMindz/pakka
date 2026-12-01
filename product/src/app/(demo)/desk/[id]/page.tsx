@@ -1,3 +1,6 @@
+import HealthIdPanel from '@/components/care/HealthIdPanel';
+import { patientBasics } from '@/server/print';
+import PrintMenu from '@/components/print/PrintMenu';
 import Link from 'next/link';
 import FormStatusPanel from '@/components/forms/FormStatusPanel';
 import { formTemplate } from '@/domain/forms';
@@ -22,12 +25,14 @@ export default async function DeskPage({ params }: { params: Promise<{ id: strin
     <div className="eyebrow">{available ? 'Synthetic inpatient case' : 'Inpatient episode'} · Ayushman desk</div>
     <h1>Check before filing</h1>
     <p className="lead">Every doctor-confirmed detail and the actual documents must agree. The hospital still files through its existing portal.</p>
+    <div className="page-actions print-row"><PrintMenu items={[{ href: `/print/claim/${encodeURIComponent(id)}`, label: 'Claim checklist' }, { href: `/print/form/admission/${encodeURIComponent(id)}`, label: 'Admission form' }]} /></div>
     <p><Link className="home-action" href={`/tasks?visit=${encodeURIComponent(id)}`}>Send task to staff</Link> <span className="hint">A task is a handoff only; it never changes this checklist.</span></p>
     <StaffGate roles={['desk', 'admin']}>
       <CareTeamPanel visitId={id} />
       <FormStatusPanel template={formTemplate('admission')!} visitId={id} />
       {available ? <MitraDesk encounterId={id} /> : <ClaimPackUnavailable />}
       {dataMode() === 'synthetic' && id.startsWith('SYN-') && <ClaimCaseTimeline encounterId={id} />}
+      {available && <HealthIdPanel visitId={id} patientLanguage={patientBasics(id)?.language ?? 'hi'} />}
     </StaffGate>
     {dataMode() === 'synthetic' && <p className="note">Synthetic demo cases: {DEMO_CASES.map((demo, index) => <span key={demo.id}>{index > 0 && ' · '}
       {demo.id === id ? <strong>{demo.description}</strong> : <Link href={`/desk/${demo.id}`}>{demo.description}</Link>}</span>)}</p>}
