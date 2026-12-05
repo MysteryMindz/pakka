@@ -2,6 +2,9 @@
 
 # 🩺 Pakka
 
+Submission preparation: [deployment setup, free hosting limits and remaining steps](docs/deployment-and-submission.md).
+Draft [pitch deck PDF](docs/submission/PAKKA-PITCH.pdf) and [timed demo script](docs/submission/DEMO-SCRIPT.md) are ready for team review.
+
 ### **Your hospital visit, in your own language: spoken, checked, and never guessed.**
 
 **Pakka** (पक्का, "sure, confirmed") lets patients in Indian public hospitals **register, fill hospital forms, understand

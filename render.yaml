@@ -1,0 +1,17 @@
+# Disposable synthetic demo only. Free instances have no persistent disk.
+services:
+  - type: web
+    name: pakka-demo
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/config
+    envVars:
+      - key: PAKKA_DATA_MODE
+        value: synthetic
+      - key: PAKKA_COOKIE_SECURE
+        value: "1"
+      - key: PAKKA_DEMO_SEED
+        value: "1"
+      - key: PAKKA_DEMO_PASSWORD
+        generateValue: true

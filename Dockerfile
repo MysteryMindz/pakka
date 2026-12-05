@@ -12,4 +12,4 @@ COPY --from=build --chown=node:node /app ./
 RUN mkdir -p /app/data && chown node:node /app/data
 USER node
 EXPOSE 3000
-CMD ["npm", "run", "start", "--", "-p", "3000", "-H", "0.0.0.0"]
+CMD ["node", "--disable-warning=MODULE_TYPELESS_PACKAGE_JSON", "scripts/start-hosted.mjs"]
