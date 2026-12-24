@@ -1,6 +1,16 @@
-<div align="center">
+# Pakka
 
-# 🩺 Pakka
+**A multilingual voice-led hospital workflow prototype: patients register and fill forms; staff prepare reviewed care plans and identify missing claim evidence.**
+
+[**Open live demo**](https://pakka-demo.onrender.com/) · [Voice registration](https://pakka-demo.onrender.com/h/demo-ggh/register?device=own)
+
+> **Project status:** Synthetic hospital demonstration only. Simulated ABHA and claim rules; no clinical or real-patient deployment validation.
+
+![Illustrative Pakka workflow: Register: Voice / typing → Review: Staff confirmation → Guide: Care plan & records → Prepare: Claim checklist](docs/portfolio-flow.svg)
+
+<sub>Animated workflow illustration; not a recording or performance result.</sub>
+
+<div align="center">
 
 ### **Your hospital visit, in your own language: spoken, checked, and never guessed.**
 
@@ -59,14 +69,14 @@ The same QR code the hospital prints at its entrance.
 
 ### 🔐 Demo logins (live demo)
 
-Sign in at **[pakka-demo.onrender.com/login](https://pakka-demo.onrender.com/login)**. Every login uses the password **`SHORT_LIST_US`**.
+Sign in at **[pakka-demo.onrender.com/login](https://pakka-demo.onrender.com/login)**. Request synthetic staff access privately from the project maintainers. Do not share account credentials in public documentation.
 
-| Username | Role | Try this |
-| --- | --- | --- |
-| `doctor` | 👩‍⚕️ Doctor | `/doctor/SYN-IPD-001`: confirm the claim details and sign off; dictate a care plan |
-| `nurse` | 👩‍🔬 Nurse | `/forms/admission/SYN-IPD-002`: the voice admission form; witness consent |
-| `desk` | 🗂️ Ayushman desk | `/desk/SYN-IPD-001`: the claim checklist, documents and care team |
-| `admin` | 🛠️ Admin | `/admin`: accounts, hospital content, audit, the entrance QR poster |
+| Role | Try this |
+| --- | --- |
+| Doctor | Confirm the claim details and dictate a care plan |
+| Nurse | Voice admission form and consent assistance |
+| Ayushman desk | Claim checklist, documents and care team |
+| Admin | Accounts, hospital content, audit and entrance QR poster |
 
 Patients need no login: scan the 🎤 QR code above. Everything is fictional, and the demo resets itself after each restart.
 
@@ -116,7 +126,7 @@ Patients need no login: scan the 🎤 QR code above. Everything is fictional, an
 | Requirement | How Pakka meets it |
 | --- | --- |
 | 📂 **Public code on GitHub** | This repository |
-| 🐳 **One-command start** | `docker compose up --build` from the repository root ([`docker-compose.yml`](docker-compose.yml)), then sign in as `admin`, `doctor`, `nurse` or `desk` with password `pakka-demo-2026` ([details](#-run-it-yourself)) |
+| 🐳 **One-command start** | `docker compose up --build` from the repository root ([`docker-compose.yml`](docker-compose.yml)); configure synthetic account access using the setup instructions ([details](#-run-it-yourself)) |
 | 🔌 **App on a port** | **<http://localhost:3000>** (`ports: - "3000:3000"`) shows Pakka's home page, not a default server page |
 | 🔑 **Starts without secret keys** | Yes. Without keys, Pakka uses its built-in rules and the browser's speech; `GET /api/config` shows which optional providers are on |
 | 📄 **`.env.example`, no `.env` needed** | [`.env.example`](.env.example) in the repository root (and [`product/.env.example`](product/.env.example) for running without Docker), with empty placeholders; the app starts without any `.env` file |
@@ -176,8 +186,7 @@ No feature needs a key to start. Every AI answer is only a proposal checked agai
 
 ## ⚡ Try it in two minutes
 
-On your own `docker compose up --build` (<http://localhost:3000>), the staff logins are `admin`, `doctor`, `nurse` or
-`desk`, all with password **`pakka-demo-2026`**.
+On your own local instance (<http://localhost:3000>), configure synthetic staff accounts with private passwords as described in [Accounts](#-accounts).
 
 | # | Do this | You will see |
 | :---: | --- | --- |
@@ -752,15 +761,14 @@ Phone-first patient screens, large tap targets, one question at a time, and ever
 docker compose up --build
 ```
 
-Open **<http://localhost:3000>**. No `.env` file and no API key are needed. Sign in with the synthetic demo logins it
-creates on first start (every screen starts filled with fictional demo data):
+Open **<http://localhost:3000>**. No `.env` file or API key is required for the keyless synthetic mode. Configure the staff accounts privately as described under [Accounts](#-accounts); do not reuse demo passwords for real use.
 
-| Username | Password | Sees |
-| --- | --- | --- |
-| `admin` | `pakka-demo-2026` | Accounts, content, audit, entrance poster |
-| `doctor` | `pakka-demo-2026` | My patients, confirming answers |
-| `nurse` | `pakka-demo-2026` | Queue, alerts, vitals, forms |
-| `desk` | `pakka-demo-2026` | Queue, registration, claim checklist |
+| Role | Sees |
+| --- | --- |
+| Admin | Accounts, content, audit, entrance poster |
+| Doctor | My patients, confirming answers |
+| Nurse | Queue, alerts, vitals, forms |
+| Desk | Queue, registration, claim checklist |
 
 To change these or add optional AI and speech keys, copy [`.env.example`](.env.example) to `.env` next to
 `docker-compose.yml`. Data lives in the `pakka_data` volume (`/app/data`). These demo logins are for synthetic mode only:
