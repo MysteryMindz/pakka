@@ -1,10 +1,13 @@
 # Pakka
 
-**A multilingual voice-led hospital workflow prototype: patients register and fill forms; staff prepare reviewed care plans and identify missing claim evidence.**
+Patients can register in English, Hindi or Tamil by speaking or typing. Hospital staff review the details, prepare care plans and check claim documents.
 
 [**Open live demo**](https://pakka-demo.onrender.com/) · [Voice registration](https://pakka-demo.onrender.com/h/demo-ggh/register?device=own)
 
 > **Project status:** Synthetic hospital demonstration only. Simulated ABHA and claim rules; no clinical or real-patient deployment validation.
+
+**Follow a fictional visit**  
+Start with a made-up name and details in voice registration. Compare the transcript with the form before confirming it, then switch to the staff view to see what still needs review.
 
 ![Illustrative Pakka workflow: Register: Voice / typing → Review: Staff confirmation → Guide: Care plan & records → Prepare: Claim checklist](docs/portfolio-flow.svg)
 
